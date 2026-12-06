@@ -1,0 +1,20 @@
+# Dependencies & build output
+node_modules/
+.next/
+out/
+coverage/
+*.tsbuildinfo
+next-env.d.ts
+
+# Environment secrets
+.env
+.env.local
+.env*.local
+
+# Local-only brainstorm & EGM review reports
+concepts_brief.md
+design_draft.md
+*_report.md
+
+# Local agent skill runtime artifacts
+.impeccable/

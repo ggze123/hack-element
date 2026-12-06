@@ -1,0 +1,264 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --font-sans: var(--font-noto-sans-thai), system-ui, -apple-system, sans-serif;
+  --font-heading: var(--font-noto-sans-thai), system-ui, -apple-system, sans-serif;
+
+  /* Ember Glass Command tokens */
+  --color-ground: #0A0E14;
+  --color-surface: rgba(15, 21, 30, 0.78);
+  --color-surface-solid: #101722;
+  --color-surface-muted: rgba(255, 255, 255, 0.06);
+  --color-border: rgba(255, 255, 255, 0.14);
+  --color-shell: #0D1520;
+  --color-shell-soft: #162232;
+  --color-shell-accent: #F59E0B;
+  --color-ink: #F8FAFC;
+  --color-ink-muted: #B8C7D6;
+
+  /* Semantic Risk Signals (high-contrast dark glass calibration) */
+  --color-danger: #FCA5A5;
+  --color-danger-solid: #DC2626;
+  --color-danger-bg: rgba(127, 29, 29, 0.42);
+  --color-danger-border: rgba(248, 113, 113, 0.45);
+  --color-caution: #FDE68A;
+  --color-caution-solid: #D97706;
+  --color-caution-bg: rgba(120, 53, 15, 0.42);
+  --color-caution-border: rgba(251, 191, 36, 0.42);
+  --color-monitor: #5EEAD4;
+  --color-monitor-solid: #0F766E;
+  --color-monitor-bg: rgba(19, 78, 74, 0.42);
+  --color-monitor-border: rgba(45, 212, 191, 0.40);
+
+  /* shadcn semantic variable bindings */
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --color-foreground: var(--foreground);
+  --color-background: var(--background);
+
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+
+  /* Magic UI & Ember Glass animations */
+  --animate-ripple: ripple var(--duration, 2.4s) ease calc(var(--i, 0) * 0.25s) infinite;
+  --animate-shimmer-slide: shimmer-slide var(--speed) ease-in-out infinite alternate;
+  --animate-spin-around: spin-around calc(var(--speed) * 2) infinite linear;
+  --animate-accordion-down: accordion-down 0.24s cubic-bezier(0.16, 1, 0.3, 1);
+  --animate-accordion-up: accordion-up 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+  --animate-ember-breathe: ember-breathe 9s ease-in-out infinite;
+  --animate-cone-drift: cone-drift 3.8s ease-in-out infinite;
+
+  @keyframes accordion-down {
+    from {
+      height: 0;
+      opacity: 0.4;
+    }
+    to {
+      height: var(--radix-accordion-content-height);
+      opacity: 1;
+    }
+  }
+  @keyframes accordion-up {
+    from {
+      height: var(--radix-accordion-content-height);
+      opacity: 1;
+    }
+    to {
+      height: 0;
+      opacity: 0.4;
+    }
+  }
+  @keyframes ember-breathe {
+    0%, 100% {
+      opacity: 0.72;
+      transform: scale(1);
+    }
+    50% {
+      opacity: 1;
+      transform: scale(1.06);
+    }
+  }
+  @keyframes cone-drift {
+    0%, 100% {
+      opacity: 0.82;
+    }
+    50% {
+      opacity: 1;
+    }
+  }
+  @keyframes ripple {
+    0%, 100% {
+      transform: translate(-50%, -50%) scale(1);
+    }
+    50% {
+      transform: translate(-50%, -50%) scale(0.9);
+    }
+  }
+  @keyframes shimmer-slide {
+    to {
+      transform: translate(calc(100cqw - 100%), 0);
+    }
+  }
+  @keyframes spin-around {
+    0% {
+      transform: translateZ(0) rotate(0);
+    }
+    15%, 35% {
+      transform: translateZ(0) rotate(90deg);
+    }
+    65%, 85% {
+      transform: translateZ(0) rotate(270deg);
+    }
+    100% {
+      transform: translateZ(0) rotate(360deg);
+    }
+  }
+  --animate-shine: shine var(--duration, 12s) infinite linear;
+
+  @keyframes shine {
+    0% {
+      background-position: 0% 0%;
+    }
+    50% {
+      background-position: 100% 100%;
+    }
+    to {
+      background-position: 0% 0%;
+    }
+  }
+}
+
+:root,
+.dark {
+  --radius: 0.75rem;
+  --background: #0A0E14;
+  --foreground: #F8FAFC;
+  --card: rgba(15, 21, 30, 0.80);
+  --card-foreground: #F8FAFC;
+  --popover: #101722;
+  --popover-foreground: #F8FAFC;
+  --primary: #F97316;
+  --primary-foreground: #FFFFFF;
+  --secondary: rgba(255, 255, 255, 0.08);
+  --secondary-foreground: #F8FAFC;
+  --muted: rgba(255, 255, 255, 0.06);
+  --muted-foreground: #B8C7D6;
+  --accent: rgba(249, 115, 22, 0.16);
+  --accent-foreground: #FDE68A;
+  --destructive: #DC2626;
+  --destructive-foreground: #FFFFFF;
+  --border: rgba(255, 255, 255, 0.14);
+  --input: rgba(255, 255, 255, 0.16);
+  --ring: #FB923C;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+
+  html {
+    background-color: #0A0E14;
+    color: var(--color-ink);
+    font-size: 16px;
+    overscroll-behavior-y: contain;
+    @apply font-sans;
+  }
+
+  body {
+    background-color: transparent;
+    color: var(--color-ink);
+    font-size: 16px;
+    overscroll-behavior-y: contain;
+    caret-color: #FB923C;
+  }
+}
+
+.ember-glass {
+  background: rgba(15, 21, 30, 0.78);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.ember-interactive {
+  transition:
+    transform 200ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 200ms ease,
+    background-color 200ms ease;
+}
+
+@media (hover: hover) {
+  .ember-interactive:hover {
+    transform: translateY(-1.5px);
+    border-color: rgba(255, 255, 255, 0.24);
+  }
+}
+
+@keyframes pin-beacon {
+  0% {
+    box-shadow: 0 0 0 0 rgba(251, 146, 60, 0.65), 0 2px 8px rgba(0, 0, 0, 0.36);
+  }
+  70% {
+    box-shadow: 0 0 0 12px rgba(251, 146, 60, 0), 0 2px 8px rgba(0, 0, 0, 0.36);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(251, 146, 60, 0), 0 2px 8px rgba(0, 0, 0, 0.36);
+  }
+}
+
+/* Browser surface polish: visible high-contrast focus & link underlines */
+:where(a, button, input, textarea, select, [tabindex]):not([data-slot]):focus-visible {
+  outline: 2px solid #FBBF24;
+  outline-offset: 2px;
+}
+
+.leaflet-bottom.leaflet-left {
+  bottom: 22px;
+}
+
+a {
+  text-underline-offset: 3px;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 120ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .ember-interactive:hover {
+    transform: none !important;
+  }
+}
