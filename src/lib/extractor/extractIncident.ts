@@ -21,7 +21,63 @@ export interface ExtractedIncident {
 }
 
 const EXPLICIT_MUANG_REGEX = /(?:อ\.|อำเภอ)\s*เมือง/;
-const ZIP_CODE_REGEX = /\b(\d{5})\b/g;
+const THAI_PHONE_REGEX = /(?:^|[^\d])0\d{1,2}[-\s]?\d{3}[-\s]?\d{3,4}(?=$|[^\d])/g;
+const HOUSE_OR_SOI_NUM_REGEX = /(?:บ้านเลขที่|เลขที่|ซอย|ซ\.|หมู่ที่|หมู่)\s*\d+(?:[/-]\d+)*/g;
+const ZIP_CODE_REGEX = /(?:^|[^\d-])(\d{5})(?=$|[^\d-])/g;
+const EXPLICIT_ZIP_PREFIX_REGEX = /(?:รหัสไปรษณีย์|ไปรษณีย์|ปณ\.?|zip)\s*:?\s*$/i;
+const NON_ZIP_QUANTITY_PREFIX_REGEX =
+  /(?:เสียหาย|มูลค่า|กว่า|ราว|ประมาณ|จำนวน|ถึง|เกิน|ราคา|เงิน|พื้นที่|เนื้อที่|อพยพ|ประชาชน|ผู้ป่วย|บาดเจ็บ|ถัง|ขนาด|เบอร์|โทร|เลขที่)\s*$/;
+const NON_ZIP_UNIT_SUFFIX_REGEX =
+  /^\s*(?:บาท|ไร่|งาน|ตร\.?ว\.?|ตร\.?ม\.?|ตาราง|เมตร|กม\.?|กิโล|ลิตร|ตัน|กก\.?|กรัม|คน|ราย|ครัวเรือน|หลัง|คัน|ถัง|กล่อง|ชิ้น|ชุด|เครื่อง|ขวด|ปี|วัน|ชั่วโมง|ชม\.|นาที|วินาที|ครั้ง|รอบ|ล้าน|แสน|หมื่น|พัน|%)/;
+
+/**
+ * 4+ char Thai amphoe names that frequently appear inside everyday Thai words or news prose.
+ * Require explicit admin prefix (อ./อำเภอ/เขต) or matching province context to avoid false hits.
+ */
+const COMMON_WORD_AMPHOE_NAMES = new Set([
+  "สังคม",
+  "ชนบท",
+  "สตึก",
+  "เพ็ญ",
+  "เสนา",
+  "วัฒนา",
+  "จะนะ",
+  "สารภี",
+  "พนม",
+  "ไชโย",
+  "สีดา",
+  "มะขาม",
+  "พร้าว",
+  "อุทัย",
+  "เมือง",
+]);
+
+function escapeRegExp(str: string): string {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function stripExplicitProvinces(text: string, geoIndex: GeoIndex): string {
+  let out = text.replace(
+    /(?:จ\.|จังหวัด)\s*(?:กรุงเทพมหานคร|กรุงเทพฯ|กรุงเทพ|กทม\.?)/g,
+    " "
+  );
+  for (const provinceTh of geoIndex.provinceNames) {
+    const re = new RegExp(`(?:จ\\.|จังหวัด)\\s*${escapeRegExp(provinceTh)}`, "g");
+    out = out.replace(re, " ");
+  }
+  return out;
+}
+
+function maskNonAmphoeProvinceNames(text: string, geoIndex: GeoIndex): string {
+  let out = text.replace(/กรุงเทพมหานคร|กรุงเทพฯ|กรุงเทพ|กทม\.?/g, " ");
+  const sortedProvinces = [...geoIndex.provinceNames].sort((a, b) => b.length - a.length);
+  for (const provinceTh of sortedProvinces) {
+    // พระนครศรีอยุธยา is both province 14 and amphoe 1401; only strip when prefixed with จ./จังหวัด
+    if (provinceTh === "พระนครศรีอยุธยา") continue;
+    out = out.replaceAll(provinceTh, " ");
+  }
+  return out;
+}
 
 function countKeywordHits(text: string, keywords: readonly string[]): number {
   let count = 0;
@@ -96,14 +152,12 @@ function collectLocationMatches(
   const matched: GeoPlace[] = [];
   const groupedNames = groupPlacesByNameLongestFirst(geoIndex);
 
-  // Track unmatched remainder so shorter substrings inside a longer match aren't double-counted,
-  // while collecting ALL provinces sharing a duplicate district name (e.g. จอมทอง, เฉลิมพระเกียรติ).
-  let searchPool = sanitizedText;
+  // Strip explicit "จ.<province>" mentions first so province names like จ.พระนครศรีอยุธยา or จ.อุทัยธานี
+  // never hijack district matching (e.g. อ.อุทัย or อ.พระนครศรีอยุธยา).
+  let searchPool = stripExplicitProvinces(sanitizedText, geoIndex);
 
-  for (const [nameTh, group] of groupedNames) {
-    if (nameTh === "เมือง") {
-      continue;
-    }
+  const matchGroup = (nameTh: string, group: GeoPlace[]) => {
+    if (nameTh === "เมือง") return;
 
     const khetTargets = group.filter((p) => p.prefixTh === "เขต");
     const amphoeTargets = group.filter((p) => p.prefixTh === "อำเภอ");
@@ -112,38 +166,70 @@ function collectLocationMatches(
     const prefixedAmpLong = `อำเภอ${nameTh}`;
 
     if (khetTargets.length > 0 && searchPool.includes(prefixedKhet)) {
-      matched.push(...khetTargets);
+      const scopedKhet = khetTargets.filter((p) => provinceHints.includes(p.provinceCode));
+      matched.push(...(scopedKhet.length > 0 ? scopedKhet : khetTargets));
       searchPool = searchPool.replaceAll(prefixedKhet, " ");
-      continue;
+      return;
     }
 
     if (
       amphoeTargets.length > 0 &&
       (searchPool.includes(prefixedAmpLong) || searchPool.includes(prefixedAmpShort))
     ) {
-      matched.push(...amphoeTargets);
+      const scopedAmp = amphoeTargets.filter((p) => provinceHints.includes(p.provinceCode));
+      matched.push(...(scopedAmp.length > 0 ? scopedAmp : amphoeTargets));
       searchPool = searchPool.replaceAll(prefixedAmpLong, " ").replaceAll(prefixedAmpShort, " ");
-      continue;
+      return;
     }
 
     if (searchPool.includes(nameTh)) {
-      if (nameTh.length <= 3) {
-        // Short 2-3 char Thai district names (คง, สอง, ลอง, พาน, ปาย, ฝาง, ...) require explicit prefix OR province context
+      if (nameTh.length <= 3 || COMMON_WORD_AMPHOE_NAMES.has(nameTh)) {
         const provScoped = group.filter((p) => provinceHints.includes(p.provinceCode));
         if (provScoped.length > 0) {
           matched.push(...provScoped);
           searchPool = searchPool.replaceAll(nameTh, " ");
         }
       } else {
-        matched.push(...group);
+        const provScoped = group.filter((p) => provinceHints.includes(p.provinceCode));
+        matched.push(...(provScoped.length > 0 ? provScoped : group));
         searchPool = searchPool.replaceAll(nameTh, " ");
       }
     }
+  };
+
+  // Pass 1: match all "เมือง..." districts before masking bare province names (e.g. เมืองอุทัยธานี)
+  for (const [nameTh, group] of groupedNames) {
+    if (nameTh.startsWith("เมือง") && nameTh !== "เมือง") {
+      matchGroup(nameTh, group);
+    }
   }
 
-  // Fallback check: 5-digit postal code mentions
-  for (const match of sanitizedText.matchAll(ZIP_CODE_REGEX)) {
+  // Mask bare province names (except พระนครศรีอยุธยา) so อุทัยธานี/หนองบัวลำภู don't match อ.อุทัย/อ.หนองบัว
+  searchPool = maskNonAmphoeProvinceNames(searchPool, geoIndex);
+
+  // Pass 2: match remaining districts & aliases longest-first
+  for (const [nameTh, group] of groupedNames) {
+    if (!nameTh.startsWith("เมือง")) {
+      matchGroup(nameTh, group);
+    }
+  }
+
+  // Postal code matching (guard against phone numbers and 5-digit monetary/area amounts)
+  const textWithoutPhones = sanitizedText.replace(THAI_PHONE_REGEX, " ");
+  for (const match of textWithoutPhones.matchAll(ZIP_CODE_REGEX)) {
     const zip = match[1];
+    const matchStart = (match.index ?? 0) + match[0].indexOf(zip);
+    const before = textWithoutPhones.slice(Math.max(0, matchStart - 30), matchStart);
+    const after = textWithoutPhones.slice(matchStart + zip.length, matchStart + zip.length + 24);
+    const hasExplicitZipCue = EXPLICIT_ZIP_PREFIX_REGEX.test(before);
+
+    if (!hasExplicitZipCue) {
+      if (matched.length > 0) continue;
+      if (NON_ZIP_QUANTITY_PREFIX_REGEX.test(before) || NON_ZIP_UNIT_SUFFIX_REGEX.test(after)) {
+        continue;
+      }
+    }
+
     for (const amphoe of geoIndex.amphoes) {
       if (amphoe.zips.includes(zip)) {
         matched.push(amphoe);
@@ -151,16 +237,23 @@ function collectLocationMatches(
     }
   }
 
-  // Handle "อ.เมือง" / "อำเภอเมือง" on remaining unmatched pool (works with or without trailing spaces)
+  // Handle "อ.เมือง" / "อำเภอเมือง" on remaining unmatched pool (Bangkok has no อ.เมือง)
   let ambiguousMuangWithoutProvince = false;
+  const nonBkkProvinceHints = provinceHints.filter((code) => code !== "10");
   if (EXPLICIT_MUANG_REGEX.test(searchPool)) {
-    if (provinceHints.length === 1) {
-      const targetCode = `${provinceHints[0]}01`;
+    if (nonBkkProvinceHints.length === 1) {
+      const targetCode = `${nonBkkProvinceHints[0]}01`;
       const provMuang = geoIndex.byCode.get(targetCode);
       if (provMuang) {
         matched.push(provMuang);
       }
-    } else if (provinceHints.length === 0) {
+    } else if (nonBkkProvinceHints.length > 1) {
+      ambiguousMuangWithoutProvince = true;
+      for (const provCode of nonBkkProvinceHints) {
+        const provMuang = geoIndex.byCode.get(`${provCode}01`);
+        if (provMuang) matched.push(provMuang);
+      }
+    } else {
       ambiguousMuangWithoutProvince = true;
       const defaultMuangCodes = ["1101", "5001", "2101", "2001", "1301", "1201"];
       for (const code of defaultMuangCodes) {
@@ -170,17 +263,8 @@ function collectLocationMatches(
     }
   }
 
-  // Filter out province-mismatched amphoes if explicit province hint(s) exist and matched >= 1 inside those provinces
-  let collapsed = dedupePlacesByAmphoe(matched);
-  if (provinceHints.length > 0 && !ambiguousMuangWithoutProvince) {
-    const scoped = collapsed.filter((p) => provinceHints.includes(p.provinceCode));
-    if (scoped.length > 0) {
-      collapsed = scoped;
-    }
-  }
-
   return {
-    places: collapsed,
+    places: dedupePlacesByAmphoe(matched),
     ambiguousMuangWithoutProvince,
   };
 }
@@ -211,15 +295,20 @@ export function extractIncidentFromText(rawText: string, geoIndex: GeoIndex): Ex
   const fireType = classifyFireType(withoutUrls);
   const { places, ambiguousMuangWithoutProvince } = collectLocationMatches(withoutUrls, geoIndex);
 
+  // Strip phone & house/soi numbers before checking timestamp/hotline signals
+  const signalText = withoutUrls
+    .replace(THAI_PHONE_REGEX, " ")
+    .replace(HOUSE_OR_SOI_NUM_REGEX, " ");
+
   const signalCodes: MessageSignalCode[] = [];
-  const hasTimestamp = TIMESTAMP_PATTERNS.some((re) => re.test(withoutUrls));
+  const hasTimestamp = TIMESTAMP_PATTERNS.some((re) => re.test(signalText));
   signalCodes.push(hasTimestamp ? "HAS_TIMESTAMP" : "NO_TIMESTAMP");
 
   if (CHAIN_SHARE_PATTERNS.test(withoutUrls)) {
     signalCodes.push("CHAIN_SHARE_LANGUAGE");
   }
 
-  signalCodes.push(OFFICIAL_REF_PATTERNS.test(withoutUrls) ? "HAS_OFFICIAL_SOURCE" : "NO_OFFICIAL_SOURCE");
+  signalCodes.push(OFFICIAL_REF_PATTERNS.test(signalText) ? "HAS_OFFICIAL_SOURCE" : "NO_OFFICIAL_SOURCE");
 
   if (fireType !== "wildfire_open_burn" && DANGEROUS_ADVICE_PATTERNS.test(withoutUrls)) {
     signalCodes.push("DANGEROUS_ADVICE_SIGNAL");

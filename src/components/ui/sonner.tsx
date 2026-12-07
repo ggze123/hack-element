@@ -6,20 +6,20 @@ import { CircleCheckIcon, InfoIcon, TriangleAlertIcon, OctagonXIcon, Loader2Icon
 const Toaster = ({ ...props }: ToasterProps) => {
   return (
     <Sonner
-      theme="dark"
+      theme="light"
       className="toaster group"
       icons={{
         success: (
-          <CircleCheckIcon className="size-4 text-emerald-400" />
+          <CircleCheckIcon className="size-4 text-monitor" />
         ),
         info: (
-          <InfoIcon className="size-4 text-amber-300" />
+          <InfoIcon className="size-4 text-primary" />
         ),
         warning: (
-          <TriangleAlertIcon className="size-4 text-amber-400" />
+          <TriangleAlertIcon className="size-4 text-caution" />
         ),
         error: (
-          <OctagonXIcon className="size-4 text-red-400" />
+          <OctagonXIcon className="size-4 text-danger" />
         ),
         loading: (
           <Loader2Icon className="size-4 animate-spin" />
@@ -27,16 +27,16 @@ const Toaster = ({ ...props }: ToasterProps) => {
       }}
       style={
         {
-          "--normal-bg": "#101722",
-          "--normal-text": "#F8FAFC",
-          "--normal-border": "rgba(255, 255, 255, 0.15)",
+          "--normal-bg": "#FFFFFF",
+          "--normal-text": "#1C2026",
+          "--normal-border": "#D6D1C4",
           "--border-radius": "0.875rem",
         } as React.CSSProperties
       }
       toastOptions={{
         classNames: {
           toast:
-            "cn-toast bg-[#101722] text-slate-50 border border-white/15 backdrop-blur-md",
+            "cn-toast bg-white text-ink border border-border shadow-lg",
         },
       }}
       {...props}

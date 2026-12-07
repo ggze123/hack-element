@@ -39,6 +39,7 @@ export type PlumeExposureState =
   | "UPWIND_MONITOR"
   | "OUT_OF_RANGE_MONITOR"
   | "NO_NEARBY_HOTSPOT_DETECTED"
+  | "UNLOCATED_INCIDENT_WIND"
   | "DATA_UNAVAILABLE";
 
 export interface WindSnapshot {
@@ -268,11 +269,12 @@ export function evaluatePlumeExposure(input: {
   };
 }
 
-const SEVERITY_RANK: Readonly<Record<PlumeExposureState, number>> = {
+export const SEVERITY_RANK: Readonly<Record<PlumeExposureState, number>> = {
   DOWNWIND_HIGH_RISK: 5,
   CALM_OR_NEAR_RADIAL_CAUTION: 4,
   UPWIND_MONITOR: 3,
   OUT_OF_RANGE_MONITOR: 2,
+  UNLOCATED_INCIDENT_WIND: 1,
   NO_NEARBY_HOTSPOT_DETECTED: 1,
   DATA_UNAVAILABLE: 0,
 };

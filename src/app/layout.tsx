@@ -1,7 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Noto_Sans_Thai } from "next/font/google";
 import { MotionProvider } from "@/components/MotionProvider";
-import { LightRays } from "@/components/ui/light-rays";
 import { Toaster } from "@/components/ui/sonner";
 import "./globals.css";
 
@@ -13,15 +12,15 @@ const notoSansThai = Noto_Sans_Thai({
 });
 
 export const metadata: Metadata = {
-  title: "ทันไฟ (ThanFai · ไทฟัน) — ศูนย์เช็กทิศควันและคัดกรองข่าวไฟไหม้",
+  title: "ทันไฟ (ThanFai · ไทฟัน) — คู่มืออัคคีภัย ข่าวประจำวัน และเช็กทิศทางลม",
   description:
-    "เว็บเช็กทิศลมและกรวยควันไฟไหม้ใกล้บ้านแบบไม่ต้องสมัครสมาชิก พร้อมติดตามจุดความร้อนดาวเทียม NASA ระดับอำเภอ และคัดกรองข่าวลือจาก LINE ภายใน 60 วินาที",
+    "คู่มือเข้าใจอัคคีภัยและวิธีรับมือ 1-2-3 พร้อมรวมข่าวอัคคีภัยและฝุ่น PM2.5 ตั้งแต่อดีตถึงปัจจุบัน วิดเจ็ตเช็กทิศทางลม จุดความร้อน NASA FIRMS และตรวจข่าวส่งต่อจาก LINE",
 };
 
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: "#0A0E14",
+  themeColor: "#1C2026",
 };
 
 export default function RootLayout({
@@ -30,43 +29,10 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="th" className={`${notoSansThai.variable} dark`}>
-      <body className="min-h-screen font-sans text-base text-ink antialiased selection:bg-orange-500/40 selection:text-white">
-        {/* Fixed Ember Glass Wildfire Backdrop */}
-        <div
-          aria-hidden="true"
-          className="fixed inset-0 z-0 overflow-hidden pointer-events-none select-none"
-        >
-          <div
-            className="absolute inset-0 bg-cover bg-center scale-[1.04] blur-[2px] saturate-[1.08]"
-            style={{ backgroundImage: "url('/images/wildfire-bg.jpg')" }}
-          />
-          <div
-            className="absolute inset-0"
-            style={{
-              background:
-                "linear-gradient(180deg, rgba(10,14,20,0.58) 0%, rgba(10,14,20,0.82) 45%, rgba(10,14,20,0.94) 100%)",
-            }}
-          />
-          <div
-            className="absolute inset-0 animate-ember-breathe"
-            style={{
-              background:
-                "radial-gradient(circle at 18% 82%, rgba(249,115,22,0.16), transparent 55%)",
-            }}
-          />
-          <LightRays
-            count={5}
-            color="rgba(251, 146, 60, 0.22)"
-            blur={40}
-            speed={18}
-            length="72vh"
-            className="opacity-80"
-          />
-        </div>
-
+    <html lang="th" className={notoSansThai.variable}>
+      <body className="min-h-screen bg-ground font-sans text-base text-ink antialiased">
         <MotionProvider>
-          <div className="relative z-10 min-h-screen">{children}</div>
+          <div className="min-h-screen">{children}</div>
           <Toaster position="bottom-center" />
         </MotionProvider>
       </body>

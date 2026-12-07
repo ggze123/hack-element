@@ -231,6 +231,38 @@ describe("lineShare & stateless deep link", () => {
     }
   });
 
+  it("compacts LINE share text gracefully instead of throwing when preview origin URL is extra long", () => {
+    const place = resolveByCode("alias:kabin_buri_zone", geo)!;
+    const longOrigin =
+      "https://thanfai-git-feature-extremely-long-preview-branch-deployment-url-for-elemental-hackathon-2026-team-workspace-testing-validation-check-round-two-abcdef1234567890.vercel.app";
+    const deepLink = buildIncidentDeepLink(longOrigin, "chemical_industrial", place.code, 1796612345);
+    const assessment: PlumeAssessment = {
+      state: "DOWNWIND_HIGH_RISK",
+      distanceKm: 4.2,
+      fireToHomeBearingDeg: 180,
+      plumeBearingDeg: 135,
+      plumeDirectionTh: "ตะวันออกเฉียงใต้",
+      windFromDeg: 315,
+      windSpeedKmh: 14,
+      angleDeltaDeg: 0,
+      coneHalfAngleDeg: 45,
+      isApproximation: true,
+      reasonTh: "test",
+    };
+
+    const shareText = buildLineShareText({
+      fireType: "chemical_industrial",
+      incidentPlace: place,
+      assessment,
+      deepLink,
+      checkedAtIso: "2026-12-07T03:00:00Z",
+    });
+
+    assertNoForbiddenEntities(shareText);
+    expect(shareText).toContain(deepLink);
+    expect(encodeURIComponent(shareText).length).toBeLessThanOrEqual(1500);
+  });
+
   it("copies text via navigator.clipboard when available and falls back when missing", async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
     Object.defineProperty(navigator, "clipboard", {

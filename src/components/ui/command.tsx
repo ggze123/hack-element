@@ -21,7 +21,7 @@ function Command({
     <CommandPrimitive
       data-slot="command"
       className={cn(
-        "flex size-full min-w-0 flex-col overflow-hidden rounded-xl border border-white/15 bg-[#0D141F] p-0 text-popover-foreground transition-colors focus-within:border-amber-400/80 focus-within:ring-2 focus-within:ring-amber-400/30",
+        "flex size-full min-w-0 flex-col overflow-hidden rounded-xl border border-border bg-white p-0 text-popover-foreground transition-colors focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/25",
         className
       )}
       {...props}
@@ -73,7 +73,7 @@ function CommandInput({
   return (
     <div
       data-slot="command-input-wrapper"
-      className="flex min-h-[48px] w-full min-w-0 items-center gap-2.5 border-b border-white/10 px-3"
+      className="flex min-h-[48px] w-full min-w-0 items-center gap-2.5 border-b border-border px-3"
     >
       <SearchIcon className="size-4 shrink-0 text-ink-muted" aria-hidden="true" />
       <CommandPrimitive.Input
@@ -89,7 +89,7 @@ function CommandInput({
           type="button"
           onClick={onClear}
           aria-label="ล้างคำค้นหา"
-          className="inline-flex min-h-[36px] min-w-[36px] shrink-0 cursor-pointer items-center justify-center rounded-lg text-ink-muted transition-colors hover:bg-white/10 hover:text-ink"
+          className="inline-flex min-h-[36px] min-w-[36px] shrink-0 cursor-pointer items-center justify-center rounded-lg text-ink-muted transition-colors hover:bg-muted hover:text-ink"
         >
           <XIcon className="size-4" aria-hidden="true" />
         </button>
@@ -121,7 +121,7 @@ function CommandEmpty({
   return (
     <CommandPrimitive.Empty
       data-slot="command-empty"
-      className={cn("py-6 text-center text-sm", className)}
+      className={cn("py-6 text-center text-sm text-ink-muted", className)}
       {...props}
     />
   )
@@ -168,7 +168,7 @@ function CommandItem({
     <CommandPrimitive.Item
       data-slot="command-item"
       className={cn(
-        "group/command-item relative flex w-full min-w-0 cursor-default items-center gap-2 rounded-lg px-2 py-1.5 text-sm outline-hidden select-none data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-50 data-selected:bg-white/10 data-selected:text-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 data-selected:*:[svg]:text-foreground",
+        "group/command-item relative flex w-full min-w-0 cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-sm outline-hidden select-none data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-50 data-selected:bg-muted data-selected:text-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 data-selected:*:[svg]:text-foreground",
         className
       )}
       {...props}

@@ -13,16 +13,45 @@ interface CacheEntry<T> {
 
 const TEN_MINUTES_MS = 10 * 60 * 1000;
 const REQUEST_TIMEOUT_MS = 4000;
+const MAX_CACHE_ENTRIES = 100;
 
 const windCache = new Map<string, CacheEntry<WindSnapshot>>();
 const pm25Cache = new Map<string, CacheEntry<RegionalPm25Snapshot>>();
 
 function round2(n: number): number {
-  return Math.round(n * 100) / 100;
+  const rounded = Math.round(n * 100) / 100;
+  return Object.is(rounded, -0) ? 0 : rounded;
 }
 
 function coordKey(lat: number, lng: number): string {
   return `${round2(lat).toFixed(2)},${round2(lng).toFixed(2)}`;
+}
+
+function setBoundedCache<T>(cache: Map<string, CacheEntry<T>>, key: string, value: CacheEntry<T>): void {
+  if (cache.has(key)) {
+    cache.delete(key);
+  } else if (cache.size >= MAX_CACHE_ENTRIES) {
+    const oldestKey = cache.keys().next().value;
+    if (oldestKey !== undefined) cache.delete(oldestKey);
+  }
+  cache.set(key, value);
+}
+
+function normalizeOpenMeteoUtcIso(timeRaw: unknown, nowMs: number): string {
+  if (typeof timeRaw !== "string" || timeRaw.trim().length === 0) {
+    return new Date(nowMs).toISOString();
+  }
+  const s = timeRaw.trim();
+  let candidate = s;
+  if (/(?:Z|[+-]\d{2}:\d{2})$/i.test(s)) {
+    candidate = s;
+  } else if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(s)) {
+    candidate = `${s}:00Z`;
+  } else if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?$/.test(s)) {
+    candidate = `${s}Z`;
+  }
+  const parsedMs = Date.parse(candidate);
+  return Number.isFinite(parsedMs) ? new Date(parsedMs).toISOString() : new Date(nowMs).toISOString();
 }
 
 export function clearOpenMeteoCaches(): void {
@@ -35,6 +64,9 @@ export async function fetchLiveWind(
   lng: number,
   fetchImpl: typeof fetch = fetch
 ): Promise<WindSnapshot> {
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
+    return { windOk: false, windSpeedKmh: null, windDirectionFromDeg: null, observedAtIso: null };
+  }
   const latR = round2(lat);
   const lngR = round2(lng);
   const key = coordKey(latR, lngR);
@@ -79,12 +111,7 @@ export async function fetchLiveWind(
       return { windOk: false, windSpeedKmh: null, windDirectionFromDeg: null, observedAtIso: null };
     }
 
-    const observedAtIso =
-      typeof timeRaw === "string" && timeRaw.length > 0
-        ? timeRaw.endsWith("Z")
-          ? timeRaw
-          : `${timeRaw}:00Z`
-        : new Date(now).toISOString();
+    const observedAtIso = normalizeOpenMeteoUtcIso(timeRaw, now);
 
     const snapshot: WindSnapshot = {
       windOk: true,
@@ -93,7 +120,7 @@ export async function fetchLiveWind(
       observedAtIso,
     };
 
-    windCache.set(key, {
+    setBoundedCache(windCache, key, {
       expiresAtMs: now + TEN_MINUTES_MS,
       data: snapshot,
     });
@@ -111,6 +138,9 @@ export async function fetchRegionalPm25(
   lng: number,
   fetchImpl: typeof fetch = fetch
 ): Promise<RegionalPm25Snapshot> {
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
+    return { aqOk: false, pm25: null, observedAtIso: null };
+  }
   const latR = round2(lat);
   const lngR = round2(lng);
   const key = coordKey(latR, lngR);
@@ -148,12 +178,7 @@ export async function fetchRegionalPm25(
       return { aqOk: false, pm25: null, observedAtIso: null };
     }
 
-    const observedAtIso =
-      typeof timeRaw === "string" && timeRaw.length > 0
-        ? timeRaw.endsWith("Z")
-          ? timeRaw
-          : `${timeRaw}:00Z`
-        : new Date(now).toISOString();
+    const observedAtIso = normalizeOpenMeteoUtcIso(timeRaw, now);
 
     const snapshot: RegionalPm25Snapshot = {
       aqOk: true,
@@ -161,7 +186,7 @@ export async function fetchRegionalPm25(
       observedAtIso,
     };
 
-    pm25Cache.set(key, {
+    setBoundedCache(pm25Cache, key, {
       expiresAtMs: now + TEN_MINUTES_MS,
       data: snapshot,
     });

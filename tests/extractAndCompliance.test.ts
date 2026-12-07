@@ -122,6 +122,23 @@ describe("static Thai geo integrity & lookup", () => {
     // Outside Thailand (> 50 km away, e.g., Singapore) returns null
     expect(findNearestPlace(1.3521, 103.8198)).toBeNull();
   });
+
+  it("finds Ayutthaya capital (1401) for 'เมืองอยุธยา'/'อยุธยา' and resolves coastal GPS via public alias parent", () => {
+    const geo = getGeoIndex();
+    const muangAyutthaya = searchPlaces("เมืองอยุธยา", 8, geo);
+    expect(muangAyutthaya[0]?.amphoeCode).toBe("1401");
+
+    const ayutthayaList = searchPlaces("อยุธยา", 8, geo);
+    expect(ayutthayaList.some((p) => p.amphoeCode === "1401")).toBe(true);
+
+    // Coastal Laem Chabang GPS must resolve to mainland Sriracha (2007), not Koh Si Chang island (2008)
+    const laemNearest = findNearestPlace(13.081, 100.916, 50, geo);
+    expect(laemNearest?.amphoeCode).toBe("2007");
+
+    // Actual coordinate on Koh Si Chang still resolves to 2008
+    const kohSiChang = findNearestPlace(13.1514, 100.8089, 50, geo);
+    expect(kohSiChang?.amphoeCode).toBe("2008");
+  });
 });
 
 describe("deterministic LINE text extractor (Zero-Echo & Zero-LLM)", () => {
@@ -176,6 +193,20 @@ describe("deterministic LINE text extractor (Zero-Echo & Zero-LLM)", () => {
     expect(sameAmphoeAlias.needsDisambiguation).toBe(false);
     expect(sameAmphoeAlias.matchedPlace?.level).toBe("alias");
     expect(sameAmphoeAlias.matchedPlace?.amphoeCode).toBe("1103");
+  });
+
+  it("maps all 6 previously mismatched industrial/wildfire aliases to their true parent amphoeCode", () => {
+    expect(resolveByCode("alias:laem_chabang", geo)?.amphoeCode).toBe("2007");
+    expect(resolveByCode("alias:bo_win", geo)?.amphoeCode).toBe("2007");
+    expect(resolveByCode("alias:panthong_zone", geo)?.amphoeCode).toBe("2005");
+    expect(resolveByCode("alias:si_maha_phot_zone", geo)?.amphoeCode).toBe("2508");
+    expect(resolveByCode("alias:hin_kong", geo)?.amphoeCode).toBe("1903");
+    expect(resolveByCode("alias:doi_tung", geo)?.amphoeCode).toBe("5715");
+
+    const laemSriracha = extractIncidentFromText("ไฟไหม้โรงงานแหลมฉบัง อ.ศรีราชา", geo);
+    expect(laemSriracha.needsDisambiguation).toBe(false);
+    expect(laemSriracha.matchedPlace?.code).toBe("alias:laem_chabang");
+    expect(laemSriracha.matchedPlace?.amphoeCode).toBe("2007");
   });
 
   it("detects URL-only input without fetching external network", () => {
@@ -255,5 +286,104 @@ describe("deterministic LINE text extractor (Zero-Echo & Zero-LLM)", () => {
     const noSpaceMuang = extractIncidentFromText("ไฟไหม้อ.เมืองควันดำมาก", geo);
     expect(noSpaceMuang.needsDisambiguation).toBe(true);
     expect(noSpaceMuang.signalCodes).toContain("AMBIGUOUS_LOCATION");
+  });
+
+  it("prevents province substring hijacking (อุทัยธานี/หนองบัวลำภู/พระนครศรีอยุธยา) and preserves cross-province plume mentions", () => {
+    const uthaiThaniOnly = extractIncidentFromText("ไฟป่าที่ จ.อุทัยธานี ควันหนามาก", geo);
+    expect(uthaiThaniOnly.matchedPlace).toBeNull();
+    expect(uthaiThaniOnly.needsManualLocation).toBe(true);
+
+    const nongBuaLamPhuOnly = extractIncidentFromText("ไฟป่าที่ จ.หนองบัวลำภู ควันเยอะ", geo);
+    expect(nongBuaLamPhuOnly.matchedPlace).toBeNull();
+    expect(nongBuaLamPhuOnly.needsManualLocation).toBe(true);
+
+    const bangPaInAyutthaya = extractIncidentFromText(
+      "6 ธ.ค. 14:00 น. ไฟไหม้โรงงาน อ.บางปะอิน จ.พระนครศรีอยุธยา",
+      geo
+    );
+    expect(bangPaInAyutthaya.needsDisambiguation).toBe(false);
+    expect(bangPaInAyutthaya.matchedPlace?.amphoeCode).toBe("1406");
+
+    const muangAyutthaya1 = extractIncidentFromText("ไฟไหม้ อ.พระนครศรีอยุธยา จ.พระนครศรีอยุธยา", geo);
+    expect(muangAyutthaya1.needsDisambiguation).toBe(false);
+    expect(muangAyutthaya1.matchedPlace?.amphoeCode).toBe("1401");
+
+    const muangAyutthaya2 = extractIncidentFromText("ไฟไหม้ อ.เมือง จ.พระนครศรีอยุธยา", geo);
+    expect(muangAyutthaya2.needsDisambiguation).toBe(false);
+    expect(muangAyutthaya2.matchedPlace?.amphoeCode).toBe("1401");
+
+    const crossProvince = extractIncidentFromText(
+      "ไฟไหม้โรงงานแถวกิ่งแก้ว ควันดำลอยถึงเขตลาดกระบัง กทม",
+      geo
+    );
+    expect(crossProvince.needsDisambiguation).toBe(true);
+    expect(crossProvince.signalCodes).toContain("MULTI_LOCATION_MENTION");
+    expect(crossProvince.candidatePlaces.map((c) => c.code)).toEqual(
+      expect.arrayContaining(["alias:kingkaew", "1011"])
+    );
+  });
+
+  it("handles อ.เมือง with multiple provinces or Bangkok, avoids 5-digit quantity/common-word collisions, and rejects phone/house false signals", () => {
+    const muangSamutPlusBkk = extractIncidentFromText(
+      "ไฟไหม้โรงงาน อ.เมือง จ.สมุทรปราการ ควันลอยเข้า กทม",
+      geo
+    );
+    expect(muangSamutPlusBkk.needsDisambiguation).toBe(false);
+    expect(muangSamutPlusBkk.matchedPlace?.amphoeCode).toBe("1101");
+
+    const muangBkk = extractIncidentFromText("ไฟไหม้ อ.เมือง กรุงเทพฯ", geo);
+    expect(muangBkk.needsDisambiguation).toBe(true);
+    expect(muangBkk.signalCodes).toContain("AMBIGUOUS_LOCATION");
+    expect(muangBkk.matchedPlace).toBeNull();
+
+    const twoMuangProvinces = extractIncidentFromText(
+      "ไฟไหม้ อ.เมือง จ.สมุทรปราการ และ อ.เมือง จ.ชลบุรี",
+      geo
+    );
+    expect(twoMuangProvinces.needsDisambiguation).toBe(true);
+    expect(twoMuangProvinces.candidatePlaces.map((c) => c.amphoeCode)).toEqual(
+      expect.arrayContaining(["1101", "2001"])
+    );
+
+    const baht20000 = extractIncidentFromText("ไฟไหม้โกดังเสียหาย 20000 บาท ควันดำมาก", geo);
+    expect(baht20000.matchedPlace).toBeNull();
+    expect(baht20000.needsManualLocation).toBe(true);
+
+    const rai50000 = extractIncidentFromText("ไฟป่าเผาพื้นที่ 50000 ไร่ ควันเต็มฟ้า", geo);
+    expect(rai50000.matchedPlace).toBeNull();
+    expect(rai50000.needsManualLocation).toBe(true);
+
+    const sangkhomWord = extractIncidentFromText("สื่อสังคมออนไลน์แชร์ข่าวไฟไหม้โกดัง ควันดำเต็มฟ้า", geo);
+    expect(sangkhomWord.matchedPlace).toBeNull();
+    expect(sangkhomWord.needsManualLocation).toBe(true);
+
+    const satuekWord = extractIncidentFromText("ไฟไหม้เคสตึกแถว ควันดำมาก", geo);
+    expect(satuekWord.matchedPlace).toBeNull();
+    expect(satuekWord.needsManualLocation).toBe(true);
+
+    const explicitSangkhom = extractIncidentFromText("ไฟไหม้ อ.สังคม จ.หนองคาย", geo);
+    expect(explicitSangkhom.matchedPlace?.amphoeCode).toBe("4308");
+
+    const phoneAndHouse = extractIncidentFromText(
+      "ไฟไหม้บ้านเลขที่ 12/34 ซอย 5 ถนนสายหลัก โทร 081-199-0000",
+      geo
+    );
+    expect(phoneAndHouse.signalCodes).toContain("NO_TIMESTAMP");
+    expect(phoneAndHouse.signalCodes).toContain("NO_OFFICIAL_SOURCE");
+    expect(phoneAndHouse.signalCodes).not.toContain("HAS_TIMESTAMP");
+    expect(phoneAndHouse.signalCodes).not.toContain("HAS_OFFICIAL_SOURCE");
+
+    const phoneOnly = extractIncidentFromText("ไฟไหม้ โทร 081-234-5678", geo);
+    expect(phoneOnly.signalCodes).toContain("NO_TIMESTAMP");
+    expect(phoneOnly.signalCodes).toContain("NO_OFFICIAL_SOURCE");
+
+    // 10540 is shared by Bang Phli (1103) and Bang Sao Thong (1106) -> disambiguation includes 1103
+    const zipBare = extractIncidentFromText("ไฟไหม้ 10540", geo);
+    expect(zipBare.needsDisambiguation).toBe(true);
+    expect(zipBare.candidatePlaces.map((c) => c.amphoeCode)).toEqual(
+      expect.arrayContaining(["1103", "1106"])
+    );
+    const zipExplicit = extractIncidentFromText("ไฟไหม้ รหัสไปรษณีย์ 10520", geo);
+    expect(zipExplicit.matchedPlace?.amphoeCode).toBe("1011");
   });
 });

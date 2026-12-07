@@ -233,4 +233,44 @@ describe("buildSituationFeed (Hybrid Hotspot Situation Feed)", () => {
     expect(maeRimItem!.activeCount6h).toBe(3);
     expect(maeRimItem!.maxFrp).toBe(40);
   });
+
+  it("does not mark historical-only (6-24h) groups as nearby/DOWNWIND_HIGH_RISK, picks highest-severity active hotspot, and exposes sampleHotspot for Tab 3", () => {
+    const geo = getGeoIndex();
+    const bangPhli = resolveByCode("1103", geo)!;
+
+    // 1. Historical-only hotspot 10 km North of home -> must NOT preview DOWNWIND_HIGH_RISK or isNearbyHome
+    const histOnly: FirmsHotspot[] = [
+      { lat: 13.73, lng: 100.7271, confidence: "h", frp: 45, acqUtcIso: "2026-12-05T12:00:00Z", ageTier: "historical_24h" },
+    ];
+    const histFeed = buildSituationFeed({ hotspots: histOnly, geoIndex: geo, home: bangPhli, homeWind: OK_WIND_NORTH_FROM_0 });
+    expect(histFeed.length).toBe(1);
+    expect(histFeed[0].activeCount6h).toBe(0);
+    expect(histFeed[0].isNearbyHome).toBe(false);
+    expect(histFeed[0].exposurePreview).toBeNull();
+
+    // 2. Two active hotspots in Mae Chaem (5003): one 5 km North (DOWNWIND), one 28 km South & 1 min newer (OUT_OF_RANGE)
+    const userNearMaeChaem = { ...resolveByCode("5003", geo)!, lat: 18.6, lng: 98.3 };
+    const twoActive: FirmsHotspot[] = [
+      { lat: 18.645, lng: 98.3, confidence: "h", frp: 80, acqUtcIso: "2026-12-06T07:00:00Z", ageTier: "active_6h" },
+      { lat: 18.34, lng: 98.3, confidence: "n", frp: 20, acqUtcIso: "2026-12-06T07:01:00Z", ageTier: "active_6h" },
+    ];
+    const feed2 = buildSituationFeed({ hotspots: twoActive, geoIndex: geo, home: userNearMaeChaem, homeWind: OK_WIND_NORTH_FROM_0 });
+    expect(feed2[0].isNearbyHome).toBe(true);
+    expect(feed2[0].exposurePreview?.state).toBe("DOWNWIND_HIGH_RISK");
+    expect(feed2[0].sampleHotspot.lat).toBeCloseTo(18.645, 3);
+
+    // 3. Hotspot 17.6 km south of Mae Chaem centroid: clicking item uses sampleHotspot so Tab 3 FIRMS detects it!
+    const farBorder: FirmsHotspot[] = [
+      { lat: 18.45, lng: 98.3062, confidence: "h", frp: 90, acqUtcIso: "2026-12-06T07:30:00Z", ageTier: "active_6h" },
+    ];
+    const feed3 = buildSituationFeed({ hotspots: farBorder, geoIndex: geo, home: bangPhli, homeWind: OK_WIND_NORTH_FROM_0 });
+    const tab3Firms = evaluateAsymmetricFirms(
+      "wildfire_open_burn",
+      { lat: feed3[0].sampleHotspot.lat, lng: feed3[0].sampleHotspot.lng },
+      farBorder,
+      true
+    );
+    expect(tab3Firms.status).toBe("DETECTED_ACTIVE_HOTSPOT");
+    expect(tab3Firms.activeCount6h).toBe(1);
+  });
 });

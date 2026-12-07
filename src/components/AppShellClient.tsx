@@ -1,37 +1,22 @@
 "use client";
 
-import {
-  AlertTriangle,
-  ClipboardPaste,
-  Flame,
-  Home,
-  MapPin,
-  Satellite,
-  Wind,
-} from "lucide-react";
-import { motion } from "motion/react";
+import { Flame, MapPin, Newspaper } from "lucide-react";
 import { useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
+import { DailyNewsPanel } from "@/components/DailyNewsPanel";
+import { FireGuidePanel } from "@/components/FireGuidePanel";
 import { HomePickerModal } from "@/components/HomePickerModal";
-import { LazyPlumeMap } from "@/components/LazyPlumeMap";
-import { PasteVerifyPanel } from "@/components/PasteVerifyPanel";
-import { PlaybookAndShare } from "@/components/PlaybookAndShare";
-import { SituationFeedPanel } from "@/components/SituationFeedPanel";
-import { VerdictAndCompass } from "@/components/VerdictAndCompass";
-import { Alert, AlertDescription } from "@/components/ui/alert";
+import { NewsDetailSheet } from "@/components/NewsDetailSheet";
+import { ToolOverlaySheet } from "@/components/ToolOverlaySheet";
+import { ToolsMenu, type ActiveTool } from "@/components/ToolsMenu";
 import { Badge } from "@/components/ui/badge";
-import { BlurFade } from "@/components/ui/blur-fade";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
-import { GlareHover } from "@/components/ui/glare-hover";
-import { NumberTicker } from "@/components/ui/number-ticker";
-import { ProgressiveBlur } from "@/components/ui/progressive-blur";
-import { ScrollProgress } from "@/components/ui/scroll-progress";
-import { ShimmerButton } from "@/components/ui/shimmer-button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { CURATED_FIRE_NEWS, type NewsItem } from "@/data/fireNewsArchive";
 import type { FireType } from "@/data/playbooks";
 import { fetchThailandHotspots } from "@/lib/clients/firmsClient";
+import { fetchLiveFireNews } from "@/lib/clients/newsClient";
 import {
   fetchLiveWind,
   fetchRegionalPm25,
@@ -41,11 +26,13 @@ import type { ExtractedIncident } from "@/lib/extractor/extractIncident";
 import { buildSituationFeed } from "@/lib/feed/situationFeed";
 import { createExactHomePlace, findNearestPlace, getGeoIndex } from "@/lib/geo";
 import type { GeoPlace } from "@/lib/geo/types";
+import { mergeAndSortNews } from "@/lib/news/newsFilter";
 import {
   bearingToThaiDirection8,
   evaluateAsymmetricFirms,
   evaluateHomeAmbient,
   evaluatePlumeExposure,
+  PLUME_CONFIG,
   windFromToPlumeBearingDeg,
   type FirmsHotspot,
   type PlumeAssessment,
@@ -54,7 +41,7 @@ import {
 import { parseIncidentDeepLink } from "@/lib/share/lineShare";
 import { clearHomeState, readHomeState, saveHomeState } from "@/lib/storage/homeStore";
 
-type ActiveTab = "home" | "feed" | "verify";
+type MainTab = "guide" | "news";
 
 const DEFAULT_UNAVAILABLE_WIND: WindSnapshot = {
   windOk: false,
@@ -62,6 +49,14 @@ const DEFAULT_UNAVAILABLE_WIND: WindSnapshot = {
   windDirectionFromDeg: null,
   observedAtIso: null,
 };
+
+function coordCacheKey(lat: number, lng: number): string {
+  const round2 = (n: number) => {
+    const r = Math.round(n * 100) / 100;
+    return Object.is(r, -0) ? 0 : r;
+  };
+  return `${round2(lat).toFixed(2)},${round2(lng).toFixed(2)}`;
+}
 
 export function AppShellClient() {
   const searchParams = useSearchParams();
@@ -73,26 +68,54 @@ export function AppShellClient() {
   );
 
   const [homePlace, setHomePlace] = useState<GeoPlace | null>(null);
-  const [homeHydrated, setHomeHydrated] = useState(false);
   const [homeModalOpen, setHomeModalOpen] = useState(false);
 
-  const [activeTab, setActiveTab] = useState<ActiveTab>(
-    deepLinkIncident ? "verify" : "home"
+  const [activeTab, setActiveTab] = useState<MainTab>("guide");
+  const [activeTool, setActiveTool] = useState<ActiveTool>(
+    deepLinkIncident ? "wind" : null
   );
+  const [selectedArticle, setSelectedArticle] = useState<NewsItem | null>(null);
 
-  // Incident state (from LINE paste, Feed selection, manual fallback, or Deep Link)
+  // Incident state (from Deep Link, News detail, FIRMS feed, or LINE Verify)
   const [incidentPlace, setIncidentPlace] = useState<GeoPlace | null>(
     deepLinkIncident?.place ?? null
   );
+  const [incidentHotspotCoords, setIncidentHotspotCoords] = useState<{
+    lat: number;
+    lng: number;
+  } | null>(null);
   const [incidentFireType, setIncidentFireType] = useState<FireType>(
     deepLinkIncident?.fireType ?? "chemical_industrial"
   );
   const [lastExtraction, setLastExtraction] = useState<ExtractedIncident | null>(null);
+  const [dismissedDeepLinkBanner, setDismissedDeepLinkBanner] = useState(false);
 
-  // Live Wind & Non-Blocking PM2.5
-  const [homeWind, setHomeWind] = useState<WindSnapshot>(DEFAULT_UNAVAILABLE_WIND);
+  const deepLinkKey = deepLinkIncident
+    ? `${deepLinkIncident.fireType}|${deepLinkIncident.place.code}|${deepLinkIncident.tsSec}`
+    : "";
+  const appliedDeepLinkKeyRef = useRef<string>(deepLinkKey);
+
+  useEffect(() => {
+    if (!deepLinkIncident || deepLinkKey === appliedDeepLinkKeyRef.current) return;
+    appliedDeepLinkKeyRef.current = deepLinkKey;
+    setIncidentPlace(deepLinkIncident.place);
+    setIncidentFireType(deepLinkIncident.fireType);
+    setIncidentHotspotCoords(null);
+    setLastExtraction(null);
+    setDismissedDeepLinkBanner(false);
+    setActiveTool("wind");
+  }, [deepLinkIncident, deepLinkKey]);
+
+  // Live Wind & PM2.5
+  const [homeWindState, setHomeWindState] = useState<{
+    key: string;
+    snapshot: WindSnapshot;
+  } | null>(null);
   const [homeWindLoading, setHomeWindLoading] = useState(false);
-  const [incidentWind, setIncidentWind] = useState<WindSnapshot>(DEFAULT_UNAVAILABLE_WIND);
+  const [incidentWindState, setIncidentWindState] = useState<{
+    key: string;
+    snapshot: WindSnapshot;
+  } | null>(null);
   const [incidentWindLoading, setIncidentWindLoading] = useState(false);
   const [pm25, setPm25] = useState<RegionalPm25Snapshot | null>(null);
 
@@ -103,15 +126,32 @@ export function AppShellClient() {
   const [firmsCachedAtIso, setFirmsCachedAtIso] = useState<string | null>(null);
   const [firmsLoading, setFirmsLoading] = useState(true);
 
+  // Hybrid Live + Curated Fire & Dust News
+  const [liveNewsItems, setLiveNewsItems] = useState<readonly NewsItem[]>([]);
+  const [newsOk, setNewsOk] = useState(true);
+  const [newsLoading, setNewsLoading] = useState(true);
+
+  const mountedRef = useRef(true);
+  const firmsRequestSeqRef = useRef(0);
+  const newsRequestSeqRef = useRef(0);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
   useEffect(() => {
     const saved = readHomeState(geo);
     setHomePlace(saved);
-    setHomeHydrated(true);
   }, [geo]);
 
   const loadFirms = useCallback(async () => {
+    const seq = ++firmsRequestSeqRef.current;
     setFirmsLoading(true);
     const res = await fetchThailandHotspots();
+    if (!mountedRef.current || seq !== firmsRequestSeqRef.current) return;
     setFirmsOk(res.firmsOk);
     setFirmsErrorCode(res.errorCode);
     setFirmsCachedAtIso(res.cachedAtIso);
@@ -119,25 +159,52 @@ export function AppShellClient() {
     setFirmsLoading(false);
   }, []);
 
+  const loadNews = useCallback(async () => {
+    const seq = ++newsRequestSeqRef.current;
+    setNewsLoading(true);
+    const res = await fetchLiveFireNews();
+    if (!mountedRef.current || seq !== newsRequestSeqRef.current) return;
+    setNewsOk(res.newsOk);
+    setLiveNewsItems(res.items);
+    setNewsLoading(false);
+  }, []);
+
   useEffect(() => {
     void loadFirms();
-  }, [loadFirms]);
+    void loadNews();
+  }, [loadFirms, loadNews]);
 
-  // Fetch wind & progressive PM2.5 when Home place changes
+  const allNewsItems = useMemo(
+    () => mergeAndSortNews(liveNewsItems, CURATED_FIRE_NEWS),
+    [liveNewsItems]
+  );
+
+  const homeCoordKey = homePlace ? coordCacheKey(homePlace.lat, homePlace.lng) : null;
+  const homeWind =
+    homeCoordKey && homeWindState?.key === homeCoordKey
+      ? homeWindState.snapshot
+      : DEFAULT_UNAVAILABLE_WIND;
+  const effectiveHomeWindLoading =
+    Boolean(homePlace) && (homeWindLoading || homeWindState?.key !== homeCoordKey);
+
   useEffect(() => {
-    if (!homePlace) return;
+    if (!homePlace || !homeCoordKey) {
+      setHomeWindState(null);
+      setHomeWindLoading(false);
+      setPm25(null);
+      return;
+    }
     let cancelled = false;
     setHomeWindLoading(true);
     setPm25(null);
 
     void fetchLiveWind(homePlace.lat, homePlace.lng).then((w) => {
       if (!cancelled) {
-        setHomeWind(w);
+        setHomeWindState({ key: homeCoordKey, snapshot: w });
         setHomeWindLoading(false);
       }
     });
 
-    // Non-blocking background regional PM2.5
     void fetchRegionalPm25(homePlace.lat, homePlace.lng).then((aq) => {
       if (!cancelled) {
         setPm25(aq);
@@ -147,17 +214,36 @@ export function AppShellClient() {
     return () => {
       cancelled = true;
     };
-  }, [homePlace]);
+  }, [homeCoordKey, homePlace]);
 
-  // Fetch wind for incident target (critical for Cold-Start Deep Link when homePlace is empty)
+  const incidentTargetCoords = useMemo(() => {
+    if (!incidentPlace) return null;
+    return incidentHotspotCoords ?? { lat: incidentPlace.lat, lng: incidentPlace.lng };
+  }, [incidentHotspotCoords, incidentPlace]);
+
+  const incidentTargetCoordKey = incidentTargetCoords
+    ? coordCacheKey(incidentTargetCoords.lat, incidentTargetCoords.lng)
+    : null;
+  const incidentWind =
+    incidentTargetCoordKey && incidentWindState?.key === incidentTargetCoordKey
+      ? incidentWindState.snapshot
+      : DEFAULT_UNAVAILABLE_WIND;
+  const effectiveIncidentWindLoading =
+    Boolean(incidentTargetCoords) &&
+    (incidentWindLoading || incidentWindState?.key !== incidentTargetCoordKey);
+
   useEffect(() => {
-    if (!incidentPlace) return;
+    if (!incidentTargetCoords || !incidentTargetCoordKey) {
+      setIncidentWindState(null);
+      setIncidentWindLoading(false);
+      return;
+    }
     let cancelled = false;
     setIncidentWindLoading(true);
 
-    void fetchLiveWind(incidentPlace.lat, incidentPlace.lng).then((w) => {
+    void fetchLiveWind(incidentTargetCoords.lat, incidentTargetCoords.lng).then((w) => {
       if (!cancelled) {
-        setIncidentWind(w);
+        setIncidentWindState({ key: incidentTargetCoordKey, snapshot: w });
         setIncidentWindLoading(false);
       }
     });
@@ -165,7 +251,7 @@ export function AppShellClient() {
     return () => {
       cancelled = true;
     };
-  }, [incidentPlace]);
+  }, [incidentTargetCoordKey, incidentTargetCoords]);
 
   const handleSelectHome = (place: GeoPlace) => {
     saveHomeState(place);
@@ -175,16 +261,14 @@ export function AppShellClient() {
       toast.success(`ปักหมุดบ้านในเขต ${place.nameTh} แล้ว (เก็บเฉพาะในเครื่อง)`);
     } else if (place.coordSource === "gps" && place.accuracyMeters && place.accuracyMeters > 300) {
       toast.info(
-        `ตั้งค่าบ้านใกล้ ${place.nameTh} (พิกัดเครือข่ายคลาดเคลื่อนราว ±${(place.accuracyMeters / 1000).toFixed(1)} กม. — กด "ย้ายหมุดบ้าน" บนแผนที่เพื่อปรับให้ตรงจุดได้)`
+        `ตั้งค่าบ้านใกล้ ${place.nameTh} (พิกัดเครือข่ายคลาดเคลื่อนราว ±${(place.accuracyMeters / 1000).toFixed(1)} กม.)`
       );
     } else if (place.coordSource === "gps") {
       toast.success(
         `ใช้พิกัด GPS ในเขต ${place.nameTh} แล้ว${place.accuracyMeters ? ` (±${place.accuracyMeters} ม.)` : ""}`
       );
     } else {
-      toast.success(
-        `ตั้งค่าพื้นที่บ้านเป็น ${place.nameTh} แล้ว (แตะ "ย้ายหมุดบ้าน" บนแผนที่เพื่อปรับพิกัดได้)`
-      );
+      toast.success(`ตั้งค่าพื้นที่บ้านเป็น ${place.nameTh} แล้ว`);
     }
   };
 
@@ -206,7 +290,7 @@ export function AppShellClient() {
   const handleClearHome = () => {
     clearHomeState();
     setHomePlace(null);
-    setHomeWind(DEFAULT_UNAVAILABLE_WIND);
+    setHomeWindState(null);
     setPm25(null);
     setHomeModalOpen(false);
     toast.info("ล้างพื้นที่บ้านที่บันทึกไว้ในเครื่องแล้ว");
@@ -215,22 +299,56 @@ export function AppShellClient() {
   const handleExtractComplete = (result: ExtractedIncident) => {
     setLastExtraction(result);
     setIncidentFireType(result.fireType);
-    // Always sync incidentPlace (clears any previous incident when new input lacks a clear location)
+    setIncidentHotspotCoords(null);
+    setDismissedDeepLinkBanner(true);
     setIncidentPlace(result.matchedPlace);
   };
 
-  const switchTab = (tab: ActiveTab) => {
-    setActiveTab(tab);
-    if (typeof window !== "undefined") {
-      window.scrollTo({ top: 0, behavior: "smooth" });
-    }
+  const handleSelectCandidatePlace = (place: GeoPlace) => {
+    setIncidentPlace(place);
+    setIncidentHotspotCoords(null);
+    setDismissedDeepLinkBanner(true);
+    setLastExtraction((prev) =>
+      prev
+        ? {
+            ...prev,
+            matchedPlace: place,
+            needsDisambiguation: false,
+            signalCodes: prev.signalCodes.filter(
+              (code) => code !== "AMBIGUOUS_LOCATION" && code !== "MULTI_LOCATION_MENTION"
+            ),
+          }
+        : null
+    );
   };
 
-  const handleSelectSituationItem = (place: GeoPlace, suggestedType: FireType) => {
+  const handleManualSelectIncidentPlace = (place: GeoPlace) => {
     setIncidentPlace(place);
+    setIncidentHotspotCoords(null);
+    setLastExtraction(null);
+    setDismissedDeepLinkBanner(true);
+  };
+
+  const handleSelectSituationItem = (
+    place: GeoPlace,
+    suggestedType: FireType,
+    hotspot?: FirmsHotspot
+  ) => {
+    setIncidentPlace(place);
+    setIncidentHotspotCoords(hotspot ? { lat: hotspot.lat, lng: hotspot.lng } : null);
     setIncidentFireType(suggestedType);
     setLastExtraction(null);
-    switchTab("verify");
+    setDismissedDeepLinkBanner(true);
+    setActiveTool("wind");
+  };
+
+  const handleCheckWindFromNews = (place: GeoPlace, fireType: FireType) => {
+    setIncidentPlace(place);
+    setIncidentHotspotCoords(null);
+    setIncidentFireType(fireType);
+    setLastExtraction(null);
+    setDismissedDeepLinkBanner(true);
+    setActiveTool("wind");
   };
 
   const homeAmbientAssessment = useMemo<PlumeAssessment>(() => {
@@ -246,7 +364,7 @@ export function AppShellClient() {
         angleDeltaDeg: null,
         coneHalfAngleDeg: null,
         isApproximation: false,
-        reasonTh: "กรุณาเลือกพื้นที่บ้านของคุณเพื่อเริ่มเช็กทิศลม",
+        reasonTh: "กรุณาตั้งค่าพื้นที่บ้านเพื่อเริ่มเช็กทิศทางลม",
       };
     }
     return evaluateHomeAmbient(
@@ -257,9 +375,8 @@ export function AppShellClient() {
     );
   }, [firmsOk, homePlace, homeWind, hotspots]);
 
-  // For incident view: compare incident -> home when home exists; otherwise show incident-only wind (Cold-Start Deep Link)
   const incidentAssessment = useMemo<PlumeAssessment>(() => {
-    if (!incidentPlace) {
+    if (!incidentPlace || !incidentTargetCoords) {
       return {
         state: "NO_NEARBY_HOTSPOT_DETECTED",
         distanceKm: null,
@@ -271,16 +388,18 @@ export function AppShellClient() {
         angleDeltaDeg: null,
         coneHalfAngleDeg: null,
         isApproximation: false,
-        reasonTh: "วางข้อความข่าวไฟไหม้หรือเลือกพื้นที่เกิดเหตุด้านบนเพื่อคำนวณทิศลม",
+        reasonTh: "วางข้อความข่าวไฟไหม้หรือเลือกพื้นที่เกิดเหตุเพื่อคำนวณทิศลม",
       };
     }
+
+    const fireLevel = incidentHotspotCoords ? "alias" : incidentPlace.level;
 
     if (homePlace) {
       return evaluatePlumeExposure({
         fire: {
-          lat: incidentPlace.lat,
-          lng: incidentPlace.lng,
-          level: incidentPlace.level,
+          lat: incidentTargetCoords.lat,
+          lng: incidentTargetCoords.lng,
+          level: fireLevel,
           amphoeCode: incidentPlace.amphoeCode,
         },
         home: {
@@ -293,19 +412,20 @@ export function AppShellClient() {
       });
     }
 
-    // Cold-start Deep Link Inversion: show incident wind & direction immediately without blocking
     if (
       !incidentWind.windOk ||
       typeof incidentWind.windDirectionFromDeg !== "number" ||
-      typeof incidentWind.windSpeedKmh !== "number"
+      !Number.isFinite(incidentWind.windDirectionFromDeg) ||
+      typeof incidentWind.windSpeedKmh !== "number" ||
+      !Number.isFinite(incidentWind.windSpeedKmh)
     ) {
       return evaluatePlumeExposure({
         fire: {
-          lat: incidentPlace.lat,
-          lng: incidentPlace.lng,
-          level: incidentPlace.level,
+          lat: incidentTargetCoords.lat,
+          lng: incidentTargetCoords.lng,
+          level: fireLevel,
         },
-        home: { lat: incidentPlace.lat, lng: incidentPlace.lng },
+        home: { lat: incidentTargetCoords.lat, lng: incidentTargetCoords.lng },
         fireType: incidentFireType,
         wind: incidentWind,
       });
@@ -313,36 +433,45 @@ export function AppShellClient() {
 
     const plumeBearingDeg = windFromToPlumeBearingDeg(incidentWind.windDirectionFromDeg);
     const plumeDirectionTh = bearingToThaiDirection8(plumeBearingDeg);
+    const normalizedWindFrom = ((incidentWind.windDirectionFromDeg % 360) + 360) % 360;
+    const isCalm = incidentWind.windSpeedKmh < PLUME_CONFIG.CALM_WIND_KMH;
     return {
-      state:
-        incidentWind.windSpeedKmh < 5
-          ? "CALM_OR_NEAR_RADIAL_CAUTION"
-          : "OUT_OF_RANGE_MONITOR",
+      state: isCalm ? "CALM_OR_NEAR_RADIAL_CAUTION" : "UNLOCATED_INCIDENT_WIND",
       distanceKm: null,
       fireToHomeBearingDeg: null,
       plumeBearingDeg,
       plumeDirectionTh,
-      windFromDeg: incidentWind.windDirectionFromDeg,
+      windFromDeg: normalizedWindFrom,
       windSpeedKmh: incidentWind.windSpeedKmh,
       angleDeltaDeg: null,
-      coneHalfAngleDeg: incidentPlace.level === "alias" ? 35 : 45,
-      isApproximation: incidentPlace.level === "amphoe",
-      reasonTh:
-        incidentWind.windSpeedKmh < 5
-          ? `จุดเกิดเหตุ ${incidentPlace.nameTh}: ลมอ่อน (${incidentWind.windSpeedKmh.toFixed(1)} กม./ชม.) ควันมีแนวโน้มลอยขังรอบจุดเกิดเหตุ — กรุณาเลือกพื้นที่บ้านด้านบนเพื่อเทียบระยะ`
-          : `จุดเกิดเหตุ ${incidentPlace.nameTh}: ขณะนี้ควันพัดไปทางทิศ${plumeDirectionTh} (${incidentWind.windSpeedKmh.toFixed(1)} กม./ชม.) — กรุณาเลือกพื้นที่บ้านด้านบนเพื่อคำนวณว่าบ้านคุณอยู่ใต้ลมหรือไม่`,
+      coneHalfAngleDeg: fireLevel === "alias" ? 35 : 45,
+      isApproximation: fireLevel === "amphoe",
+      reasonTh: isCalm
+        ? `จุดเกิดเหตุ ${incidentPlace.nameTh}: ลมอ่อน (${incidentWind.windSpeedKmh.toFixed(1)} กม./ชม.) ควันมีแนวโน้มลอยขังรอบจุดเกิดเหตุ — กรุณาเลือกพื้นที่บ้านด้านบนเพื่อเทียบระยะ`
+        : `จุดเกิดเหตุ ${incidentPlace.nameTh}: ขณะนี้ควันพัดไปทางทิศ${plumeDirectionTh} (${incidentWind.windSpeedKmh.toFixed(1)} กม./ชม.) — กรุณาเลือกพื้นที่บ้านด้านบนเพื่อคำนวณว่าบ้านคุณอยู่ใต้ลมหรือไม่`,
     };
-  }, [homePlace, incidentFireType, incidentPlace, incidentWind]);
+  }, [homePlace, incidentFireType, incidentHotspotCoords, incidentPlace, incidentTargetCoords, incidentWind]);
 
   const firmsCorroboration = useMemo(() => {
-    if (!incidentPlace) return null;
+    if (!incidentTargetCoords) return null;
     return evaluateAsymmetricFirms(
       incidentFireType,
-      { lat: incidentPlace.lat, lng: incidentPlace.lng },
+      incidentTargetCoords,
       hotspots,
       firmsOk
     );
-  }, [firmsOk, hotspots, incidentFireType, incidentPlace]);
+  }, [firmsOk, hotspots, incidentFireType, incidentTargetCoords]);
+
+  const incidentMapPlace = useMemo<GeoPlace | null>(() => {
+    if (!incidentPlace) return null;
+    if (!incidentHotspotCoords) return incidentPlace;
+    return {
+      ...incidentPlace,
+      lat: incidentHotspotCoords.lat,
+      lng: incidentHotspotCoords.lng,
+      level: "alias",
+    };
+  }, [incidentHotspotCoords, incidentPlace]);
 
   const situationFeed = useMemo(
     () =>
@@ -355,391 +484,184 @@ export function AppShellClient() {
     [geo, homePlace, homeWind, hotspots]
   );
 
-  const showColdStartBanner = Boolean(homeHydrated && !homePlace && deepLinkIncident);
-  const showOnboardingPicker = Boolean(homeHydrated && !homePlace && !deepLinkIncident && activeTab === "home");
-  const activeHotspotCount = homeAmbientAssessment.activeHotspotCountInWatchRadius ?? 0;
+  const windSummaryText = homePlace
+    ? homeAmbientAssessment.plumeDirectionTh
+      ? `${homePlace.nameTh}: พัดไปทิศ${homeAmbientAssessment.plumeDirectionTh} (${homeAmbientAssessment.windSpeedKmh?.toFixed(1) ?? "-"} กม./ชม.)`
+      : `เช็กทิศลมรอบ ${homePlace.nameTh}`
+    : null;
 
   return (
-    <div className="min-h-screen pb-20">
-      {/* Hairline Magic UI Scroll Progress */}
-      <ScrollProgress className="fixed inset-x-0 top-0 z-50 h-[2px] origin-left bg-linear-to-r from-amber-400 via-orange-500 to-red-600" />
-
-      <Tabs
-        value={activeTab}
-        onValueChange={(value) => switchTab(value as ActiveTab)}
-        className="gap-0"
-      >
-        {/* Sticky Smoked Ember Glass Header */}
-        <header className="sticky top-0 z-40 bg-[#0A0E14]/82 backdrop-blur-md text-white border-b border-white/12">
-          <div className="max-w-2xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5 min-w-0">
-              <div className="w-9 h-9 rounded-xl bg-orange-500/20 border border-orange-400/40 text-orange-400 flex items-center justify-center shrink-0">
-                <Flame className="w-5 h-5" aria-hidden="true" />
+    <div className="min-h-screen bg-ground pb-16">
+      {/* Charcoal Masthead */}
+      <header className="bg-shell text-white border-b border-shell-soft">
+        <div className="max-w-3xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-9 h-9 rounded-xl bg-primary text-white flex items-center justify-center shrink-0">
+              <Flame className="w-5 h-5" aria-hidden="true" />
+            </div>
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="text-lg font-bold tracking-tight leading-none text-white">
+                  ทันไฟ
+                </span>
+                <Badge className="h-auto px-2 py-0.5 text-xs font-bold bg-white/15 text-white border border-white/20 leading-none">
+                  ไทฟัน
+                </Badge>
               </div>
-              <div className="min-w-0">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <span className="text-lg font-bold tracking-tight leading-none text-ink">ทันไฟ</span>
-                  <Badge className="h-auto px-2 py-0.5 text-xs font-bold bg-amber-500/20 text-amber-300 border border-amber-400/35 leading-none">
-                    ไทฟัน
-                  </Badge>
-                  {firmsOk && (
-                    <span
-                      className="inline-flex items-center gap-1.5 text-[11px] font-medium px-2 py-0.5 rounded-full bg-white/8 border border-white/12 text-ink-muted"
-                      title="เชื่อมต่อข้อมูลดาวเทียม NASA FIRMS แล้ว"
-                    >
-                      <span className="relative flex h-2 w-2" aria-hidden="true">
-                        <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-65" />
-                        <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-400" />
-                      </span>
-                      <span className="sm:hidden">สด</span>
-                      <span className="hidden sm:inline">FIRMS สด</span>
-                    </span>
-                  )}
-                </div>
-                <div className="text-xs text-ink-muted truncate mt-0.5">
-                  <span className="sm:hidden">เช็กทิศควัน · คู่มือ 1-2-3</span>
-                  <span className="hidden sm:inline">เช็กทิศควัน · ข่าวจุดความร้อน · คู่มือ 1-2-3</span>
-                </div>
+              <div className="text-xs text-slate-300 truncate mt-0.5">
+                คู่มืออัคคีภัย · ข่าวไฟ-ฝุ่น · เช็กทิศลม
               </div>
             </div>
+          </div>
 
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setHomeModalOpen(true)}
-              className="min-h-[44px] h-auto max-w-[162px] sm:max-w-[195px] px-3 py-1.5 rounded-xl bg-white/8 hover:bg-white/14 border-white/18 text-left justify-start gap-2 cursor-pointer transition-transform active:scale-[0.98]"
-            >
-              <MapPin className="w-4 h-4 text-amber-400 shrink-0" aria-hidden="true" />
-              <div className="min-w-0">
-                <div className="text-xs font-bold text-ink truncate">
-                  {homePlace ? homePlace.nameTh : "ตั้งค่าพื้นที่บ้าน"}
-                </div>
-                <div className="text-[11px] text-ink-muted leading-none mt-0.5">
-                  {homePlace ? "แตะเพื่อเปลี่ยน" : "ไม่ต้องสมัคร"}
-                </div>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setHomeModalOpen(true)}
+            className="min-h-[44px] h-auto max-w-[175px] sm:max-w-[210px] px-3 py-1.5 rounded-xl bg-shell-soft hover:bg-[#3A4454] border-white/20 text-white text-left justify-start gap-2 cursor-pointer"
+          >
+            <MapPin className="w-4 h-4 text-[#FDBA74] shrink-0" aria-hidden="true" />
+            <div className="min-w-0">
+              <div className="text-xs font-bold text-white truncate">
+                {homePlace ? homePlace.nameTh : "ตั้งค่าพื้นที่บ้าน"}
               </div>
-            </Button>
-          </div>
+              <div className="text-xs text-slate-300 leading-none mt-0.5">
+                {homePlace ? "แตะเพื่อเปลี่ยน" : "ไม่ต้องสมัคร"}
+              </div>
+            </div>
+          </Button>
+        </div>
+      </header>
 
-          {/* 3-Tab Operational Navigation Bar (shadcn TabsList + gliding active pill) */}
-          <div className="max-w-2xl mx-auto px-4 pb-2.5">
+      {/* Sticky 2-Tab + Top-Right Tools Menu Rail (matching user sketch) */}
+      <Tabs
+        value={activeTab}
+        onValueChange={(value) => {
+          setActiveTab(value as MainTab);
+          if (typeof window !== "undefined") {
+            window.scrollTo({ top: 0, behavior: "smooth" });
+          }
+        }}
+        className="gap-0"
+      >
+        <nav
+          aria-label="แถบเมนูหลัก"
+          className="sticky top-0 z-40 bg-white border-b border-border"
+        >
+          <div className="max-w-3xl mx-auto px-4 py-2 flex items-center justify-between gap-2">
             <TabsList
-              aria-label="เมนูหลัก"
-              className="w-full h-auto! group-data-horizontal/tabs:h-auto! grid grid-cols-3 gap-1.5 p-1 rounded-2xl bg-white/6 border border-white/12"
+              aria-label="หมวดเนื้อหาหลัก"
+              className="h-auto! group-data-horizontal/tabs:h-auto! flex items-center gap-1.5 bg-ground border border-border p-1 rounded-xl"
             >
-              {(
-                [
-                  { id: "home", label: "รอบบ้านฉัน", Icon: Home },
-                  { id: "feed", label: "จุดความร้อน", Icon: Satellite },
-                  { id: "verify", label: "วางข่าว LINE", Icon: ClipboardPaste },
-                ] as const
-              ).map(({ id, label, Icon }) => {
-                const isActive = activeTab === id;
-                return (
-                  <TabsTrigger
-                    key={id}
-                    value={id}
-                    className={`relative overflow-hidden min-h-[44px] h-auto! px-1.5 sm:px-3 py-2 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap cursor-pointer bg-transparent! dark:bg-transparent! data-active:bg-transparent! dark:data-active:bg-transparent! data-active:border-transparent dark:data-active:border-transparent transition-colors ${
-                      isActive ? "text-white dark:text-white" : "text-ink-muted hover:text-ink"
-                    }`}
-                  >
-                    {isActive && (
-                      <motion.span
-                        layoutId="active-nav-pill"
-                        transition={{ type: "spring", stiffness: 260, damping: 28, mass: 0.9 }}
-                        className="absolute inset-0 rounded-xl bg-orange-600 border border-orange-500"
-                        aria-hidden="true"
-                      />
-                    )}
-                    <span className="relative z-10 inline-flex items-center justify-center gap-1.5">
-                      <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
-                      <span>{label}</span>
-                    </span>
-                  </TabsTrigger>
-                );
-              })}
+              <TabsTrigger
+                value="guide"
+                className="min-h-[42px] h-auto! px-3 sm:px-4 py-2 rounded-lg text-sm font-bold gap-1.5 cursor-pointer data-active:bg-primary data-active:text-white data-active:shadow-none text-ink hover:text-ink"
+              >
+                <Flame className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>อัคคีภัย</span>
+              </TabsTrigger>
+
+              <TabsTrigger
+                value="news"
+                className="min-h-[42px] h-auto! px-3 sm:px-4 py-2 rounded-lg text-sm font-bold gap-1.5 cursor-pointer data-active:bg-primary data-active:text-white data-active:shadow-none text-ink hover:text-ink"
+              >
+                <Newspaper className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>ข่าวประจำวัน</span>
+              </TabsTrigger>
             </TabsList>
-          </div>
-        </header>
 
-        <main className="max-w-2xl mx-auto w-full px-4 pt-4 space-y-4">
-          {/* Stale Deep Link Warning (> 6h) */}
-          {deepLinkIncident?.isStale && (
-            <Alert className="p-3.5 rounded-2xl bg-caution-bg border-caution-border text-sm text-ink">
-              <AlertTriangle className="w-5 h-5 text-caution" aria-hidden="true" />
-              <AlertDescription className="text-ink">
-                <strong className="text-caution">
-                  ลิงก์นี้ถูกแชร์เมื่อ {deepLinkIncident.ageHours} ชั่วโมงก่อน
-                </strong>{" "}
-                — ทิศลมด้านล่างเป็นข้อมูลล่าสุดขณะนี้ กรุณาตรวจสอบประกาศ ปภ. 1784 ควบคู่ด้วย
-              </AlertDescription>
-            </Alert>
-          )}
-
-          {/* Cold-Start Deep Link Non-Blocking Home Bar */}
-          {showColdStartBanner && (
-            <HomePickerModal
-              mode="compact_banner"
-              currentHome={homePlace}
-              onSelectHome={handleSelectHome}
+            <ToolsMenu
+              homePlace={homePlace}
+              windSummaryText={windSummaryText}
+              activeHotspotAreas={situationFeed.length}
+              firmsOk={firmsOk}
+              onOpenTool={(tool) => setActiveTool(tool)}
+              onOpenHomePicker={() => setHomeModalOpen(true)}
             />
-          )}
+          </div>
+        </nav>
 
-          {/* TAB 1: HOME MONITORING (CUJ 1 & CUJ 2) */}
-          <TabsContent value="home" className="space-y-4 mt-0">
-            {showOnboardingPicker ? (
-              <HomePickerModal
-                mode="inline"
-                currentHome={homePlace}
-                onSelectHome={handleSelectHome}
-              />
-            ) : homePlace ? (
-              <>
-                <BlurFade delay={0.02} duration={0.42} offset={10} blur="6px">
-                  <VerdictAndCompass
-                    mode="home_ambient"
-                    homePlace={homePlace}
-                    incidentPlace={null}
-                    assessment={homeAmbientAssessment}
-                    windLoading={homeWindLoading}
-                    windObservedAtIso={homeWind.observedAtIso}
-                  />
-                </BlurFade>
-
-                {/* Split Telemetry Strip: FIRMS (10m edge cache) + Regional PM2.5 (non-blocking) */}
-                <BlurFade delay={0.09} duration={0.42} offset={10} blur="6px">
-                  <section className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <GlareHover
-                      width="100%"
-                      background="transparent"
-                      color="#FDE68A"
-                      opacity={0.13}
-                      duration={680}
-                      className="block! w-full h-full rounded-2xl cursor-default"
-                    >
-                      <Card className="ember-glass ember-interactive w-full h-full rounded-2xl p-3.5 gap-1 ring-0">
-                        <div className="text-xs font-semibold text-ink-muted flex items-center gap-1.5">
-                          <Satellite className="w-3.5 h-3.5 text-amber-400 shrink-0" aria-hidden="true" />
-                          <span>ดาวเทียม NASA FIRMS รอบบ้าน (25 กม.)</span>
-                        </div>
-                        <div className="text-sm font-bold text-ink tabular-nums">
-                          {firmsLoading ? (
-                            "กำลังตรวจสอบจุดความร้อน..."
-                          ) : !firmsOk ? (
-                            "โหลดข้อมูลดาวเทียมไม่สำเร็จ (ห้ามถือว่าปลอดภัย)"
-                          ) : activeHotspotCount > 0 ? (
-                            <>
-                              พบ{" "}
-                              <NumberTicker
-                                value={activeHotspotCount}
-                                className="text-amber-300 font-bold tracking-normal"
-                              />{" "}
-                              จุดล่าสุด (&lt;= 6 ชม.)
-                            </>
-                          ) : (
-                            "ยังไม่พบจุดความร้อน 6 ชม. รอบบ้าน"
-                          )}
-                        </div>
-                      </Card>
-                    </GlareHover>
-
-                    <GlareHover
-                      width="100%"
-                      background="transparent"
-                      color="#FDE68A"
-                      opacity={0.13}
-                      duration={680}
-                      className="block! w-full h-full rounded-2xl cursor-default"
-                    >
-                      <Card className="ember-glass ember-interactive w-full h-full rounded-2xl p-3.5 gap-1 ring-0">
-                        <div className="text-xs font-semibold text-ink-muted flex items-center gap-1.5">
-                          <Wind className="w-3.5 h-3.5 text-amber-400 shrink-0" aria-hidden="true" />
-                          <span>ฝุ่นพื้นหลังระดับพื้นที่ (~45 กม.)</span>
-                        </div>
-                        <div className="text-sm font-bold text-ink tabular-nums">
-                          {pm25 === null ? (
-                            "กำลังโหลดค่าฝุ่นพื้นหลัง..."
-                          ) : pm25.aqOk && pm25.pm25 !== null ? (
-                            <>
-                              <NumberTicker
-                                value={pm25.pm25}
-                                decimalPlaces={1}
-                                className="text-ink font-bold tracking-normal"
-                              />{" "}
-                              µg/m³ (ไม่ใช่ก๊าซพิษ)
-                            </>
-                          ) : (
-                            "ข้อมูลฝุ่นพื้นหลังไม่พร้อมใช้งาน"
-                          )}
-                        </div>
-                      </Card>
-                    </GlareHover>
-                  </section>
-                </BlurFade>
-
-                {/* Primary CTA into LINE Verify */}
-                <BlurFade delay={0.15} duration={0.42} offset={10} blur="6px">
-                  <GlareHover
-                    width="100%"
-                    background="transparent"
-                    color="#FDE68A"
-                    opacity={0.13}
-                    duration={680}
-                    className="block! w-full rounded-2xl cursor-default"
-                  >
-                    <Card className="ember-glass ember-interactive w-full rounded-2xl p-4 flex-col sm:flex-row sm:items-center justify-between gap-3 ring-0">
-                      <div className="min-w-0 flex-1 space-y-0.5">
-                        <div className="text-base font-bold text-ink">
-                          ได้ข่าวไฟไหม้ส่งต่อมาในกลุ่ม LINE?
-                        </div>
-                        <p className="text-sm text-ink-muted">
-                          วางข้อความเพื่อตรวจสัญญาณข่าวลือ ทิศควันเทียบกับบ้าน และคู่มือ 1-2-3 ทันที
-                        </p>
-                      </div>
-                      <ShimmerButton
-                        type="button"
-                        onClick={() => switchTab("verify")}
-                        background="linear-gradient(135deg, #EA580C 0%, #C2410C 100%)"
-                        shimmerColor="#FDE68A"
-                        borderRadius="12px"
-                        className="w-full sm:w-auto min-h-[46px] px-4 py-2.5 text-sm font-bold text-white shrink-0 active:scale-[0.98]"
-                      >
-                        วางข่าว LINE เลย
-                      </ShimmerButton>
-                    </Card>
-                  </GlareHover>
-                </BlurFade>
-
-                <BlurFade delay={0.21} duration={0.42} offset={10} blur="6px">
-                  <LazyPlumeMap
-                    homePlace={homePlace}
-                    incidentPlace={null}
-                    assessment={homeAmbientAssessment}
-                    hotspots={hotspots}
-                    onUpdateHomeCoords={handleUpdateHomeCoords}
-                  />
-                </BlurFade>
-              </>
-            ) : null}
+        <main className="max-w-3xl mx-auto w-full px-4 pt-5 sm:pt-6">
+          <TabsContent value="guide" className="mt-0">
+            <FireGuidePanel
+              homePlace={homePlace}
+              homeAmbientAssessment={homeAmbientAssessment}
+              windLoading={effectiveHomeWindLoading}
+              onOpenWindTool={() => setActiveTool("wind")}
+              onOpenHomePicker={() => setHomeModalOpen(true)}
+            />
           </TabsContent>
 
-          {/* TAB 2: HYBRID HOTSPOT SITUATION FEED */}
-          <TabsContent value="feed" className="mt-0">
-            <BlurFade key="tab-feed-blur" duration={0.38} offset={10} blur="6px">
-              <SituationFeedPanel
-                items={situationFeed}
-                firmsOk={firmsOk}
-                firmsErrorCode={firmsErrorCode}
-                firmsCachedAtIso={firmsCachedAtIso}
-                firmsLoading={firmsLoading}
-                homePlace={homePlace}
-                onRefreshFirms={() => void loadFirms()}
-                onSelectSituationItem={handleSelectSituationItem}
-              />
-            </BlurFade>
-          </TabsContent>
-
-          {/* TAB 3: LINE PASTE & RUMOR CHECK + PLAYBOOK + SHARE (CUJ 3 & CUJ 4) */}
-          <TabsContent value="verify" className="space-y-4 mt-0">
-            <BlurFade
-              key="tab-verify-blur"
-              duration={0.38}
-              offset={10}
-              blur="6px"
-              className="space-y-4"
-            >
-            {/* When arriving via Deep Link or Situation Feed without pasted text, show Verdict + Compass + Playbook FIRST */}
-            {incidentPlace && !lastExtraction ? (
-              <>
-                <VerdictAndCompass
-                  mode="incident_check"
-                  homePlace={homePlace}
-                  incidentPlace={incidentPlace}
-                  assessment={incidentAssessment}
-                  windLoading={incidentWindLoading}
-                  windObservedAtIso={incidentWind.observedAtIso}
-                />
-
-                <PlaybookAndShare
-                  fireType={incidentFireType}
-                  incidentPlace={incidentPlace}
-                  assessment={incidentAssessment}
-                  onChangeFireType={(ft) => setIncidentFireType(ft)}
-                />
-
-                <LazyPlumeMap
-                  homePlace={homePlace}
-                  incidentPlace={incidentPlace}
-                  assessment={incidentAssessment}
-                  hotspots={hotspots}
-                  onUpdateHomeCoords={handleUpdateHomeCoords}
-                />
-
-                <PasteVerifyPanel
-                  selectedPlace={incidentPlace}
-                  selectedFireType={incidentFireType}
-                  lastExtraction={lastExtraction}
-                  firmsCorroboration={firmsCorroboration}
-                  firmsLoading={firmsLoading}
-                  onExtractComplete={handleExtractComplete}
-                  onSelectIncidentPlace={(place) => setIncidentPlace(place)}
-                  onSelectFireType={(ft) => setIncidentFireType(ft)}
-                  onResetIncident={() => {
-                    setLastExtraction(null);
-                    setIncidentPlace(null);
-                  }}
-                />
-              </>
-            ) : (
-              <>
-                <PasteVerifyPanel
-                  selectedPlace={incidentPlace}
-                  selectedFireType={incidentFireType}
-                  lastExtraction={lastExtraction}
-                  firmsCorroboration={firmsCorroboration}
-                  firmsLoading={firmsLoading}
-                  onExtractComplete={handleExtractComplete}
-                  onSelectIncidentPlace={(place) => setIncidentPlace(place)}
-                  onSelectFireType={(ft) => setIncidentFireType(ft)}
-                  onResetIncident={() => {
-                    setLastExtraction(null);
-                    setIncidentPlace(null);
-                  }}
-                />
-
-                {incidentPlace && (
-                  <>
-                    <VerdictAndCompass
-                      mode="incident_check"
-                      homePlace={homePlace}
-                      incidentPlace={incidentPlace}
-                      assessment={incidentAssessment}
-                      windLoading={incidentWindLoading}
-                      windObservedAtIso={incidentWind.observedAtIso}
-                    />
-
-                    <PlaybookAndShare
-                      fireType={incidentFireType}
-                      incidentPlace={incidentPlace}
-                      assessment={incidentAssessment}
-                      onChangeFireType={(ft) => setIncidentFireType(ft)}
-                    />
-
-                    <LazyPlumeMap
-                      homePlace={homePlace}
-                      incidentPlace={incidentPlace}
-                      assessment={incidentAssessment}
-                      hotspots={hotspots}
-                      onUpdateHomeCoords={handleUpdateHomeCoords}
-                    />
-                  </>
-                )}
-              </>
-            )}
-            </BlurFade>
+          <TabsContent value="news" className="mt-0">
+            <DailyNewsPanel
+              items={allNewsItems}
+              newsLoading={newsLoading}
+              newsOk={newsOk}
+              onRefreshNews={() => void loadNews()}
+              onSelectArticle={(article) => setSelectedArticle(article)}
+              homePlace={homePlace}
+              pm25={pm25}
+              firmsOk={firmsOk}
+              firmsLoading={firmsLoading}
+              firmsAreaCount={situationFeed.length}
+              onOpenWindTool={() => setActiveTool("wind")}
+              onOpenFirmsTool={() => setActiveTool("firms")}
+              onOpenLineVerifyTool={() => setActiveTool("line_verify")}
+            />
           </TabsContent>
         </main>
       </Tabs>
+
+      {/* Responsive News Detail Sheet */}
+      <NewsDetailSheet
+        article={selectedArticle}
+        onClose={() => setSelectedArticle(null)}
+        onCheckWindForPlace={handleCheckWindFromNews}
+      />
+
+      {/* Responsive Tool Overlay Sheet (Wind Widget, NASA FIRMS, LINE Verify) */}
+      <ToolOverlaySheet
+        activeTool={activeTool}
+        onClose={() => setActiveTool(null)}
+        onSwitchTool={(tool) => setActiveTool(tool)}
+        homePlace={homePlace}
+        onSelectHome={handleSelectHome}
+        onUpdateHomeCoords={handleUpdateHomeCoords}
+        incidentPlace={incidentPlace}
+        incidentMapPlace={incidentMapPlace}
+        incidentFireType={incidentFireType}
+        onChangeFireType={(ft) => setIncidentFireType(ft)}
+        homeAmbientAssessment={homeAmbientAssessment}
+        incidentAssessment={incidentAssessment}
+        homeWindLoading={effectiveHomeWindLoading}
+        incidentWindLoading={effectiveIncidentWindLoading}
+        homeWindObservedAtIso={homeWind.observedAtIso}
+        incidentWindObservedAtIso={incidentWind.observedAtIso}
+        hotspots={hotspots}
+        firmsOk={firmsOk}
+        firmsErrorCode={firmsErrorCode}
+        firmsCachedAtIso={firmsCachedAtIso}
+        firmsLoading={firmsLoading}
+        situationFeed={situationFeed}
+        onRefreshFirms={() => void loadFirms()}
+        onSelectSituationItem={handleSelectSituationItem}
+        lastExtraction={lastExtraction}
+        firmsCorroboration={firmsCorroboration}
+        onExtractComplete={handleExtractComplete}
+        onSelectCandidatePlace={handleSelectCandidatePlace}
+        onManualSelectIncidentPlace={handleManualSelectIncidentPlace}
+        onResetIncident={() => {
+          setLastExtraction(null);
+          setIncidentPlace(null);
+          setIncidentHotspotCoords(null);
+          setDismissedDeepLinkBanner(true);
+        }}
+        staleDeepLinkAgeHours={
+          deepLinkIncident?.isStale && !dismissedDeepLinkBanner
+            ? deepLinkIncident.ageHours
+            : null
+        }
+      />
 
       {homeModalOpen && (
         <HomePickerModal
@@ -750,13 +672,6 @@ export function AppShellClient() {
           onClose={() => setHomeModalOpen(false)}
         />
       )}
-
-      <ProgressiveBlur
-        position="bottom"
-        height="64px"
-        blurLevels={[0.5, 1, 2, 4, 8, 12]}
-        className="fixed inset-x-0 bottom-0 z-30 pointer-events-none"
-      />
     </div>
   );
 }

@@ -16,6 +16,18 @@ const THAILAND_BBOX = {
 };
 
 const MAX_GZIPPED_BYTES = 50 * 1024;
+const MAX_ALIAS_PARENT_DISTANCE_KM = 35;
+
+function haversineKm(lat1, lng1, lat2, lng2) {
+  const R = 6371;
+  const toRad = (deg) => (deg * Math.PI) / 180;
+  const dLat = toRad(lat2 - lat1);
+  const dLng = toRad(lng2 - lng1);
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
 
 /**
  * Curated 100%-public geographic corridors, subdistricts, and wildfire risk zones.
@@ -47,7 +59,7 @@ const PUBLIC_RISK_ZONE_ALIASES = [
   ["alias:bang_pa_in_zone", "คลองจิก-บางปะอิน", "1406", 14.2280, 100.5960],
   ["alias:wang_noi_zone", "พยอม-วังน้อย", "1411", 14.2250, 100.7150],
   ["alias:kaeng_khoi_zone", "ทับกวาง-แก่งคอย", "1902", 14.6140, 101.0770],
-  ["alias:hin_kong", "หินกอง", "1909", 14.4320, 100.8920],
+  ["alias:hin_kong", "หินกอง", "1903", 14.4320, 100.8920],
 
   // Eastern Seaboard (Rayong / Chonburi / Chachoengsao / Prachinburi)
   ["alias:map_ta_phut", "มาบตาพุด", "2101", 12.7070, 101.1480],
@@ -57,13 +69,13 @@ const PUBLIC_RISK_ZONE_ALIASES = [
   ["alias:map_yang_phon", "มาบยางพร", "2106", 13.0050, 101.1420],
   ["alias:nikhom_phatthana_zone", "พนานิคม", "2108", 12.8740, 101.1240],
   ["alias:ban_chang_zone", "สำนักท้อน-บ้านฉาง", "2102", 12.7420, 101.0440],
-  ["alias:laem_chabang", "แหลมฉบัง", "2003", 13.0810, 100.9160],
-  ["alias:bo_win", "บ่อวิน", "2003", 13.0480, 101.0840],
+  ["alias:laem_chabang", "แหลมฉบัง", "2007", 13.0810, 100.9160],
+  ["alias:bo_win", "บ่อวิน", "2007", 13.0480, 101.0840],
   ["alias:don_hua_lo", "ดอนหัวฬ่อ", "2001", 13.4180, 101.0220],
-  ["alias:panthong_zone", "พานทอง-บ้านเก่า", "2006", 13.4570, 101.0530],
+  ["alias:panthong_zone", "พานทอง-บ้านเก่า", "2005", 13.4570, 101.0530],
   ["alias:bang_pakong_zone", "ท่าสะอ้าน-บางปะกง", "2404", 13.5410, 100.9850],
   ["alias:plaeng_yao_zone", "หัวสำโรง-แปลงยาว", "2409", 13.5970, 101.2960],
-  ["alias:si_maha_phot_zone", "ท่าตูม-ศรีมหาโพธิ", "2507", 13.9180, 101.5520],
+  ["alias:si_maha_phot_zone", "ท่าตูม-ศรีมหาโพธิ", "2508", 13.9180, 101.5520],
   ["alias:kabin_buri_zone", "หนองกี่-กบินทร์บุรี", "2502", 13.9890, 101.7240],
 
   // Wildfire, Mountain & Open-Burn Zones (North / Northeast / West / South)
@@ -75,7 +87,7 @@ const PUBLIC_RISK_ZONE_ALIASES = [
   ["alias:hang_dong_zone", "หางดง", "5015", 18.6860, 98.9180],
   ["alias:mae_sai_zone", "แม่สาย", "5709", 20.4330, 99.8820],
   ["alias:mae_chan_zone", "แม่จัน", "5707", 20.1470, 99.8530],
-  ["alias:doi_tung", "ดอยตุง", "5706", 20.3260, 99.8320],
+  ["alias:doi_tung", "ดอยตุง", "5715", 20.3260, 99.8320],
   ["alias:pai_zone", "ปาย", "5803", 19.3590, 98.4400],
   ["alias:mae_sariang_zone", "แม่สะเรียง", "5804", 18.1580, 97.9340],
   ["alias:mae_sot_zone", "แม่สอด", "6306", 16.7120, 98.5710],
@@ -120,7 +132,7 @@ function main() {
     return [p.code, p.nameTh];
   });
 
-  const amphoeCodes = new Set();
+  const amphoeByCode = new Map();
   const amphoes = raw.amphoes.map((a) => {
     checkCompliance(a.nameTh);
     checkInThailand(`${a.code} ${a.nameTh}`, a.lat, a.lng);
@@ -128,7 +140,7 @@ function main() {
     if (provIdx === undefined) {
       throw new Error(`Missing province index for ${a.provinceCode}`);
     }
-    amphoeCodes.add(a.code);
+    amphoeByCode.set(a.code, a);
     const isKhet = a.prefixTh === "เขต" ? 1 : 0;
     return [a.code, a.nameTh, provIdx, isKhet, a.zips.join("|"), a.lat, a.lng];
   });
@@ -139,8 +151,15 @@ function main() {
       throw new Error(`Duplicate alias code: ${code}`);
     }
     seenAliasCodes.add(code);
-    if (!amphoeCodes.has(amphoeCode)) {
+    const parent = amphoeByCode.get(amphoeCode);
+    if (!parent) {
       throw new Error(`Alias ${code} references unknown amphoeCode: ${amphoeCode}`);
+    }
+    const parentDistKm = haversineKm(lat, lng, parent.lat, parent.lng);
+    if (parentDistKm > MAX_ALIAS_PARENT_DISTANCE_KM) {
+      throw new Error(
+        `Alias ${code} (${nameTh}) is ${parentDistKm.toFixed(1)} km away from assigned amphoe ${amphoeCode} (${parent.nameTh})`
+      );
     }
     checkCompliance(nameTh);
     checkInThailand(`${code} ${nameTh}`, lat, lng);

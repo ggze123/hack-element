@@ -127,13 +127,20 @@ export function buildLineShareText(params: {
       ? "ปิดห้อง/ใส่ N95 นอกบ้าน"
       : "ปิดประตูหน้าต่าง (N95 กันก๊าซพิษไม่ได้)";
 
-  const lines = [
-    `[ทันไฟ] ${fireShortTag} ${incidentPlace.fullLabelTh}`,
-    `${timePhrase} น. ${windPhrase} · ${cautionHint}`,
-    `ปภ.1784/199 เช็กบ้านคุณ: ${deepLink}`,
-  ];
+  const formatMsg = (placeLabel: string, hint: string) =>
+    [
+      `[ทันไฟ] ${fireShortTag} ${placeLabel}`,
+      `${timePhrase} น. ${windPhrase} · ${hint}`,
+      `ปภ.1784/199 เช็กบ้านคุณ: ${deepLink}`,
+    ].join("\n");
 
-  const text = lines.join("\n");
+  let text = formatMsg(incidentPlace.fullLabelTh, cautionHint);
+  if (encodeURIComponent(text).length > MAX_LINE_ENCODED_BYTES) {
+    const compactHint =
+      fireType === "wildfire_open_burn" ? "ปิดห้อง/N95" : "ปิดห้อง (N95 ไม่กันก๊าซ)";
+    text = formatMsg(incidentPlace.nameTh, compactHint);
+  }
+
   assertNoForbiddenEntities(text);
 
   if (encodeURIComponent(text).length > MAX_LINE_ENCODED_BYTES) {

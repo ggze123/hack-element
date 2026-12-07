@@ -4,17 +4,28 @@ import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { Check, Lock, MapPin, Unlock, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import type { FireType } from "@/data/playbooks";
 import type { GeoPlace } from "@/lib/geo/types";
-import type { FirmsHotspot, PlumeAssessment } from "@/lib/plume/plumeEngine";
+import {
+  haversineDistanceKm,
+  PLUME_CONFIG,
+  type FirmsHotspot,
+  type PlumeAssessment,
+} from "@/lib/plume/plumeEngine";
 
 interface PlumeMapCanvasProps {
   homePlace: GeoPlace | null;
   incidentPlace: GeoPlace | null;
   assessment: PlumeAssessment;
   hotspots: readonly FirmsHotspot[];
+  fireType?: FireType;
+  windLoading?: boolean;
   cartoApiKey: string;
   onTileError: () => void;
   onUpdateHomeCoords?: (lat: number, lng: number) => void;
+  firePickMode?: boolean;
+  onPickFirePoint?: (lat: number, lng: number) => void;
+  showHistoricalHotspots?: boolean;
 }
 
 function projectDestination(
@@ -62,9 +73,14 @@ export default function PlumeMapCanvas({
   incidentPlace,
   assessment,
   hotspots,
+  fireType = "wildfire_open_burn",
+  windLoading = false,
   cartoApiKey,
   onTileError,
   onUpdateHomeCoords,
+  firePickMode = false,
+  onPickFirePoint,
+  showHistoricalHotspots = false,
 }: PlumeMapCanvasProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
@@ -72,6 +88,8 @@ export default function PlumeMapCanvas({
   const lastCameraKeyRef = useRef<string>("");
   const onTileErrorRef = useRef(onTileError);
   const pinEditModeRef = useRef(false);
+  const firePickModeRef = useRef(false);
+  const onPickFirePointRef = useRef(onPickFirePoint);
   const unlockedBeforePinRef = useRef(false);
   const skipNextAutoCameraRef = useRef(false);
 
@@ -90,6 +108,26 @@ export default function PlumeMapCanvas({
   useEffect(() => {
     pinEditModeRef.current = pinEditMode;
   }, [pinEditMode]);
+
+  useEffect(() => {
+    firePickModeRef.current = firePickMode;
+  }, [firePickMode]);
+
+  useEffect(() => {
+    onPickFirePointRef.current = onPickFirePoint;
+  }, [onPickFirePoint]);
+
+  useEffect(() => {
+    if (!firePickMode) return;
+    setPinEditMode(false);
+    setDraftHome(null);
+    const map = mapRef.current;
+    if (!map) return;
+    map.dragging.enable();
+    map.scrollWheelZoom.enable();
+    map.touchZoom.enable();
+    setUnlocked(true);
+  }, [firePickMode]);
 
   // Effect 1: Mount & tear down Leaflet map instance strictly once (or when API key changes)
   // Disables CSS zoom transitions so Strict Mode unmount or zoom interactions never race _leaflet_pos.
@@ -126,26 +164,29 @@ export default function PlumeMapCanvas({
 
     L.control.scale({ imperial: false, position: "bottomleft" }).addTo(map);
 
-    let hasLoadedTile = false;
     let consecutiveErrors = 0;
     let isTearingDown = false;
 
     tiles.on("tileload", () => {
-      hasLoadedTile = true;
       consecutiveErrors = 0;
     });
 
     tiles.on("tileerror", () => {
-      if (isTearingDown || hasLoadedTile) return;
+      if (isTearingDown) return;
       consecutiveErrors += 1;
-      if (consecutiveErrors >= 4) {
+      if (consecutiveErrors >= 6) {
         onTileErrorRef.current();
       }
     });
 
     map.on("click", (e: L.LeafletMouseEvent) => {
-      if (!pinEditModeRef.current) return;
-      setDraftHome({ lat: e.latlng.lat, lng: e.latlng.lng });
+      if (pinEditModeRef.current) {
+        setDraftHome({ lat: e.latlng.lat, lng: e.latlng.lng });
+        return;
+      }
+      if (firePickModeRef.current && onPickFirePointRef.current) {
+        onPickFirePointRef.current(e.latlng.lat, e.latlng.lng);
+      }
     });
 
     tiles.addTo(map);
@@ -207,9 +248,17 @@ export default function PlumeMapCanvas({
         .addTo(overlayGroup);
       boundsPoints.push([originLat, originLng]);
 
-      if (assessment.state === "CALM_OR_NEAR_RADIAL_CAUTION") {
+      if (!windLoading && assessment.state === "CALM_OR_NEAR_RADIAL_CAUTION") {
+        const baseKm =
+          PLUME_CONFIG.MIN_RADIAL_DISTANCE_KM[incidentPlace ? incidentPlace.level : "alias"];
+        const maxKm = PLUME_CONFIG.MAX_RADIUS_KM[fireType];
+        const radiusKm =
+          typeof assessment.distanceKm === "number" && assessment.distanceKm > baseKm
+            ? Math.min(maxKm, Math.ceil(assessment.distanceKm + 0.5))
+            : baseKm;
+
         L.circle([originLat, originLng], {
-          radius: 4000,
+          radius: radiusKm * 1000,
           color: "#B45309",
           fillColor: "#F59E0B",
           fillOpacity: 0.22,
@@ -217,45 +266,106 @@ export default function PlumeMapCanvas({
           weight: 2,
         }).addTo(overlayGroup);
       } else if (
+        !windLoading &&
         typeof assessment.plumeBearingDeg === "number" &&
         Number.isFinite(assessment.plumeBearingDeg)
       ) {
         const half = assessment.coneHalfAngleDeg ?? 35;
-        const coneDistKm = 15;
+        const coneDistKm = PLUME_CONFIG.MAX_RADIUS_KM[fireType];
         const steps = 12;
         const poly: [number, number][] = [[originLat, originLng]];
         for (let i = 0; i <= steps; i += 1) {
           const angle = assessment.plumeBearingDeg - half + (2 * half * i) / steps;
           poly.push(projectDestination(originLat, originLng, angle, coneDistKm));
         }
+        const coneColors =
+          assessment.state === "DOWNWIND_HIGH_RISK"
+            ? { color: "#B91C1C", fillColor: "#EF4444" }
+            : assessment.state === "UNLOCATED_INCIDENT_WIND"
+              ? { color: "#B45309", fillColor: "#F59E0B" }
+              : { color: "#0F766E", fillColor: "#14B8A6" };
         L.polygon(poly, {
-          color: assessment.state === "DOWNWIND_HIGH_RISK" ? "#B91C1C" : "#0F766E",
-          fillColor: assessment.state === "DOWNWIND_HIGH_RISK" ? "#EF4444" : "#14B8A6",
+          color: coneColors.color,
+          fillColor: coneColors.fillColor,
           fillOpacity: 0.22,
           weight: 2,
         }).addTo(overlayGroup);
       }
     }
 
-    // Plot active NASA hotspots in view
-    for (const hs of hotspots.slice(0, 80)) {
-      if (hs.ageTier !== "active_6h") continue;
-      L.circleMarker([hs.lat, hs.lng], {
+    // Filter active (or dev-mode all) hotspots and sort nearest to home/incident BEFORE slicing 80
+    const focusPoint = incidentPlace ?? homePlace;
+    const filteredHotspots = showHistoricalHotspots
+      ? [...hotspots]
+      : hotspots.filter((hs) => hs.ageTier === "active_6h" && hs.confidence !== "l");
+    if (focusPoint) {
+      filteredHotspots.sort((a, b) => {
+        if (showHistoricalHotspots) {
+          const aActive = a.ageTier === "active_6h" && a.confidence !== "l" ? 1 : 0;
+          const bActive = b.ageTier === "active_6h" && b.confidence !== "l" ? 1 : 0;
+          if (bActive !== aActive) return bActive - aActive;
+        }
+        return (
+          haversineDistanceKm(focusPoint.lat, focusPoint.lng, a.lat, a.lng) -
+          haversineDistanceKm(focusPoint.lat, focusPoint.lng, b.lat, b.lng)
+        );
+      });
+    }
+
+    for (const hs of filteredHotspots.slice(0, 80)) {
+      if (hs.confidence === "l") {
+        if (!showHistoricalHotspots) continue;
+        L.circleMarker([hs.lat, hs.lng], {
+          radius: 4.5,
+          color: "#64748B",
+          fillColor: "#94A3B8",
+          fillOpacity: 0.45,
+          weight: 1.5,
+        })
+          .bindPopup(`จุดจำลอง (ความมั่นใจต่ำ · ถูกกรองออก) · FRP ${hs.frp} MW`)
+          .addTo(overlayGroup);
+        continue;
+      }
+
+      if (hs.ageTier === "historical_24h") {
+        if (!showHistoricalHotspots) continue;
+        L.circleMarker([hs.lat, hs.lng], {
+          radius: 5,
+          color: "#D97706",
+          fillColor: "#F59E0B",
+          fillOpacity: 0.5,
+          dashArray: "3 3",
+          weight: 1.5,
+        })
+          .bindPopup(`จุดความร้อนย้อนหลัง 6–24 ชม. · FRP ${hs.frp} MW`)
+          .addTo(overlayGroup);
+        continue;
+      }
+
+      const marker = L.circleMarker([hs.lat, hs.lng], {
         radius: 5,
         color: "#B91C1C",
         fillColor: "#EF4444",
         fillOpacity: 0.85,
         weight: 1.5,
-      }).addTo(overlayGroup);
+      });
+      if (showHistoricalHotspots) {
+        marker.bindPopup(
+          `จุดไฟจำลอง/ดาวเทียม <= 6 ชม. · FRP ${hs.frp} MW · ความมั่นใจ ${hs.confidence.toUpperCase()}`
+        );
+      }
+      marker.addTo(overlayGroup);
     }
 
     const cameraKey = `${homePlace?.code ?? ""}|${
       homePlace ? `${homePlace.lat.toFixed(4)},${homePlace.lng.toFixed(4)}` : ""
-    }|${incidentPlace?.code ?? ""}|${assessment.selectedHotspot?.lat ?? ""},${
+    }|${incidentPlace?.code ?? ""}|${
+      incidentPlace ? `${incidentPlace.lat.toFixed(4)},${incidentPlace.lng.toFixed(4)}` : ""
+    }|${assessment.selectedHotspot?.lat ?? ""},${
       assessment.selectedHotspot?.lng ?? ""
     }`;
 
-    if (!pinEditMode && cameraKey !== lastCameraKeyRef.current) {
+    if (!pinEditMode && !firePickMode && cameraKey !== lastCameraKeyRef.current) {
       lastCameraKeyRef.current = cameraKey;
       if (skipNextAutoCameraRef.current) {
         skipNextAutoCameraRef.current = false;
@@ -271,7 +381,7 @@ export default function PlumeMapCanvas({
         map.setView(boundsPoints[0], singleZoom, { animate: false });
       }
     }
-  }, [assessment, draftHome, homePlace, hotspots, incidentPlace, pinEditMode]);
+  }, [assessment, draftHome, firePickMode, fireType, homePlace, hotspots, incidentPlace, pinEditMode, showHistoricalHotspots, windLoading]);
 
   const setMapInteractive = (enable: boolean) => {
     const map = mapRef.current;
@@ -390,9 +500,19 @@ export default function PlumeMapCanvas({
         )}
       </div>
 
+      {/* Dev Fire-Pick Hint Banner */}
+      {firePickMode && !pinEditMode && (
+        <div className="px-3 py-2 rounded-xl bg-amber-500/15 border border-amber-400/35 text-xs font-semibold text-amber-200">
+          โหมด Dev: แตะตำแหน่งใดก็ได้บนแผนที่เพื่อวางจุดไฟไหม้จำลองทันที
+        </div>
+      )}
+
       {/* Isolated Unobstructed Voyager Map Canvas */}
       <div className="isolate relative z-0 rounded-xl overflow-hidden border border-white/20">
-        <div ref={containerRef} className="w-full h-[320px] bg-[#F4F2EC]" />
+        <div
+          ref={containerRef}
+          className={`w-full h-[320px] bg-[#F4F2EC] ${firePickMode && !pinEditMode ? "cursor-crosshair" : ""}`}
+        />
       </div>
     </div>
   );

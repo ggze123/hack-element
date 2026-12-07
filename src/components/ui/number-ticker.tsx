@@ -30,12 +30,22 @@ export function NumberTicker({
   })
   const isInView = useInView(ref, { once: true, margin: "0px" })
 
+  const formatNum = (n: number) =>
+    Intl.NumberFormat("en-US", {
+      minimumFractionDigits: decimalPlaces,
+      maximumFractionDigits: decimalPlaces,
+    }).format(Number(n.toFixed(decimalPlaces)))
+
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | null = null
 
     if (isInView) {
+      const target = direction === "down" ? startValue : value
       timer = setTimeout(() => {
-        motionValue.set(direction === "down" ? startValue : value)
+        if (motionValue.get() === target && ref.current) {
+          ref.current.textContent = formatNum(target)
+        }
+        motionValue.set(target)
       }, delay * 1000)
     }
 
@@ -44,18 +54,17 @@ export function NumberTicker({
         clearTimeout(timer)
       }
     }
-  }, [motionValue, isInView, delay, value, direction, startValue])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [motionValue, isInView, delay, value, direction, startValue, decimalPlaces])
 
   useEffect(
     () =>
       springValue.on("change", (latest) => {
         if (ref.current) {
-          ref.current.textContent = Intl.NumberFormat("en-US", {
-            minimumFractionDigits: decimalPlaces,
-            maximumFractionDigits: decimalPlaces,
-          }).format(Number(latest.toFixed(decimalPlaces)))
+          ref.current.textContent = formatNum(latest)
         }
       }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     [springValue, decimalPlaces]
   )
 
@@ -63,12 +72,12 @@ export function NumberTicker({
     <span
       ref={ref}
       className={cn(
-        "inline-block tracking-wider text-black tabular-nums dark:text-white",
+        "inline-block tracking-wider tabular-nums",
         className
       )}
       {...props}
     >
-      {startValue}
+      {formatNum(direction === "down" ? value : startValue)}
     </span>
   )
 }

@@ -159,7 +159,7 @@ export const OFFICIAL_CHANNELS: readonly OfficialChannel[] = [
     id: "pcd_air4thai",
     nameTh: "กรมควบคุมมลพิษ / Air4Thai",
     descriptionTh: "ค่าตรวจวัดคุณภาพอากาศจากสถานีตรวจวัดในไทย",
-    url: "http://air4thai.pcd.go.th/",
+    url: "https://air4thai.pcd.go.th/",
   },
   {
     id: "gistda_fire",

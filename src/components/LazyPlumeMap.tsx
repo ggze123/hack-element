@@ -7,13 +7,14 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import type { FireType } from "@/data/playbooks";
 import type { GeoPlace } from "@/lib/geo/types";
 import type { FirmsHotspot, PlumeAssessment } from "@/lib/plume/plumeEngine";
 
 const DynamicPlumeMapCanvas = dynamic(() => import("./PlumeMapCanvas"), {
   ssr: false,
   loading: () => (
-    <Skeleton className="w-full h-[320px] rounded-xl bg-white/10 border border-white/12 flex items-center justify-center text-sm text-ink-muted">
+    <Skeleton className="w-full h-[320px] rounded-xl bg-muted border border-border flex items-center justify-center text-sm text-ink-muted">
       กำลังโหลดแผนที่...
     </Skeleton>
   ),
@@ -24,7 +25,12 @@ interface LazyPlumeMapProps {
   incidentPlace: GeoPlace | null;
   assessment: PlumeAssessment;
   hotspots: readonly FirmsHotspot[];
+  fireType?: FireType;
+  windLoading?: boolean;
   onUpdateHomeCoords?: (lat: number, lng: number) => void;
+  firePickMode?: boolean;
+  onPickFirePoint?: (lat: number, lng: number) => void;
+  showHistoricalHotspots?: boolean;
 }
 
 function getCoordSourceBadge(homePlace: GeoPlace): { label: string; className: string } {
@@ -57,7 +63,12 @@ export function LazyPlumeMap({
   incidentPlace,
   assessment,
   hotspots,
+  fireType,
+  windLoading,
   onUpdateHomeCoords,
+  firePickMode,
+  onPickFirePoint,
+  showHistoricalHotspots,
 }: LazyPlumeMapProps) {
   const cartoApiKey = process.env.NEXT_PUBLIC_CARTO_API_KEY?.trim() ?? "";
   const [tileFailed, setTileFailed] = useState(false);
@@ -73,10 +84,10 @@ export function LazyPlumeMap({
   const coordBadge = homePlace ? getCoordSourceBadge(homePlace) : null;
 
   return (
-    <Card className="ember-glass rounded-2xl p-4 sm:p-5 gap-3 ring-0">
+    <Card className="bg-white border border-border rounded-2xl p-4 sm:p-5 gap-3 ring-0">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-base font-bold text-ink flex items-center gap-2">
-          <MapIcon className="w-4 h-4 text-amber-400 shrink-0" aria-hidden="true" />
+          <MapIcon className="w-4 h-4 text-primary shrink-0" aria-hidden="true" />
           <span>แผนที่ระยะห่างและกรวยทิศทางควัน</span>
         </h3>
         {coordBadge && (
@@ -87,7 +98,7 @@ export function LazyPlumeMap({
       </div>
 
       {!cartoApiKey || tileFailed ? (
-        <div className="p-3.5 rounded-xl bg-white/6 border border-white/12 text-sm text-ink-muted leading-relaxed flex flex-wrap items-center justify-between gap-3">
+        <div className="p-3.5 rounded-xl bg-ground border border-border text-sm text-ink-muted leading-relaxed flex flex-wrap items-center justify-between gap-3">
           <span>
             {!cartoApiKey
               ? "แผนที่พื้นหลังยังไม่เปิดใช้งาน (รอตั้งค่า Carto API Key) — สามารถดูทิศทางควันและระยะห่างจากเข็มทิศด้านบนได้ครบถ้วน"
@@ -98,7 +109,7 @@ export function LazyPlumeMap({
               type="button"
               variant="outline"
               onClick={() => setTileFailed(false)}
-              className="min-h-[44px] h-auto px-3.5 py-2 rounded-xl bg-white/8 border-white/15 text-xs font-bold text-ink gap-1.5 hover:bg-white/14 cursor-pointer"
+              className="min-h-[44px] h-auto px-3.5 py-2 rounded-xl bg-white border-border text-xs font-bold text-ink gap-1.5 hover:bg-muted cursor-pointer"
             >
               <RefreshCw className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
               <span>ลองโหลดแผนที่อีกครั้ง</span>
@@ -111,9 +122,14 @@ export function LazyPlumeMap({
           incidentPlace={incidentPlace}
           assessment={assessment}
           hotspots={hotspots}
+          fireType={fireType}
+          windLoading={windLoading}
           cartoApiKey={cartoApiKey}
           onTileError={handleTileError}
           onUpdateHomeCoords={onUpdateHomeCoords}
+          firePickMode={firePickMode}
+          onPickFirePoint={onPickFirePoint}
+          showHistoricalHotspots={showHistoricalHotspots}
         />
       )}
     </Card>

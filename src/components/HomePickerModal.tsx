@@ -130,7 +130,7 @@ export function HomePickerModal({
           type="button"
           onClick={handleUseGps}
           disabled={gpsBusy}
-          className="w-full min-h-[46px] px-4 py-2.5 rounded-xl bg-orange-600 hover:bg-orange-500 text-white font-semibold text-sm gap-2 cursor-pointer"
+          className="w-full min-h-[46px] px-4 py-2.5 rounded-xl bg-primary hover:bg-[#9A3412] text-white font-semibold text-sm gap-2 cursor-pointer"
         >
           <Crosshair className="w-4 h-4 shrink-0" aria-hidden="true" />
           <span>{gpsBusy ? "กำลังหาอำเภอใกล้พิกัด..." : "ใช้ตำแหน่ง GPS ตอนนี้ (หาอำเภออัตโนมัติ)"}</span>
@@ -147,10 +147,7 @@ export function HomePickerModal({
             <label htmlFor="home-place-command" className="block text-sm font-semibold text-ink">
               หรือพิมพ์ชื่ออำเภอ / เขต กทม. / โซนนิคม / รหัสไปรษณีย์ 5 หลัก
             </label>
-            <Command
-              shouldFilter={false}
-              className="w-full min-w-0 text-ink"
-            >
+            <Command shouldFilter={false} className="w-full min-w-0 text-ink">
               <CommandInput
                 id="home-place-command"
                 value={query}
@@ -173,7 +170,7 @@ export function HomePickerModal({
                             key={place.code}
                             value={`${place.code}-${place.fullLabelTh}`}
                             onSelect={() => onSelectHome(place)}
-                            className="min-h-[48px] w-full min-w-0 px-3 py-2.5 flex items-center justify-between gap-3 rounded-lg text-ink data-selected:bg-white/10 cursor-pointer"
+                            className="min-h-[48px] w-full min-w-0 px-3 py-2.5 flex items-center justify-between gap-3 rounded-lg text-ink data-selected:bg-muted cursor-pointer"
                           >
                             <div className="min-w-0 flex-1">
                               <div className="text-sm font-semibold text-ink truncate">
@@ -187,8 +184,8 @@ export function HomePickerModal({
                             <Badge
                               className={`shrink-0 h-auto px-2.5 py-1 text-xs font-semibold border-transparent ${
                                 isSelected
-                                  ? "bg-orange-500 text-white"
-                                  : "bg-white/10 text-ink"
+                                  ? "bg-primary text-white"
+                                  : "bg-muted text-ink"
                               }`}
                             >
                               {isSelected ? "กำลังใช้" : "เลือก"}
@@ -216,7 +213,7 @@ export function HomePickerModal({
                 onChange={(e) => setQuery(e.target.value)}
                 autoComplete="off"
                 placeholder="เช่น บางพลี, มาบตาพุด, แม่ริม หรือ 10540"
-                className="w-full min-h-[46px] pl-10 pr-10 py-2.5 rounded-xl bg-white/6 border border-white/15 text-base text-ink placeholder:text-ink-muted outline-none! focus-visible:border-amber-400 focus-visible:ring-2 focus-visible:ring-amber-400/45"
+                className="w-full min-h-[46px] pl-10 pr-10 py-2.5 rounded-xl bg-white border border-border text-base text-ink placeholder:text-ink-muted outline-none! focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/25"
               />
               {query && (
                 <button
@@ -231,13 +228,13 @@ export function HomePickerModal({
             </div>
 
             {query.trim().length > 0 && (
-              <div className="mt-2 rounded-xl border border-white/15 bg-[#101722] overflow-hidden">
+              <div className="mt-2 rounded-xl border border-border bg-white overflow-hidden">
                 {results.length === 0 ? (
                   <div className="px-4 py-3 text-sm text-ink-muted">
                     ไม่พบพื้นที่ที่ตรงกับคำค้น ลองพิมพ์เฉพาะชื่ออำเภอหรือรหัสไปรษณีย์ 5 หลัก
                   </div>
                 ) : (
-                  <ul className="divide-y divide-white/10" aria-label="ผลค้นหาพื้นที่">
+                  <ul className="divide-y divide-border" aria-label="ผลค้นหาพื้นที่">
                     {results.map((place) => {
                       const isSelected = currentHome?.code === place.code;
                       return (
@@ -245,7 +242,7 @@ export function HomePickerModal({
                           <button
                             type="button"
                             onClick={() => onSelectHome(place)}
-                            className="w-full min-h-[48px] px-4 py-2.5 text-left flex items-center justify-between gap-3 hover:bg-white/8 cursor-pointer transition-colors"
+                            className="w-full min-h-[48px] px-4 py-2.5 text-left flex items-center justify-between gap-3 hover:bg-muted cursor-pointer transition-colors"
                           >
                             <div className="min-w-0 flex-1">
                               <div className="text-sm font-semibold text-ink truncate">
@@ -259,8 +256,8 @@ export function HomePickerModal({
                             <Badge
                               className={`shrink-0 h-auto px-2.5 py-1 text-xs font-semibold border-transparent ${
                                 isSelected
-                                  ? "bg-orange-500 text-white"
-                                  : "bg-white/10 text-ink"
+                                  ? "bg-primary text-white"
+                                  : "bg-muted text-ink"
                               }`}
                             >
                               {isSelected ? "กำลังใช้" : "เลือก"}
@@ -287,9 +284,9 @@ export function HomePickerModal({
               type="button"
               variant="outline"
               onClick={() => onSelectHome(place)}
-              className="min-h-[44px] h-auto max-w-full px-3 py-2 rounded-xl border-white/15 bg-white/6 hover:bg-white/12 text-sm font-medium text-ink gap-1.5 cursor-pointer"
+              className="min-h-[44px] h-auto max-w-full px-3 py-2 rounded-xl border-border bg-ground hover:bg-muted text-sm font-medium text-ink gap-1.5 cursor-pointer"
             >
-              <MapPin className="w-3.5 h-3.5 text-amber-400 shrink-0" aria-hidden="true" />
+              <MapPin className="w-3.5 h-3.5 text-primary shrink-0" aria-hidden="true" />
               <span className="truncate">{place.nameTh}</span>
             </Button>
           ))}
@@ -297,12 +294,12 @@ export function HomePickerModal({
       </div>
 
       {mode === "modal" && currentHome && onClearHome && (
-        <div className="pt-3 border-t border-white/12 flex justify-end">
+        <div className="pt-3 border-t border-border flex justify-end">
           <Button
             type="button"
             variant="ghost"
             onClick={onClearHome}
-            className="min-h-[44px] h-auto px-3 py-2 rounded-xl text-xs font-semibold text-ink-muted hover:text-red-300 hover:bg-red-950/50 cursor-pointer"
+            className="min-h-[44px] h-auto px-3 py-2 rounded-xl text-xs font-semibold text-ink-muted hover:text-danger hover:bg-danger-bg cursor-pointer"
           >
             ล้างพื้นที่บ้านที่บันทึกไว้ในเครื่อง
           </Button>
@@ -321,7 +318,7 @@ export function HomePickerModal({
             if (!open) onClose?.();
           }}
         >
-          <DrawerContent className="bg-[#101722] border-t border-white/15 text-slate-50 max-h-[88dvh] overflow-x-hidden *:min-w-0">
+          <DrawerContent className="bg-white border-t border-border text-ink max-h-[88dvh] overflow-x-hidden *:min-w-0">
             <DrawerHeader className="px-4 pt-3 pb-2 flex-row items-start justify-between gap-3 text-left! min-w-0">
               <div className="min-w-0 flex-1 space-y-1">
                 <DrawerTitle className="text-lg font-bold text-ink">{modalTitle}</DrawerTitle>
@@ -336,7 +333,7 @@ export function HomePickerModal({
                     variant="outline"
                     onClick={onClose}
                     aria-label="ปิดหน้าเลือกพื้นที่บ้าน"
-                    className="min-h-[44px] min-w-[44px] shrink-0 rounded-xl border-white/15 bg-white/8 text-ink hover:bg-white/15 cursor-pointer"
+                    className="min-h-[44px] min-w-[44px] shrink-0 rounded-xl border-border bg-white text-ink hover:bg-muted cursor-pointer"
                   >
                     <X className="w-5 h-5" aria-hidden="true" />
                   </Button>
@@ -360,7 +357,7 @@ export function HomePickerModal({
       >
         <DialogContent
           showCloseButton={false}
-          className="w-[calc(100vw-1.5rem)] max-w-lg sm:max-w-lg min-w-0 overflow-x-hidden bg-[#101722] border-white/15 text-slate-50 max-h-[88dvh] overflow-y-auto p-4 sm:p-5 rounded-2xl *:min-w-0"
+          className="w-[calc(100vw-1.5rem)] max-w-lg sm:max-w-lg min-w-0 overflow-x-hidden bg-white border-border text-ink max-h-[88dvh] overflow-y-auto p-4 sm:p-5 rounded-2xl *:min-w-0"
         >
           <DialogHeader className="flex-row items-start justify-between gap-3 text-left min-w-0">
             <div className="min-w-0 flex-1 space-y-1">
@@ -376,7 +373,7 @@ export function HomePickerModal({
                   variant="outline"
                   onClick={onClose}
                   aria-label="ปิดหน้าเลือกพื้นที่บ้าน"
-                  className="min-h-[44px] min-w-[44px] shrink-0 rounded-xl border-white/15 bg-white/8 text-ink hover:bg-white/15 cursor-pointer"
+                  className="min-h-[44px] min-w-[44px] shrink-0 rounded-xl border-border bg-white text-ink hover:bg-muted cursor-pointer"
                 >
                   <X className="w-5 h-5" aria-hidden="true" />
                 </Button>
@@ -390,7 +387,7 @@ export function HomePickerModal({
   }
 
   return (
-    <Card className="ember-glass rounded-2xl p-4 sm:p-5 gap-4 ring-0">
+    <Card className="bg-white border border-border rounded-2xl p-4 sm:p-5 gap-4 ring-0">
       <div>
         <h2 className="text-lg font-bold text-ink">{modalTitle}</h2>
         <p className="mt-1 text-sm text-ink-muted leading-relaxed">

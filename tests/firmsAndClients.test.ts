@@ -57,6 +57,22 @@ describe("parseViirsCsv & fetchThailandFirms", () => {
     expect(res.hotspots).toEqual([]);
     expect(res.errorCode).toBe("INVALID_CSV_HEADER");
   });
+
+  it("rejects impossible calendar dates (Date.UTC overflow) and far-future timestamps (>15m)", () => {
+    const nowMs = Date.UTC(2026, 11, 6, 3, 0, 0);
+    const csv = [
+      "latitude,longitude,bright_ti4,scan,track,acq_date,acq_time,satellite,instrument,confidence,version,bright_ti5,frp,daynight",
+      "13.6660,100.7280,340.1,0.4,0.4,2026-02-31,1200,N,VIIRS,h,2.0NRT,295.0,28.5,N",
+      "13.6660,100.7280,340.1,0.4,0.4,2026-99-99,1200,N,VIIRS,h,2.0NRT,295.0,28.5,N",
+      "13.6660,100.7280,340.1,0.4,0.4,2026-12-06,0400,N,VIIRS,h,2.0NRT,295.0,28.5,N", // +1h future (>15m skew)
+      "13.6660,100.7280,340.1,0.4,0.4,2026-12-06,0245,N,VIIRS,h,2.0NRT,295.0,28.5,N", // valid 15m ago
+    ].join("\n");
+
+    const parsed = parseViirsCsv(csv, nowMs);
+    expect(parsed.ok).toBe(true);
+    expect(parsed.hotspots.length).toBe(1);
+    expect(parsed.hotspots[0].acqUtcIso).toBe("2026-12-06T02:45:00.000Z");
+  });
 });
 
 describe("Route handlers: /api/firms & /api/health", () => {
@@ -68,10 +84,14 @@ describe("Route handlers: /api/firms & /api/health", () => {
 
   afterEach(() => {
     process.env = origEnv;
+    vi.useRealTimers();
     vi.restoreAllMocks();
   });
 
   it("GET /api/firms returns s-maxage=600 ONLY when firmsOk===true, and no-store on missing key or upstream failure", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(Date.UTC(2026, 11, 6, 3, 0, 0));
+
     delete process.env.FIRMS_MAP_KEY;
     const missingKeyRes = await getFirmsRoute();
     expect(missingKeyRes.status).toBe(200);
@@ -187,5 +207,36 @@ describe("Browser API clients (openMeteo & firmsClient)", () => {
     const firmsRes = await fetchThailandHotspots(badFirmsFetch as unknown as typeof fetch);
     expect(firmsRes.firmsOk).toBe(false);
     expect(firmsRes.hotspots).toEqual([]);
+  });
+
+  it("handles Open-Meteo timestamps with seconds cleanly and rejects non-finite coordinates without calling fetch", async () => {
+    const fetchWithSec = vi.fn(async () =>
+      new Response(
+        JSON.stringify({
+          current: {
+            time: "2026-12-07T03:15:00",
+            wind_speed_10m: 9.5,
+            wind_direction_10m: 90,
+            pm2_5: 18.2,
+          },
+        }),
+        { status: 200 }
+      )
+    );
+    const wind = await fetchLiveWind(13.67, 100.73, fetchWithSec as unknown as typeof fetch);
+    expect(wind.windOk).toBe(true);
+    expect(wind.observedAtIso).toBe("2026-12-07T03:15:00.000Z");
+    expect(Number.isNaN(Date.parse(wind.observedAtIso!))).toBe(false);
+
+    const pm = await fetchRegionalPm25(13.67, 100.73, fetchWithSec as unknown as typeof fetch);
+    expect(pm.aqOk).toBe(true);
+    expect(pm.observedAtIso).toBe("2026-12-07T03:15:00.000Z");
+
+    const shouldNotCall = vi.fn();
+    const badWind = await fetchLiveWind(Number.NaN, 100.73, shouldNotCall as unknown as typeof fetch);
+    const badPm = await fetchRegionalPm25(13.67, Number.POSITIVE_INFINITY, shouldNotCall as unknown as typeof fetch);
+    expect(badWind.windOk).toBe(false);
+    expect(badPm.aqOk).toBe(false);
+    expect(shouldNotCall).not.toHaveBeenCalled();
   });
 });

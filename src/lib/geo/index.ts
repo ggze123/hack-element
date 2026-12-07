@@ -188,13 +188,34 @@ export function searchPlaces(
       const nameLower = place.nameTh.toLowerCase();
       const provLower = place.provinceTh.toLowerCase();
       const labelLower = place.fullLabelTh.toLowerCase();
+      const searchAliases =
+        place.code === "1401"
+          ? [nameLower, "เมืองพระนครศรีอยุธยา", "เมืองอยุธยา"]
+          : [nameLower];
 
-      if (nameLower === normalized) {
+      if (searchAliases.some((a) => a === normalized)) {
         score = place.level === "alias" ? 140 : 130;
-      } else if (nameLower.startsWith(normalized)) {
+      } else if (searchAliases.some((a) => a.startsWith(normalized))) {
         score = place.level === "alias" ? 115 : 110;
-      } else if (tokens.every((tok) => labelLower.includes(tok) || nameLower.includes(tok) || provLower.includes(tok))) {
-        score = tokens.some((tok) => nameLower.startsWith(tok)) ? 95 : 75;
+      } else if (
+        tokens.every(
+          (tok) =>
+            labelLower.includes(tok) ||
+            searchAliases.some((a) => a.includes(tok)) ||
+            provLower.includes(tok)
+        )
+      ) {
+        const isProvincialCapital =
+          place.level === "amphoe" &&
+          place.code.endsWith("01") &&
+          place.provinceCode !== "10";
+        if (tokens.some((tok) => searchAliases.some((a) => a.startsWith(tok)))) {
+          score = 95;
+        } else if (isProvincialCapital) {
+          score = 85;
+        } else {
+          score = 75;
+        }
       }
     }
 
@@ -221,20 +242,40 @@ export function findNearestPlace(
     return null;
   }
 
-  let best: GeoPlace | null = null;
-  let bestDist = Infinity;
+  let bestAmphoe: GeoPlace | null = null;
+  let bestAmphoeDist = Infinity;
 
   for (const amphoe of geoIndex.amphoes) {
     const dist = quickDistanceKm(lat, lng, amphoe.lat, amphoe.lng);
-    if (dist < bestDist) {
-      bestDist = dist;
-      best = amphoe;
+    if (dist < bestAmphoeDist) {
+      bestAmphoeDist = dist;
+      bestAmphoe = amphoe;
     }
   }
 
-  if (!best || bestDist > maxDistanceKm) {
+  let bestAlias: GeoPlace | null = null;
+  let bestAliasDist = Infinity;
+
+  for (const alias of geoIndex.aliases) {
+    const dist = quickDistanceKm(lat, lng, alias.lat, alias.lng);
+    if (dist < bestAliasDist) {
+      bestAliasDist = dist;
+      bestAlias = alias;
+    }
+  }
+
+  // Coastal/industrial corridor aliases (e.g. Laem Chabang in Sriracha) prevent offshore island
+  // centroids (e.g. Koh Si Chang) from winning when the user is on the mainland.
+  if (bestAlias && bestAliasDist <= 8 && bestAliasDist < bestAmphoeDist) {
+    const parent = geoIndex.byCode.get(bestAlias.amphoeCode);
+    if (parent && bestAliasDist <= maxDistanceKm) {
+      return parent;
+    }
+  }
+
+  if (!bestAmphoe || bestAmphoeDist > maxDistanceKm) {
     return null;
   }
 
-  return best;
+  return bestAmphoe;
 }

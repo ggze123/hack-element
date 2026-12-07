@@ -10,6 +10,7 @@ export interface FirmsApiResponse {
 const THAILAND_FIRMS_BBOX = "97.3,5.6,105.7,20.5";
 const SIX_HOURS_MS = 6 * 3600 * 1000;
 const TWENTY_FOUR_HOURS_MS = 24 * 3600 * 1000;
+const MAX_FUTURE_SKEW_MS = 15 * 60 * 1000;
 const FIRMS_TIMEOUT_MS = 5000;
 
 function parseAcqTimestampMs(acqDate: string, acqTime: string): number | null {
@@ -26,6 +27,10 @@ function parseAcqTimestampMs(acqDate: string, acqTime: string): number | null {
     !Number.isInteger(year) ||
     !Number.isInteger(month) ||
     !Number.isInteger(day) ||
+    month < 1 ||
+    month > 12 ||
+    day < 1 ||
+    day > 31 ||
     hour < 0 ||
     hour > 23 ||
     minute < 0 ||
@@ -33,7 +38,16 @@ function parseAcqTimestampMs(acqDate: string, acqTime: string): number | null {
   ) {
     return null;
   }
-  return Date.UTC(year, month - 1, day, hour, minute, 0);
+  const utcMs = Date.UTC(year, month - 1, day, hour, minute, 0);
+  const check = new Date(utcMs);
+  if (
+    check.getUTCFullYear() !== year ||
+    check.getUTCMonth() !== month - 1 ||
+    check.getUTCDate() !== day
+  ) {
+    return null;
+  }
+  return utcMs;
 }
 
 function normalizeConfidence(raw: string): "h" | "n" | "l" {
@@ -89,7 +103,7 @@ export function parseViirsCsv(
     }
 
     const ageMs = nowMs - acqMs;
-    if (ageMs > TWENTY_FOUR_HOURS_MS) {
+    if (ageMs < -MAX_FUTURE_SKEW_MS || ageMs > TWENTY_FOUR_HOURS_MS) {
       continue;
     }
 

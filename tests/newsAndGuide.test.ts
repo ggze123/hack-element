@@ -1,0 +1,204 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { GET as newsRouteGet } from "@/app/api/news/route";
+import {
+  FIRE_GUIDE_INTRO,
+  FIRE_TYPE_COMPARISON,
+  PREPAREDNESS_CHECKLIST,
+} from "@/data/fireGuide";
+import {
+  CURATED_FIRE_NEWS,
+  NEWS_SEARCH_SUGGESTIONS,
+} from "@/data/fireNewsArchive";
+import { assertNoForbiddenEntities } from "@/lib/compliance/forbiddenGuard";
+import { getGeoIndex, resolveByCode } from "@/lib/geo";
+import { filterNewsItems, mergeAndSortNews } from "@/lib/news/newsFilter";
+import { parseAndSanitizeRssXml } from "@/lib/server/newsService";
+
+describe("curated fire guide and past-to-present news compliance", () => {
+  it("contains zero forbidden entity tokens across fireGuide.ts and CURATED_FIRE_NEWS", () => {
+    assertNoForbiddenEntities(FIRE_GUIDE_INTRO.titleTh);
+    assertNoForbiddenEntities(FIRE_GUIDE_INTRO.leadTh);
+    assertNoForbiddenEntities(FIRE_GUIDE_INTRO.smokeTruthTh);
+
+    for (const row of FIRE_TYPE_COMPARISON) {
+      assertNoForbiddenEntities(row.nameTh);
+      assertNoForbiddenEntities(row.causeTh);
+      assertNoForbiddenEntities(row.smokeRiskTh);
+      assertNoForbiddenEntities(row.firstActionTh);
+    }
+
+    for (const item of PREPAREDNESS_CHECKLIST) {
+      assertNoForbiddenEntities(item);
+    }
+
+    for (const suggestion of NEWS_SEARCH_SUGGESTIONS) {
+      assertNoForbiddenEntities(suggestion);
+    }
+
+    for (const news of CURATED_FIRE_NEWS) {
+      assertNoForbiddenEntities(news.titleTh);
+      assertNoForbiddenEntities(news.summaryTh);
+      assertNoForbiddenEntities(news.safetyLessonTh);
+      assertNoForbiddenEntities(news.placeLabelTh);
+      assertNoForbiddenEntities(news.sourceNameTh);
+      news.detailParagraphsTh.forEach((p) => assertNoForbiddenEntities(p));
+    }
+  });
+
+  it("resolves every non-null geoCode in CURATED_FIRE_NEWS via getGeoIndex()", () => {
+    const geo = getGeoIndex();
+    for (const news of CURATED_FIRE_NEWS) {
+      if (news.geoCode !== null) {
+        const place = resolveByCode(news.geoCode, geo);
+        expect(place, `Invalid geoCode ${news.geoCode} on ${news.id}`).not.toBeNull();
+      }
+    }
+  });
+});
+
+describe("newsFilter & mergeAndSortNews", () => {
+  it("filters by Thai query, yearBe, category, and era accurately", () => {
+    const bangPhli = filterNewsItems(CURATED_FIRE_NEWS, {
+      query: "บางพลี",
+      category: "all",
+      era: "all",
+    });
+    expect(bangPhli.some((i) => i.id === "archive-2564-kingkaew")).toBe(true);
+
+    const year2536 = filterNewsItems(CURATED_FIRE_NEWS, {
+      query: "2536",
+      category: "fire",
+      era: "archive",
+    });
+    expect(year2536.map((i) => i.id)).toEqual(["archive-2536-nakhonpathom"]);
+
+    const dustOnly = filterNewsItems(CURATED_FIRE_NEWS, {
+      query: "PM2.5",
+      category: "dust",
+      era: "all",
+    });
+    expect(dustOnly.length).toBeGreaterThanOrEqual(3);
+    expect(dustOnly.every((i) => i.category === "dust")).toBe(true);
+
+    const none = filterNewsItems(CURATED_FIRE_NEWS, {
+      query: "คำค้นที่ไม่มีอยู่จริงxyz",
+      category: "all",
+      era: "all",
+    });
+    expect(none).toHaveLength(0);
+  });
+
+  it("sorts live items newest-first before curated archive items and deduplicates titles", () => {
+    const liveItem = {
+      ...CURATED_FIRE_NEWS[0],
+      id: "live-sample-1",
+      era: "live" as const,
+      titleTh: "ข่าวสดไฟป่า อ.แม่ริม จ.เชียงใหม่",
+      sortTimestampMs: Date.UTC(2026, 11, 7),
+    };
+    const dupTitle = {
+      ...CURATED_FIRE_NEWS[0],
+      id: "live-dup",
+      era: "live" as const,
+      sortTimestampMs: Date.UTC(2026, 11, 6),
+    };
+
+    const merged = mergeAndSortNews([liveItem, dupTitle], CURATED_FIRE_NEWS);
+    expect(merged[0]?.id).toBe("live-sample-1");
+    expect(
+      merged.filter((m) => m.titleTh === CURATED_FIRE_NEWS[0].titleTh)
+    ).toHaveLength(1);
+  });
+});
+
+describe("RSS sanitizer & /api/news route", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("drops forbidden company/court items and non-HTTPS links while keeping clean Thai fire/dust news", () => {
+    const sampleXml = `<?xml version="1.0" encoding="UTF-8"?>
+      <rss version="2.0">
+        <channel>
+          <item>
+            <title>ไฟไหม้โรงงาน บริษัท เอบีซี จำกัด อ.บางพลี - สำนักข่าว</title>
+            <link>https://example.com/bad-company</link>
+            <description>เกิดเหตุเพลิงไหม้</description>
+            <pubDate>Mon, 07 Dec 2026 06:00:00 GMT</pubDate>
+          </item>
+          <item>
+            <title>ศาลสั่งฟ้องคดีเพลิงไหม้โกดัง - สำนักข่าว</title>
+            <link>https://example.com/bad-court</link>
+            <description>ความคืบหน้าคดี</description>
+            <pubDate>Mon, 07 Dec 2026 05:00:00 GMT</pubDate>
+          </item>
+          <item>
+            <title>ลิงก์ไม่ปลอดภัย - สำนักข่าว</title>
+            <link>http://insecure.example.com/news</link>
+            <description>ไฟไหม้ อ.แม่ริม</description>
+            <pubDate>Mon, 07 Dec 2026 04:00:00 GMT</pubDate>
+          </item>
+          <item>
+            <title>แซ่บไฟลุก! เพลิงพระนาง ขึ้นอันดับ 1 Netflix ไทย - daradaily</title>
+            <link>https://example.com/drama</link>
+            <description>กระแสละครดัง</description>
+            <pubDate>Mon, 07 Dec 2026 03:30:00 GMT</pubDate>
+            <source>daradaily</source>
+          </item>
+          <item>
+            <title>ไฟไหม้โรงกลั่นน้ำมันบางจาก เขตพระโขนง - สำนักข่าว</title>
+            <link>https://example.com/brand</link>
+            <description>เหตุเพลิงไหม้โรงกลั่น</description>
+            <pubDate>Mon, 07 Dec 2026 03:00:00 GMT</pubDate>
+            <source>สำนักข่าว</source>
+          </item>
+          <item>
+            <title>กรมอุตุฯ เตือน ฝุ่น PM2.5 ภาคเหนือ 🌤️ #PM25 - สำนักข่าว</title>
+            <link>https://facebook.com/post/123</link>
+            <description>เตือนค่าฝุ่น</description>
+            <pubDate>Mon, 07 Dec 2026 02:30:00 GMT</pubDate>
+            <source>Facebook</source>
+          </item>
+          <item>
+            <title>เฝ้าระวังไฟป่าและฝุ่น PM2.5 บริเวณ อ.แม่ริม จ.เชียงใหม่ 🌤️ #ฝุ่นPM25 - กรมควบคุมมลพิษ</title>
+            <link>https://air4thai.pcd.go.th/news/123</link>
+            <description>&lt;a href="https://air4thai.pcd.go.th/news/123"&gt;เฝ้าระวังไฟป่าและฝุ่น PM2.5 บริเวณ อ.แม่ริม จ.เชียงใหม่&lt;/a&gt; กรมควบคุมมลพิษ</description>
+            <pubDate>Mon, 07 Dec 2026 07:00:00 GMT</pubDate>
+            <source>กรมควบคุมมลพิษ</source>
+          </item>
+        </channel>
+      </rss>`;
+
+    const parsed = parseAndSanitizeRssXml(sampleXml, "fire");
+    expect(parsed).toHaveLength(1);
+    expect(parsed[0]?.era).toBe("live");
+    expect(parsed[0]?.category).toBe("dust");
+    expect(parsed[0]?.geoCode).toBe("5007");
+    expect(parsed[0]?.titleTh).not.toContain("🌤️");
+    expect(parsed[0]?.titleTh).not.toContain("#ฝุ่นPM25");
+    expect(parsed[0]?.summaryTh).not.toContain("กรมควบคุมมลพิษ");
+    expect(parsed[0]?.sourceUrl).toBe("https://air4thai.pcd.go.th/news/123");
+    assertNoForbiddenEntities(JSON.stringify(parsed));
+  });
+
+  it("GET /api/news returns no-store when upstream RSS fails and s-maxage=900 when upstream succeeds", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("error", { status: 503 })));
+    const failRes = await newsRouteGet();
+    expect(failRes.status).toBe(200);
+    expect(failRes.headers.get("Cache-Control")).toBe("no-store");
+    const failBody = (await failRes.json()) as { newsOk: boolean; items: unknown[] };
+    expect(failBody.newsOk).toBe(false);
+    expect(failBody.items).toHaveLength(0);
+
+    const okXml = `<rss><channel><item><title>ไฟไหม้โกดัง อ.บางพลี จ.สมุทรปราการ</title><link>https://www.disaster.go.th/1</link><description>ปภ. เข้าควบคุมเพลิง</description><pubDate>Mon, 07 Dec 2026 07:00:00 GMT</pubDate></item></channel></rss>`;
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(okXml, { status: 200 })));
+    const okRes = await newsRouteGet();
+    expect(okRes.status).toBe(200);
+    expect(okRes.headers.get("Cache-Control")).toBe(
+      "public, s-maxage=900, stale-while-revalidate=1800"
+    );
+    const okBody = (await okRes.json()) as { newsOk: boolean; items: unknown[] };
+    expect(okBody.newsOk).toBe(true);
+    expect(okBody.items.length).toBeGreaterThanOrEqual(1);
+  });
+});

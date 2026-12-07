@@ -4,6 +4,7 @@ import {
   evaluatePlumeExposure,
   haversineDistanceKm,
   PLUME_CONFIG,
+  SEVERITY_RANK,
   type FirmsHotspot,
   type PlumeAssessment,
   type WindSnapshot,
@@ -18,6 +19,7 @@ export interface SituationFeedItem {
   readonly isNearbyHome: boolean;
   readonly distanceKm: number | null;
   readonly exposurePreview: PlumeAssessment | null;
+  readonly sampleHotspot: FirmsHotspot;
 }
 
 export function buildSituationFeed(params: {
@@ -33,11 +35,10 @@ export function buildSituationFeed(params: {
     string,
     {
       place: GeoPlace;
-      activeCount6h: number;
-      historicalCount24h: number;
+      activeHotspots: FirmsHotspot[];
+      historicalHotspots: FirmsHotspot[];
       maxFrp: number;
       latestAcqUtcIso: string;
-      sampleHotspot: FirmsHotspot;
     }
   >();
 
@@ -50,20 +51,16 @@ export function buildSituationFeed(params: {
     if (!existing) {
       grouped.set(place.amphoeCode, {
         place,
-        activeCount6h: hs.ageTier === "active_6h" ? 1 : 0,
-        historicalCount24h: hs.ageTier === "historical_24h" ? 1 : 0,
+        activeHotspots: hs.ageTier === "active_6h" ? [hs] : [],
+        historicalHotspots: hs.ageTier === "historical_24h" ? [hs] : [],
         maxFrp: hs.frp,
         latestAcqUtcIso: hs.acqUtcIso,
-        sampleHotspot: hs,
       });
     } else {
       if (hs.ageTier === "active_6h") {
-        existing.activeCount6h += 1;
-        if (existing.sampleHotspot.ageTier !== "active_6h" || hs.acqUtcIso > existing.sampleHotspot.acqUtcIso) {
-          existing.sampleHotspot = hs;
-        }
+        existing.activeHotspots.push(hs);
       } else {
-        existing.historicalCount24h += 1;
+        existing.historicalHotspots.push(hs);
       }
       if (hs.frp > existing.maxFrp) existing.maxFrp = hs.frp;
       if (hs.acqUtcIso > existing.latestAcqUtcIso) existing.latestAcqUtcIso = hs.acqUtcIso;
@@ -72,30 +69,107 @@ export function buildSituationFeed(params: {
 
   const items: SituationFeedItem[] = [];
   for (const g of grouped.values()) {
-    const distanceKm = home
-      ? haversineDistanceKm(g.sampleHotspot.lat, g.sampleHotspot.lng, home.lat, home.lng)
-      : null;
-    const isNearbyHome = distanceKm !== null && distanceKm <= PLUME_CONFIG.HOME_WATCH_RADIUS_KM;
+    const activeCount6h = g.activeHotspots.length;
+    const historicalCount24h = g.historicalHotspots.length;
 
-    const exposurePreview =
-      home && homeWind && homeWind.windOk
-        ? evaluatePlumeExposure({
-            fire: { lat: g.sampleHotspot.lat, lng: g.sampleHotspot.lng, level: "amphoe", amphoeCode: g.place.amphoeCode },
+    let sampleHotspot: FirmsHotspot;
+    let distanceKm: number | null = null;
+    let exposurePreview: PlumeAssessment | null = null;
+    let isNearbyHome = false;
+
+    if (activeCount6h > 0) {
+      if (home && homeWind?.windOk) {
+        let bestHs = g.activeHotspots[0];
+        let bestAssessment: PlumeAssessment | null = null;
+
+        for (const hs of g.activeHotspots) {
+          const assessment = evaluatePlumeExposure({
+            fire: { lat: hs.lat, lng: hs.lng, level: "alias" },
             home: { lat: home.lat, lng: home.lng, amphoeCode: home.amphoeCode },
             fireType: "wildfire_open_burn",
             wind: homeWind,
-          })
-        : null;
+          });
+          if (!bestAssessment) {
+            bestHs = hs;
+            bestAssessment = assessment;
+            continue;
+          }
+          const currRank = SEVERITY_RANK[assessment.state];
+          const bestRank = SEVERITY_RANK[bestAssessment.state];
+          const currDist = assessment.distanceKm ?? Infinity;
+          const bestDist = bestAssessment.distanceKm ?? Infinity;
+          if (
+            currRank > bestRank ||
+            (currRank === bestRank && currDist < bestDist) ||
+            (currRank === bestRank &&
+              currDist === bestDist &&
+              hs.acqUtcIso > bestHs.acqUtcIso)
+          ) {
+            bestHs = hs;
+            bestAssessment = assessment;
+          }
+        }
+        sampleHotspot = bestHs;
+        exposurePreview = bestAssessment;
+        distanceKm = bestAssessment?.distanceKm ?? null;
+      } else if (home) {
+        let bestHs = g.activeHotspots[0];
+        let bestDist = haversineDistanceKm(bestHs.lat, bestHs.lng, home.lat, home.lng);
+        for (const hs of g.activeHotspots.slice(1)) {
+          const dist = haversineDistanceKm(hs.lat, hs.lng, home.lat, home.lng);
+          if (dist < bestDist || (dist === bestDist && hs.acqUtcIso > bestHs.acqUtcIso)) {
+            bestHs = hs;
+            bestDist = dist;
+          }
+        }
+        sampleHotspot = bestHs;
+        distanceKm = bestDist;
+      } else {
+        let bestHs = g.activeHotspots[0];
+        for (const hs of g.activeHotspots.slice(1)) {
+          if (
+            hs.acqUtcIso > bestHs.acqUtcIso ||
+            (hs.acqUtcIso === bestHs.acqUtcIso && hs.frp > bestHs.frp)
+          ) {
+            bestHs = hs;
+          }
+        }
+        sampleHotspot = bestHs;
+      }
+      isNearbyHome = distanceKm !== null && distanceKm <= PLUME_CONFIG.HOME_WATCH_RADIUS_KM;
+    } else {
+      // Historical-only group (6-24h old): never flag as active nearby threat or DOWNWIND_HIGH_RISK
+      if (home) {
+        let bestHs = g.historicalHotspots[0];
+        let bestDist = haversineDistanceKm(bestHs.lat, bestHs.lng, home.lat, home.lng);
+        for (const hs of g.historicalHotspots.slice(1)) {
+          const dist = haversineDistanceKm(hs.lat, hs.lng, home.lat, home.lng);
+          if (dist < bestDist || (dist === bestDist && hs.acqUtcIso > bestHs.acqUtcIso)) {
+            bestHs = hs;
+            bestDist = dist;
+          }
+        }
+        sampleHotspot = bestHs;
+        distanceKm = bestDist;
+      } else {
+        let bestHs = g.historicalHotspots[0];
+        for (const hs of g.historicalHotspots.slice(1)) {
+          if (hs.acqUtcIso > bestHs.acqUtcIso) bestHs = hs;
+        }
+        sampleHotspot = bestHs;
+      }
+    }
 
     items.push({
       place: g.place,
-      activeCount6h: g.activeCount6h,
-      historicalCount24h: g.historicalCount24h,
+      activeCount6h,
+      historicalCount24h,
       maxFrp: g.maxFrp,
       latestAcqUtcIso: g.latestAcqUtcIso,
       isNearbyHome,
       distanceKm,
       exposurePreview,
+      sampleHotspot,
     });
   }
 
