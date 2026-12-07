@@ -11,9 +11,40 @@ export const CORPORATE_BRAND_GUARD_REGEX =
 const UNSAFE_SAFETY_CLAIM_REGEX =
   /(?<!ห้าม(?:ถือ|คิด)?ว่า)(?:ปลอดภัย\s*100%|ถือว่าปลอดภัย)/i;
 
-const DEFAULT_GEMINI_MODEL = "gemini-2.5-flash";
-const DEFAULT_GEMINI_TIMEOUT_MS = 7000;
+const DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite";
+const DEFAULT_GEMINI_TIMEOUT_MS = 12000;
 const MAX_GEMINI_CANDIDATES = 8;
+const GEMINI_INTERACTIONS_ENDPOINT = "https://generativelanguage.googleapis.com/v1/interactions";
+const GEMINI_API_REVISION = "2026-05-20";
+
+function sanitizeDiagnosticDetail(raw: string): string {
+  return raw
+    .replace(/AIza[0-9A-Za-z_-]+/g, "[REDACTED_KEY]")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 180);
+}
+
+function logGeminiOutcome(params: {
+  geminiModel: string;
+  geminiStatus: number;
+  startedAtMs: number;
+  aiUsed: boolean;
+  errorCode: string | null;
+  errorDetail?: string;
+}): void {
+  console.log(
+    JSON.stringify({
+      route: "/api/news",
+      gemini_model: params.geminiModel,
+      gemini_status: params.geminiStatus,
+      gemini_latency_ms: Math.max(0, Date.now() - params.startedAtMs),
+      ai_used: params.aiUsed,
+      error_code: params.errorCode,
+      error_detail: params.errorDetail ? sanitizeDiagnosticDetail(params.errorDetail) : null,
+    })
+  );
+}
 
 export interface RawNewsCandidate {
   readonly candidateIndex: number;
@@ -131,37 +162,76 @@ const GEMINI_SYSTEM_INSTRUCTION = `คุณคือบรรณาธิกา
    - safetyLessonTh: คำแนะนำปฏิบัติตัว 1 ประโยคที่สอดคล้องกับ ปภ. 1784 / กรมควบคุมมลพิษ`;
 
 const GEMINI_RESPONSE_SCHEMA = {
-  type: "ARRAY",
-  items: {
-    type: "OBJECT",
-    properties: {
-      candidateIndex: { type: "INTEGER" },
-      keep: { type: "BOOLEAN" },
-      category: { type: "STRING", enum: ["fire", "dust"] },
-      fireType: {
-        type: "STRING",
-        enum: ["chemical_industrial", "wildfire_open_burn", "ambiguous_precautionary"],
+  type: "object",
+  properties: {
+    items: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: {
+          candidateIndex: { type: "integer" },
+          keep: { type: "boolean" },
+          category: { type: "string", enum: ["fire", "dust"] },
+          fireType: {
+            type: "string",
+            enum: ["chemical_industrial", "wildfire_open_burn", "ambiguous_precautionary"],
+          },
+          titleTh: { type: "string" },
+          summaryTh: { type: "string" },
+          detailParagraphsTh: {
+            type: "array",
+            items: { type: "string" },
+          },
+          safetyLessonTh: { type: "string" },
+        },
+        required: [
+          "candidateIndex",
+          "keep",
+          "category",
+          "fireType",
+          "titleTh",
+          "summaryTh",
+          "detailParagraphsTh",
+          "safetyLessonTh",
+        ],
       },
-      titleTh: { type: "STRING" },
-      summaryTh: { type: "STRING" },
-      detailParagraphsTh: {
-        type: "ARRAY",
-        items: { type: "STRING" },
-      },
-      safetyLessonTh: { type: "STRING" },
     },
-    required: [
-      "candidateIndex",
-      "keep",
-      "category",
-      "fireType",
-      "titleTh",
-      "summaryTh",
-      "detailParagraphsTh",
-      "safetyLessonTh",
-    ],
   },
+  required: ["items"],
 } as const;
+
+interface InteractionContentBlock {
+  type?: unknown;
+  text?: unknown;
+}
+
+interface InteractionStep {
+  type?: unknown;
+  content?: unknown;
+}
+
+interface GeminiInteractionsResponse {
+  steps?: unknown;
+  outputs?: unknown;
+}
+
+function extractInteractionJsonText(json: GeminiInteractionsResponse): string {
+  if (Array.isArray(json.steps)) {
+    const parts: string[] = [];
+    for (const step of json.steps as InteractionStep[]) {
+      if (step?.type !== "model_output" || !Array.isArray(step.content)) continue;
+      for (const block of step.content as InteractionContentBlock[]) {
+        if (block?.type === "text" && typeof block.text === "string") {
+          parts.push(block.text);
+        }
+      }
+    }
+    if (parts.length > 0) {
+      return parts.join("");
+    }
+  }
+  return "";
+}
 
 function fallbackItemsOnly(candidates: readonly RawNewsCandidate[]): EnrichResult {
   return {
@@ -193,33 +263,25 @@ export async function enrichNewsCandidatesWithGemini(params: {
   const targetModel = model.trim() || DEFAULT_GEMINI_MODEL;
   const batch = candidates.slice(0, MAX_GEMINI_CANDIDATES);
   const overflow = candidates.slice(MAX_GEMINI_CANDIDATES);
+  const startedAtMs = Date.now();
 
   const payload = {
-    systemInstruction: {
-      parts: [{ text: GEMINI_SYSTEM_INSTRUCTION }],
-    },
-    contents: [
-      {
-        role: "user",
-        parts: [
-          {
-            text: JSON.stringify(
-              batch.map((c) => ({
-                candidateIndex: c.candidateIndex,
-                defaultCategory: c.defaultCategory,
-                title: c.rawTitle,
-                description: c.rawDesc,
-                source: c.rawSource,
-              }))
-            ),
-          },
-        ],
-      },
-    ],
-    generationConfig: {
-      temperature: 0.2,
-      responseMimeType: "application/json",
-      responseSchema: GEMINI_RESPONSE_SCHEMA,
+    model: targetModel,
+    store: false,
+    system_instruction: GEMINI_SYSTEM_INSTRUCTION,
+    input: JSON.stringify(
+      batch.map((c) => ({
+        candidateIndex: c.candidateIndex,
+        defaultCategory: c.defaultCategory,
+        title: c.rawTitle,
+        description: c.rawDesc,
+        source: c.rawSource,
+      }))
+    ),
+    response_format: {
+      type: "text",
+      mime_type: "application/json",
+      schema: GEMINI_RESPONSE_SCHEMA,
     },
   };
 
@@ -227,38 +289,57 @@ export async function enrichNewsCandidatesWithGemini(params: {
   const timer = setTimeout(() => controller.abort(), timeoutMs);
 
   let rawText = "";
+  let responseStatus = 0;
   try {
-    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
-      targetModel
-    )}:generateContent`;
-
-    const res = await fetchImpl(endpoint, {
+    const res = await fetchImpl(GEMINI_INTERACTIONS_ENDPOINT, {
       method: "POST",
       signal: controller.signal,
       headers: {
         "Content-Type": "application/json",
         "x-goog-api-key": trimmedKey,
+        "Api-Revision": GEMINI_API_REVISION,
       },
       body: JSON.stringify(payload),
     });
 
+    responseStatus = res.status;
     if (!res.ok) {
+      const errorBody = await res.text().catch(() => "");
+      logGeminiOutcome({
+        geminiModel: targetModel,
+        geminiStatus: res.status,
+        startedAtMs,
+        aiUsed: false,
+        errorCode: `GEMINI_HTTP_${res.status}`,
+        errorDetail: errorBody || res.statusText,
+      });
       return fallbackItemsOnly(candidates);
     }
 
-    const json = (await res.json()) as {
-      candidates?: Array<{
-        content?: {
-          parts?: Array<{ text?: string }>;
-        };
-      }>;
-    };
-
-    rawText = json.candidates?.[0]?.content?.parts?.[0]?.text ?? "";
+    const json = (await res.json()) as GeminiInteractionsResponse;
+    rawText = extractInteractionJsonText(json);
     if (!rawText) {
+      logGeminiOutcome({
+        geminiModel: targetModel,
+        geminiStatus: res.status,
+        startedAtMs,
+        aiUsed: false,
+        errorCode: "GEMINI_EMPTY_OUTPUT",
+        errorDetail: "No model_output text block in Interactions response",
+      });
       return fallbackItemsOnly(candidates);
     }
-  } catch {
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    const isAbort = err instanceof Error && err.name === "AbortError";
+    logGeminiOutcome({
+      geminiModel: targetModel,
+      geminiStatus: responseStatus,
+      startedAtMs,
+      aiUsed: false,
+      errorCode: isAbort ? "GEMINI_TIMEOUT" : "GEMINI_FETCH_FAILED",
+      errorDetail: message,
+    });
     return fallbackItemsOnly(candidates);
   } finally {
     clearTimeout(timer);
@@ -267,11 +348,32 @@ export async function enrichNewsCandidatesWithGemini(params: {
   let parsedEntries: GeminiEnrichedEntry[];
   try {
     const parsed: unknown = JSON.parse(rawText);
-    if (!Array.isArray(parsed)) {
+    const itemsArray = Array.isArray(parsed)
+      ? parsed
+      : parsed && typeof parsed === "object" && Array.isArray((parsed as { items?: unknown }).items)
+        ? (parsed as { items: unknown[] }).items
+        : null;
+    if (!itemsArray) {
+      logGeminiOutcome({
+        geminiModel: targetModel,
+        geminiStatus: responseStatus,
+        startedAtMs,
+        aiUsed: false,
+        errorCode: "GEMINI_INVALID_SHAPE",
+        errorDetail: rawText,
+      });
       return fallbackItemsOnly(candidates);
     }
-    parsedEntries = parsed as GeminiEnrichedEntry[];
-  } catch {
+    parsedEntries = itemsArray as GeminiEnrichedEntry[];
+  } catch (err) {
+    logGeminiOutcome({
+      geminiModel: targetModel,
+      geminiStatus: responseStatus,
+      startedAtMs,
+      aiUsed: false,
+      errorCode: "GEMINI_JSON_PARSE_FAILED",
+      errorDetail: err instanceof Error ? err.message : rawText,
+    });
     return fallbackItemsOnly(candidates);
   }
 
@@ -381,6 +483,14 @@ export async function enrichNewsCandidatesWithGemini(params: {
       resultItems.push(extra.fallbackItem);
     }
   }
+
+  logGeminiOutcome({
+    geminiModel: targetModel,
+    geminiStatus: responseStatus,
+    startedAtMs,
+    aiUsed: true,
+    errorCode: null,
+  });
 
   return {
     aiUsed: true,

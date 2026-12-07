@@ -25,6 +25,7 @@ export interface NewsApiResponse {
 const NEWS_FETCH_TIMEOUT_MS = 5000;
 const MAX_ITEMS_PER_FEED = 6;
 const LIVE_NEWS_CACHE_TTL_MS = 10 * 60 * 1000;
+const AI_FALLBACK_CACHE_TTL_MS = 30 * 1000;
 
 const RELEVANT_TOPIC_REGEX =
   /ไฟไหม้|เพลิงไหม้|อัคคีภัย|ไฟป่า|ก๊าซรั่ว|สารเคมี|ดับเพลิง|หมอกควัน|ค่าฝุ่น|pm\s*2\.?5|คุณภาพอากาศ/i;
@@ -340,8 +341,11 @@ export async function fetchLiveFireNewsServer(options?: {
     aiMode: enriched.aiUsed ? "gemini" : "rss_only",
   };
 
+  const ttlMs =
+    modeKey === "gemini" && !enriched.aiUsed ? AI_FALLBACK_CACHE_TTL_MS : LIVE_NEWS_CACHE_TTL_MS;
+
   cachedLiveNews = {
-    expiresAtMs: Date.now() + LIVE_NEWS_CACHE_TTL_MS,
+    expiresAtMs: Date.now() + ttlMs,
     modeKey,
     payload: responsePayload,
   };

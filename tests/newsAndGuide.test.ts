@@ -251,6 +251,8 @@ describe("RSS sanitizer & /api/news route", () => {
 
     let geminiEndpointCalled = "";
     let geminiApiKeyHeader = "";
+    let geminiApiRevisionHeader = "";
+    let geminiRequestBody: Record<string, unknown> | null = null;
 
     vi.stubGlobal(
       "fetch",
@@ -263,13 +265,15 @@ describe("RSS sanitizer & /api/news route", () => {
           geminiEndpointCalled = u;
           const headers = new Headers(init?.headers);
           geminiApiKeyHeader = headers.get("x-goog-api-key") ?? "";
+          geminiApiRevisionHeader = headers.get("Api-Revision") ?? "";
 
-          const bodyParsed = JSON.parse(String(init?.body ?? "{}")) as {
-            contents?: Array<{ parts?: Array<{ text?: string }> }>;
+          const bodyParsed = JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown> & {
+            input?: string;
           };
-          const candidatesInput = JSON.parse(
-            bodyParsed.contents?.[0]?.parts?.[0]?.text ?? "[]"
-          ) as Array<{ candidateIndex: number }>;
+          geminiRequestBody = bodyParsed;
+          const candidatesInput = JSON.parse(bodyParsed.input ?? "[]") as Array<{
+            candidateIndex: number;
+          }>;
 
           const aiOutput = candidatesInput.map((c, idx) =>
             idx === 0
@@ -305,11 +309,10 @@ describe("RSS sanitizer & /api/news route", () => {
 
           return new Response(
             JSON.stringify({
-              candidates: [
+              steps: [
                 {
-                  content: {
-                    parts: [{ text: JSON.stringify(aiOutput) }],
-                  },
+                  type: "model_output",
+                  content: [{ type: "text", text: JSON.stringify({ items: aiOutput }) }],
                 },
               ],
             }),
@@ -322,9 +325,17 @@ describe("RSS sanitizer & /api/news route", () => {
 
     const res = await newsRouteGet();
     expect(res.status).toBe(200);
-    expect(geminiEndpointCalled).toContain("gemini-2.5-flash:generateContent");
+    expect(geminiEndpointCalled).toBe("https://generativelanguage.googleapis.com/v1/interactions");
     expect(geminiEndpointCalled).not.toContain("key=");
     expect(geminiApiKeyHeader).toBe("test-gemini-secret-key");
+    expect(geminiApiRevisionHeader).toBe("2026-05-20");
+    expect(geminiRequestBody).not.toBeNull();
+    expect(geminiRequestBody?.["model"]).toBe("gemini-3.5-flash-lite");
+    expect(geminiRequestBody?.["store"]).toBe(false);
+    expect(
+      (geminiRequestBody?.["response_format"] as { mime_type?: string } | undefined)?.mime_type
+    ).toBe("application/json");
+    expect(geminiRequestBody).not.toHaveProperty("temperature");
 
     const body = (await res.json()) as {
       newsOk: boolean;
@@ -369,11 +380,11 @@ describe("RSS sanitizer & /api/news route", () => {
           return new Response(mixedRssXml, { status: 200 });
         }
         const bodyParsed = JSON.parse(String(init?.body ?? "{}")) as {
-          contents?: Array<{ parts?: Array<{ text?: string }> }>;
+          input?: string;
         };
-        const candidatesInput = JSON.parse(
-          bodyParsed.contents?.[0]?.parts?.[0]?.text ?? "[]"
-        ) as Array<{ candidateIndex: number }>;
+        const candidatesInput = JSON.parse(bodyParsed.input ?? "[]") as Array<{
+          candidateIndex: number;
+        }>;
 
         // Simulate naughty AI leaking "บริษัท" on idx 0 and "คดี" on idx 1
         const leakyOutput = candidatesInput.map((c, idx) => ({
@@ -389,7 +400,12 @@ describe("RSS sanitizer & /api/news route", () => {
 
         return new Response(
           JSON.stringify({
-            candidates: [{ content: { parts: [{ text: JSON.stringify(leakyOutput) }] } }],
+            steps: [
+              {
+                type: "model_output",
+                content: [{ type: "text", text: JSON.stringify({ items: leakyOutput }) }],
+              },
+            ],
           }),
           { status: 200 }
         );
@@ -427,6 +443,9 @@ describe("RSS sanitizer & /api/news route", () => {
 
     const quotaRes = await newsRouteGet();
     expect(quotaRes.status).toBe(200);
+    expect(quotaRes.headers.get("Cache-Control")).toBe(
+      "public, s-maxage=30, stale-while-revalidate=60"
+    );
     const quotaBody = (await quotaRes.json()) as {
       newsOk: boolean;
       aiMode?: string;
