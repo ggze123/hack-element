@@ -49,13 +49,57 @@ describe("parseViirsCsv & fetchThailandFirms", () => {
       expect(parsedErr.errorCode).toBe("INVALID_CSV_HEADER");
     }
 
-    const mockFetch = vi.fn().mockResolvedValue(
-      new Response("Invalid MAP_KEY.", { status: 200 })
-    );
+    const mockFetch = vi.fn(async () => new Response("Invalid MAP_KEY.", { status: 200 }));
     const res = await fetchThailandFirms("BAD_KEY", mockFetch as unknown as typeof fetch);
     expect(res.firmsOk).toBe(false);
     expect(res.hotspots).toEqual([]);
     expect(res.errorCode).toBe("INVALID_CSV_HEADER");
+  });
+
+  it("aggregates multiple VIIRS feeds, deduplicates overlapping detections, and tolerates partial feed failure", async () => {
+    const nowMs = Date.UTC(2026, 11, 6, 3, 0, 0);
+    const header =
+      "latitude,longitude,bright_ti4,scan,track,acq_date,acq_time,satellite,instrument,confidence,version,bright_ti5,frp,daynight";
+
+    const mockFetch = vi.fn(async (input: string | URL) => {
+      const url = String(input);
+      if (url.includes("VIIRS_NOAA20_NRT")) {
+        return new Response(
+          [
+            header,
+            // Duplicate spot at lower FRP/nominal confidence
+            "13.6661,100.7281,330.0,0.4,0.4,2026-12-06,45,N20,VIIRS,n,2.0NRT,290.0,18.0,N",
+            // Distinct spot
+            "18.9410,98.8780,325.0,0.4,0.4,2026-12-06,130,N20,VIIRS,n,2.0NRT,289.0,12.4,D",
+          ].join("\n"),
+          { status: 200 }
+        );
+      }
+      if (url.includes("VIIRS_NOAA21_NRT")) {
+        return new Response(
+          [
+            header,
+            // Same rounded cell & timestamp with higher FRP -> must win dedup
+            "13.6664,100.7284,342.0,0.4,0.4,2026-12-06,45,N21,VIIRS,h,2.0NRT,295.0,29.5,N",
+          ].join("\n"),
+          { status: 200 }
+        );
+      }
+      // Simulate SNPP failure while NOAA20 & NOAA21 succeed
+      throw new Error("SNPP upstream timeout");
+    });
+
+    const res = await fetchThailandFirms("VALID_KEY", mockFetch as unknown as typeof fetch, nowMs);
+    expect(mockFetch).toHaveBeenCalledTimes(3);
+    expect(res.firmsOk).toBe(true);
+    expect(res.hotspots.length).toBe(2);
+    // Sorted newest first (01:30Z before 00:45Z)
+    expect(res.hotspots[0].lat).toBe(18.941);
+    expect(res.hotspots[1]).toMatchObject({
+      confidence: "h",
+      frp: 29.5,
+      acqUtcIso: "2026-12-06T00:45:00.000Z",
+    });
   });
 
   it("rejects impossible calendar dates (Date.UTC overflow) and far-future timestamps (>15m)", () => {
@@ -105,7 +149,9 @@ describe("Route handlers: /api/firms & /api/health", () => {
       "latitude,longitude,bright_ti4,scan,track,acq_date,acq_time,satellite,instrument,confidence,version,bright_ti5,frp,daynight",
       "13.6660,100.7280,340.1,0.4,0.4,2026-12-06,45,N,VIIRS,h,2.0NRT,295.0,28.5,N",
     ].join("\n");
-    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(new Response(okCsv, { status: 200 }));
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(async () => new Response(okCsv, { status: 200 }));
 
     const okRes = await getFirmsRoute();
     expect(okRes.status).toBe(200);
@@ -114,7 +160,9 @@ describe("Route handlers: /api/firms & /api/health", () => {
     expect(okBody.firmsOk).toBe(true);
     expect(okBody.hotspots.length).toBe(1);
 
-    vi.spyOn(globalThis, "fetch").mockRejectedValueOnce(new Error("timeout"));
+    fetchSpy.mockImplementation(async () => {
+      throw new Error("timeout");
+    });
     const failRes = await getFirmsRoute();
     expect(failRes.status).toBe(200);
     expect(failRes.headers.get("Cache-Control")).toBe("no-store");

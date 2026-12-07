@@ -131,7 +131,6 @@ export function NewsDetailSheet({
           <Button
             type="button"
             onClick={() => {
-              onClose();
               onCheckWindForPlace(resolvedPlace, article.fireType);
             }}
             className="flex-1 min-h-[48px] h-auto px-4 py-2.5 rounded-xl bg-primary hover:bg-[#9A3412] text-white text-sm font-bold gap-2 cursor-pointer"
@@ -164,8 +163,8 @@ export function NewsDetailSheet({
           if (!open) onClose();
         }}
       >
-        <DrawerContent className="bg-white border-t border-border text-ink max-h-[90dvh] overflow-x-hidden *:min-w-0">
-          <DrawerHeader className="px-4 pt-3 pb-2 flex-row items-start justify-between gap-3 text-left! min-w-0 border-b border-border">
+        <DrawerContent className="bg-white border-t border-border text-ink max-h-[90dvh] overflow-hidden *:min-w-0">
+          <DrawerHeader className="shrink-0 px-4 pt-3 pb-2 flex-row items-start justify-between gap-3 text-left! min-w-0 border-b border-border">
             <div className="min-w-0 flex-1 space-y-1">
               <DrawerTitle className="text-lg font-bold text-ink leading-snug">
                 {article?.titleTh ?? "รายละเอียดข่าว"}
@@ -186,7 +185,7 @@ export function NewsDetailSheet({
               </Button>
             </DrawerClose>
           </DrawerHeader>
-          <div className="min-w-0 flex-1 overflow-y-auto overflow-x-hidden px-4 py-4">
+          <div className="min-w-0 min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain px-4 py-4 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
             {body}
           </div>
         </DrawerContent>

@@ -244,7 +244,7 @@ export function PasteVerifyPanel({
                     ? `เลือกอยู่: ${selectedPlace.nameTh} (พิมพ์เพื่อเปลี่ยน)`
                     : "พิมพ์อำเภอ โซนนิคม หรือรหัสไปรษณีย์"
                 }
-                className="w-full min-h-[44px] pl-10 pr-3.5 py-2 rounded-xl bg-white border border-border text-sm text-ink placeholder:text-ink-muted outline-none! focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/25"
+                className="w-full min-h-[44px] pl-10 pr-3.5 py-2 rounded-xl bg-white border border-border text-base text-ink placeholder:text-ink-muted outline-none! focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/25"
               />
             </div>
 

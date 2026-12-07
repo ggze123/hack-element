@@ -269,6 +269,7 @@ export function ToolOverlaySheet({
       {activeTool === "firms" && (
         <SituationFeedPanel
           items={situationFeed}
+          hotspots={hotspots}
           firmsOk={firmsOk}
           firmsErrorCode={firmsErrorCode}
           firmsCachedAtIso={firmsCachedAtIso}
@@ -330,8 +331,8 @@ export function ToolOverlaySheet({
           if (!open) onClose();
         }}
       >
-        <DrawerContent className="bg-ground border-t border-border text-ink max-h-[90dvh] overflow-x-hidden *:min-w-0">
-          <DrawerHeader className="px-4 pt-3 pb-2.5 flex-row items-start justify-between gap-3 text-left! min-w-0 bg-white border-b border-border">
+        <DrawerContent className="bg-ground border-t border-border text-ink max-h-[90dvh] overflow-hidden *:min-w-0">
+          <DrawerHeader className="shrink-0 px-4 pt-3 pb-2.5 flex-row items-start justify-between gap-3 text-left! min-w-0 bg-white border-b border-border">
             <div className="min-w-0 flex-1 space-y-0.5">
               <DrawerTitle className="text-lg font-bold text-ink">{meta.title}</DrawerTitle>
               <DrawerDescription className="text-xs text-ink-muted">{meta.subtitle}</DrawerDescription>
@@ -348,7 +349,7 @@ export function ToolOverlaySheet({
               </Button>
             </DrawerClose>
           </DrawerHeader>
-          <div className="min-w-0 flex-1 overflow-y-auto overflow-x-hidden px-4 py-4">
+          <div className="min-w-0 min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain px-4 py-4 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
             {content}
           </div>
         </DrawerContent>

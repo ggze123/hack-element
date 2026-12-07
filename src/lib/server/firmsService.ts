@@ -11,7 +11,13 @@ const THAILAND_FIRMS_BBOX = "97.3,5.6,105.7,20.5";
 const SIX_HOURS_MS = 6 * 3600 * 1000;
 const TWENTY_FOUR_HOURS_MS = 24 * 3600 * 1000;
 const MAX_FUTURE_SKEW_MS = 15 * 60 * 1000;
-const FIRMS_TIMEOUT_MS = 5000;
+const FIRMS_TIMEOUT_MS = 6000;
+
+export const FIRMS_VIIRS_SOURCES = [
+  "VIIRS_NOAA20_NRT",
+  "VIIRS_NOAA21_NRT",
+  "VIIRS_SNPP_NRT",
+] as const;
 
 function parseAcqTimestampMs(acqDate: string, acqTime: string): number | null {
   const dateParts = acqDate.trim().split("-");
@@ -121,6 +127,13 @@ export function parseViirsCsv(
   return { ok: true, hotspots };
 }
 
+function pickBetterHotspot(existing: FirmsHotspot, candidate: FirmsHotspot): FirmsHotspot {
+  if (candidate.frp > existing.frp) return candidate;
+  if (candidate.frp < existing.frp) return existing;
+  if (candidate.confidence === "h" && existing.confidence !== "h") return candidate;
+  return existing;
+}
+
 export async function fetchThailandFirms(
   mapKey: string | undefined = process.env.FIRMS_MAP_KEY,
   fetchImpl: typeof fetch = fetch,
@@ -138,55 +151,102 @@ export async function fetchThailandFirms(
     };
   }
 
-  const url = `https://firms.modaps.eosdis.nasa.gov/api/area/csv/${encodeURIComponent(
-    trimmedKey
-  )}/VIIRS_SNPP_NRT/${THAILAND_FIRMS_BBOX}/1`;
-
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), FIRMS_TIMEOUT_MS);
 
   try {
-    const res = await fetchImpl(url, {
-      method: "GET",
-      signal: controller.signal,
-      cache: "no-store",
+    const settled = await Promise.allSettled(
+      FIRMS_VIIRS_SOURCES.map(async (source) => {
+        const url = `https://firms.modaps.eosdis.nasa.gov/api/area/csv/${encodeURIComponent(
+          trimmedKey
+        )}/${source}/${THAILAND_FIRMS_BBOX}/1`;
+
+        const res = await fetchImpl(url, {
+          method: "GET",
+          signal: controller.signal,
+          cache: "no-store",
+        });
+
+        if (!res.ok) {
+          return {
+            ok: false as const,
+            errorCode: `UPSTREAM_HTTP_${res.status}`,
+            upstreamStatus: res.status,
+          };
+        }
+
+        const csvText = await res.text();
+        const parsed = parseViirsCsv(csvText, nowMs);
+        if (!parsed.ok) {
+          return {
+            ok: false as const,
+            errorCode: parsed.errorCode,
+            upstreamStatus: res.status,
+          };
+        }
+
+        return {
+          ok: true as const,
+          hotspots: parsed.hotspots,
+          upstreamStatus: res.status,
+        };
+      })
+    );
+
+    let okCount = 0;
+    let sawInvalidHeader = false;
+    let firstErrorCode = "UPSTREAM_FETCH_FAILED";
+    let hasRecordedError = false;
+    let lastStatus = 0;
+
+    const deduped = new Map<string, FirmsHotspot>();
+
+    for (const entry of settled) {
+      if (entry.status === "rejected") {
+        continue;
+      }
+      const val = entry.value;
+      lastStatus = val.upstreamStatus;
+      if (!val.ok) {
+        if (val.errorCode === "INVALID_CSV_HEADER") {
+          sawInvalidHeader = true;
+        }
+        if (!hasRecordedError) {
+          firstErrorCode = val.errorCode;
+          hasRecordedError = true;
+        }
+        continue;
+      }
+
+      okCount += 1;
+      for (const hs of val.hotspots) {
+        const key = `${hs.lat.toFixed(3)}|${hs.lng.toFixed(3)}|${hs.acqUtcIso}`;
+        const existing = deduped.get(key);
+        deduped.set(key, existing ? pickBetterHotspot(existing, hs) : hs);
+      }
+    }
+
+    if (okCount === 0) {
+      return {
+        firmsOk: false,
+        cachedAtIso,
+        hotspots: [],
+        errorCode: sawInvalidHeader ? "INVALID_CSV_HEADER" : firstErrorCode,
+        upstreamStatus: lastStatus,
+      };
+    }
+
+    const merged = Array.from(deduped.values()).sort((a, b) => {
+      const timeCmp = b.acqUtcIso.localeCompare(a.acqUtcIso);
+      if (timeCmp !== 0) return timeCmp;
+      return b.frp - a.frp;
     });
-
-    if (!res.ok) {
-      return {
-        firmsOk: false,
-        cachedAtIso,
-        hotspots: [],
-        errorCode: `UPSTREAM_HTTP_${res.status}`,
-        upstreamStatus: res.status,
-      };
-    }
-
-    const csvText = await res.text();
-    const parsed = parseViirsCsv(csvText, nowMs);
-    if (!parsed.ok) {
-      return {
-        firmsOk: false,
-        cachedAtIso,
-        hotspots: [],
-        errorCode: parsed.errorCode,
-        upstreamStatus: res.status,
-      };
-    }
 
     return {
       firmsOk: true,
       cachedAtIso,
-      hotspots: parsed.hotspots,
-      upstreamStatus: res.status,
-    };
-  } catch {
-    return {
-      firmsOk: false,
-      cachedAtIso,
-      hotspots: [],
-      errorCode: "UPSTREAM_FETCH_FAILED",
-      upstreamStatus: 0,
+      hotspots: merged,
+      upstreamStatus: 200,
     };
   } finally {
     clearTimeout(timer);

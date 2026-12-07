@@ -1141,6 +1141,7 @@ export function DevSandboxClient() {
             <TabsContent value="feed" className="mt-0">
               <SituationFeedPanel
                 items={situationFeed}
+                hotspots={effectiveHotspots}
                 firmsOk={firmsOk}
                 firmsErrorCode={firmsOk ? undefined : "SIMULATED_API_OUTAGE"}
                 firmsCachedAtIso={observedAtIso}

@@ -134,11 +134,16 @@ export function AppShellClient() {
   const mountedRef = useRef(true);
   const firmsRequestSeqRef = useRef(0);
   const newsRequestSeqRef = useRef(0);
+  const drawerSwitchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
+      if (drawerSwitchTimerRef.current) {
+        clearTimeout(drawerSwitchTimerRef.current);
+        drawerSwitchTimerRef.current = null;
+      }
     };
   }, []);
 
@@ -343,12 +348,29 @@ export function AppShellClient() {
   };
 
   const handleCheckWindFromNews = (place: GeoPlace, fireType: FireType) => {
+    if (drawerSwitchTimerRef.current) {
+      clearTimeout(drawerSwitchTimerRef.current);
+      drawerSwitchTimerRef.current = null;
+    }
+    setSelectedArticle(null);
     setIncidentPlace(place);
     setIncidentHotspotCoords(null);
     setIncidentFireType(fireType);
     setLastExtraction(null);
     setDismissedDeepLinkBanner(true);
-    setActiveTool("wind");
+
+    const isMobileViewport =
+      typeof window !== "undefined" && window.matchMedia("(max-width: 639px)").matches;
+    if (isMobileViewport) {
+      drawerSwitchTimerRef.current = setTimeout(() => {
+        drawerSwitchTimerRef.current = null;
+        if (mountedRef.current) {
+          setActiveTool("wind");
+        }
+      }, 180);
+    } else {
+      setActiveTool("wind");
+    }
   };
 
   const homeAmbientAssessment = useMemo<PlumeAssessment>(() => {
@@ -509,7 +531,8 @@ export function AppShellClient() {
                 </Badge>
               </div>
               <div className="text-xs text-slate-300 truncate mt-0.5">
-                คู่มืออัคคีภัย · ข่าวไฟ-ฝุ่น · เช็กทิศลม
+                <span className="sm:hidden">คู่มืออัคคีภัย · ข่าว · ทิศลม</span>
+                <span className="hidden sm:inline">คู่มืออัคคีภัย · ข่าวไฟ-ฝุ่น · เช็กทิศลม</span>
               </div>
             </div>
           </div>
@@ -663,15 +686,14 @@ export function AppShellClient() {
         }
       />
 
-      {homeModalOpen && (
-        <HomePickerModal
-          mode="modal"
-          currentHome={homePlace}
-          onSelectHome={handleSelectHome}
-          onClearHome={handleClearHome}
-          onClose={() => setHomeModalOpen(false)}
-        />
-      )}
+      <HomePickerModal
+        mode="modal"
+        open={homeModalOpen}
+        currentHome={homePlace}
+        onSelectHome={handleSelectHome}
+        onClearHome={handleClearHome}
+        onClose={() => setHomeModalOpen(false)}
+      />
     </div>
   );
 }

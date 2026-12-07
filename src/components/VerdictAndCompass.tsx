@@ -179,24 +179,24 @@ export function VerdictAndCompass({
       aria-live="polite"
       className={`rounded-2xl border p-4 sm:p-5 gap-3.5 ring-0 transition-colors duration-200 ${visual.containerClass}`}
     >
-      <div className="flex items-start justify-between gap-3.5">
-        <div className="min-w-0 flex-1 space-y-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge className={`h-auto px-2.5 py-1 text-xs font-bold gap-1.5 ${visual.badgeClass}`}>
-              <Icon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              <span>{visual.badgeText}</span>
-            </Badge>
-            {assessment.isApproximation && (
-              <Badge
-                variant="outline"
-                className="h-auto px-2.5 py-0.5 text-xs font-medium bg-white/80 border-border text-ink-muted gap-1"
-              >
-                <MapPin className="w-3 h-3 shrink-0" aria-hidden="true" />
-                <span>พิกัดกลางอำเภอโดยประมาณ</span>
-              </Badge>
-            )}
-          </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <Badge className={`h-auto px-2.5 py-1 text-xs font-bold gap-1.5 whitespace-normal text-left ${visual.badgeClass}`}>
+          <Icon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+          <span>{visual.badgeText}</span>
+        </Badge>
+        {assessment.isApproximation && (
+          <Badge
+            variant="outline"
+            className="h-auto px-2.5 py-0.5 text-xs font-medium bg-white/80 border-border text-ink-muted gap-1 whitespace-normal text-left"
+          >
+            <MapPin className="w-3 h-3 shrink-0" aria-hidden="true" />
+            <span>พิกัดกลางอำเภอโดยประมาณ</span>
+          </Badge>
+        )}
+      </div>
 
+      <div className="flex items-start justify-between gap-3 sm:gap-3.5">
+        <div className="min-w-0 flex-1 space-y-2">
           <h2 className="text-lg sm:text-xl font-bold text-ink leading-snug text-balance">
             {visual.headline}
           </h2>
@@ -204,17 +204,17 @@ export function VerdictAndCompass({
           <p className="text-sm text-ink leading-relaxed">{assessment.reasonTh}</p>
         </div>
 
-        {/* Calibrated 112x112px Smoke-Plume Tactical Compass Dial */}
+        {/* Calibrated Smoke-Plume Tactical Compass Dial */}
         <div className="relative shrink-0 flex items-center justify-center">
           <div
-            className="w-28 h-28 rounded-full bg-[#1C2026] border border-[#2D3542] flex items-center justify-center"
+            className="w-24 h-24 sm:w-28 sm:h-28 rounded-full bg-[#1C2026] border border-[#2D3542] flex items-center justify-center"
             aria-label={
               hasBearing && assessment.plumeDirectionTh
                 ? `เข็มทิศชี้ทิศควันพัดไปทางทิศ${assessment.plumeDirectionTh}`
                 : "เข็มทิศทิศควัน"
             }
           >
-            <svg viewBox="0 0 112 112" className="w-28 h-28" role="img" aria-hidden="true">
+            <svg viewBox="0 0 112 112" className="w-full h-full" role="img" aria-hidden="true">
               <circle cx="56" cy="56" r="49" fill="none" stroke="rgba(255,255,255,0.22)" strokeWidth="1.5" />
               <circle cx="56" cy="56" r="32" fill="none" stroke="rgba(255,255,255,0.14)" strokeWidth="1" strokeDasharray="3 3" />
               <line x1="56" y1="7" x2="56" y2="13" stroke="#94A3B8" strokeWidth="1.5" />

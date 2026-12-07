@@ -433,18 +433,18 @@ export default function PlumeMapCanvas({
 
   return (
     <div className="space-y-2.5">
-      {/* Crisp Ember Glass Control Toolbar Above Map (never crowds Voyager tiles or +/- zoom) */}
+      {/* Crisp Compendium Control Toolbar Above Map (never crowds Voyager tiles or +/- zoom) */}
       <div className="space-y-2">
         {pinEditMode ? (
           <>
-            <div className="px-3 py-2 rounded-xl bg-amber-500/15 border border-amber-400/35 text-xs font-semibold text-amber-200">
+            <div className="px-3 py-2 rounded-xl bg-caution-bg border border-caution-border text-xs font-semibold text-caution">
               แตะจุดบ้านบนแผนที่หรือลากหมุด &lsquo;บ้าน&rsquo; ไปตรงตำแหน่งจริง แล้วกดบันทึก
             </div>
             <div className="grid grid-cols-2 gap-2">
               <button
                 type="button"
                 onClick={savePinEdit}
-                className="min-h-[44px] px-3 py-2 rounded-xl bg-orange-600 hover:bg-orange-500 border border-orange-500 text-xs sm:text-sm font-bold text-white inline-flex items-center justify-center gap-1.5 cursor-pointer transition-all duration-150 active:scale-[0.97]"
+                className="min-h-[44px] px-3 py-2 rounded-xl bg-primary hover:bg-[#9A3412] border border-primary text-xs sm:text-sm font-bold text-white inline-flex items-center justify-center gap-1.5 cursor-pointer transition-all duration-150 active:scale-[0.97]"
               >
                 <Check className="w-4 h-4 shrink-0" aria-hidden="true" />
                 <span>บันทึกจุดบ้านนี้</span>
@@ -452,7 +452,7 @@ export default function PlumeMapCanvas({
               <button
                 type="button"
                 onClick={cancelPinEdit}
-                className="min-h-[44px] px-3 py-2 rounded-xl bg-white/8 hover:bg-white/14 border border-white/15 text-xs sm:text-sm font-bold text-ink inline-flex items-center justify-center gap-1.5 cursor-pointer transition-all duration-150 active:scale-[0.97]"
+                className="min-h-[44px] px-3 py-2 rounded-xl bg-white hover:bg-muted border border-border text-xs sm:text-sm font-bold text-ink inline-flex items-center justify-center gap-1.5 cursor-pointer transition-all duration-150 active:scale-[0.97]"
               >
                 <X className="w-4 h-4 shrink-0" aria-hidden="true" />
                 <span>ยกเลิก</span>
@@ -469,9 +469,9 @@ export default function PlumeMapCanvas({
               <button
                 type="button"
                 onClick={startPinEdit}
-                className="min-h-[44px] px-3 py-2 rounded-xl bg-white/8 hover:bg-white/14 border border-white/15 text-xs sm:text-sm font-bold text-ink inline-flex items-center justify-center gap-1.5 cursor-pointer transition-all duration-150 active:scale-[0.97]"
+                className="min-h-[44px] px-3 py-2 rounded-xl bg-white hover:bg-muted border border-border text-xs sm:text-sm font-bold text-ink inline-flex items-center justify-center gap-1.5 cursor-pointer transition-all duration-150 active:scale-[0.97]"
               >
-                <MapPin className="w-4 h-4 text-amber-400 shrink-0" aria-hidden="true" />
+                <MapPin className="w-4 h-4 text-primary shrink-0" aria-hidden="true" />
                 <span>ย้ายหมุดบ้าน</span>
               </button>
             )}
@@ -480,8 +480,8 @@ export default function PlumeMapCanvas({
               onClick={toggleInteract}
               className={`min-h-[44px] px-3 py-2 rounded-xl border text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-all duration-150 active:scale-[0.97] ${
                 unlocked
-                  ? "bg-orange-600/20 border-orange-400/50 text-amber-200 hover:bg-orange-600/30"
-                  : "bg-white/8 hover:bg-white/14 border-white/15 text-ink"
+                  ? "bg-accent border-primary/40 text-accent-foreground hover:bg-primary/15"
+                  : "bg-white hover:bg-muted border-border text-ink"
               }`}
             >
               {unlocked ? (
@@ -502,13 +502,13 @@ export default function PlumeMapCanvas({
 
       {/* Dev Fire-Pick Hint Banner */}
       {firePickMode && !pinEditMode && (
-        <div className="px-3 py-2 rounded-xl bg-amber-500/15 border border-amber-400/35 text-xs font-semibold text-amber-200">
+        <div className="px-3 py-2 rounded-xl bg-caution-bg border border-caution-border text-xs font-semibold text-caution">
           โหมด Dev: แตะตำแหน่งใดก็ได้บนแผนที่เพื่อวางจุดไฟไหม้จำลองทันที
         </div>
       )}
 
       {/* Isolated Unobstructed Voyager Map Canvas */}
-      <div className="isolate relative z-0 rounded-xl overflow-hidden border border-white/20">
+      <div data-vaul-no-drag="" className="isolate relative z-0 rounded-xl overflow-hidden border border-border">
         <div
           ref={containerRef}
           className={`w-full h-[320px] bg-[#F4F2EC] ${firePickMode && !pinEditMode ? "cursor-crosshair" : ""}`}
