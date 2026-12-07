@@ -1,5 +1,5 @@
 ---
-name: ทันไฟ (ThanFai · ไทฟัน)
+name: ทันไฟ (thunfire)
 description: Indexed Pocket Emergency Compendium — daylight-legible Thai fire education, past-to-present fire & PM2.5 news, and on-demand wind-plume safety tools.
 colors:
   primary: "#C2410C"
@@ -99,13 +99,13 @@ components:
     padding: "8px 16px"
 ---
 
-# Design System: ทันไฟ (ThanFai · ไทฟัน)
+# Design System: ทันไฟ (thunfire)
 
 ## Overview
 
 **Creative North Star: "The Indexed Pocket Emergency Compendium"**
 
-ทันไฟ (ThanFai · ไทฟัน) uses a calm, daylight-legible editorial compendium system built for Thai parents and residents reading on mobile browsers, LINE In-App WebView, and desktop screens. Warm unbleached stone paper (`#F7F5F0`) holds crisp white reading sheets (`#FFFFFF`) framed by charcoal ink (`#1C2026`) and 1px structural borders (`#D6D1C4`), anchored by a compact charcoal masthead and a 2-tab navigation rail (`อัคคีภัย` | `ข่าวประจำวัน`) with a top-right grouped tools menu (`เมนู`).
+ทันไฟ (thunfire) uses a calm, daylight-legible editorial compendium system built for Thai parents and residents reading on mobile browsers, LINE In-App WebView, and desktop screens. Warm unbleached stone paper (`#F7F5F0`) holds crisp white reading sheets (`#FFFFFF`) framed by charcoal ink (`#1C2026`) and 1px structural borders (`#D6D1C4`), anchored by a compact charcoal masthead and a 2-tab navigation rail (`อัคคีภัย` | `ข่าวประจำวัน`) with a top-right grouped tools menu (`เมนู`).
 
 This replaces the previous dark glassmorphism visual direction completely: no backdrop blur decoration, no ambient glow effects, no nested cards, and no visual clutter competing with emergency safety instructions or past-to-present news legibility.
 
@@ -157,7 +157,7 @@ The palette pairs neutral stone-paper reading surfaces with high-contrast functi
 
 Centered single-column editorial reading stream (`max-w-3xl`, `768px`) with `16px` (`px-4`) horizontal gutter on mobile (`360px`+) and `20px`–`24px` (`pt-5 sm:pt-6`) vertical rhythm.
 
-- **Masthead (`#1C2026`):** Brand `ทันไฟ · ไทฟัน` paired with the persistent Home District selector (`ตั้งค่าพื้นที่บ้าน` / `อ.บางพลี`).
+- **Masthead (`#1C2026`):** Brand `ทันไฟ · thunfire` paired with the persistent Home District selector (`ตั้งค่าพื้นที่บ้าน` / `อ.บางพลี`).
 - **Sticky Navigation Rail (`top-0 z-40`):** Houses the 2-tab switcher (`อัคคีภัย` | `ข่าวประจำวัน`) on the left and the `[ ⋮ เมนู ]` tools dropdown on the right.
 - **Responsive Overlays:** Mobile viewports (`< 640px`) present tools and article details in bottom `Drawer` sheets (`max-h-[90dvh]`); desktop viewports (`>= 640px`) present centered `Dialog` modals (`max-w-2xl`, `max-h-[88dvh]`).
 

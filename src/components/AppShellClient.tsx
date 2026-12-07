@@ -527,7 +527,7 @@ export function AppShellClient() {
                   ทันไฟ
                 </span>
                 <Badge className="h-auto px-2 py-0.5 text-xs font-bold bg-white/15 text-white border border-white/20 leading-none">
-                  ไทฟัน
+                  thunfire
                 </Badge>
               </div>
               <div className="text-xs text-slate-300 truncate mt-0.5">

@@ -45,7 +45,7 @@ export function PlaybookAndShare({
 }: PlaybookAndShareProps) {
   const [copied, setCopied] = useState(false);
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const [clientOrigin, setClientOrigin] = useState<string>("https://thanfai.vercel.app");
+  const [clientOrigin, setClientOrigin] = useState<string>("https://thunfire.vercel.app");
   const [clientTimestampSec, setClientTimestampSec] = useState<number>(0);
   const playbook = PLAYBOOKS[fireType];
 
