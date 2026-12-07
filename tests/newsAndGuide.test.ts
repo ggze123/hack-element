@@ -330,8 +330,12 @@ describe("RSS sanitizer & /api/news route", () => {
     expect(geminiApiKeyHeader).toBe("test-gemini-secret-key");
     expect(geminiApiRevisionHeader).toBe("2026-05-20");
     expect(geminiRequestBody).not.toBeNull();
-    expect(geminiRequestBody?.["model"]).toBe("gemini-3.5-flash-lite");
+    expect(geminiRequestBody?.["model"]).toBe("gemini-4-hydrogen");
     expect(geminiRequestBody?.["store"]).toBe(false);
+    expect(
+      (geminiRequestBody?.["generation_config"] as { thinking_level?: string } | undefined)
+        ?.thinking_level
+    ).toBe("low");
     expect(
       (geminiRequestBody?.["response_format"] as { mime_type?: string } | undefined)?.mime_type
     ).toBe("application/json");
@@ -479,5 +483,73 @@ describe("RSS sanitizer & /api/news route", () => {
     expect(
       requestedUrls.some((u) => u.includes("generativelanguage.googleapis.com"))
     ).toBe(false);
+  });
+
+  it("fails over automatically to gemini-3.5-flash-lite when gemini-4-hydrogen returns HTTP 503", async () => {
+    process.env.GEMINI_API_KEY = "test-gemini-secret-key";
+    const cleanRssXml = `<rss><channel><item><title>ไฟไหม้โกดัง อ.บางพลี จ.สมุทรปราการ</title><link>https://www.thaipbs.or.th/news/content/900031</link><description>เจ้าหน้าที่ควบคุมเพลิงในพื้นที่ อ.บางพลี</description><pubDate>Mon, 07 Dec 2026 07:00:00 GMT</pubDate></item></channel></rss>`;
+    const modelsTried: string[] = [];
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
+        const u = String(url);
+        if (u.startsWith("https://news.google.com/")) {
+          return new Response(cleanRssXml, { status: 200 });
+        }
+        const bodyParsed = JSON.parse(String(init?.body ?? "{}")) as {
+          model?: string;
+          input?: string;
+        };
+        modelsTried.push(bodyParsed.model ?? "");
+        if (bodyParsed.model === "gemini-4-hydrogen") {
+          return new Response(
+            JSON.stringify({ error: { message: "high demand", code: "service_unavailable" } }),
+            { status: 503 }
+          );
+        }
+        const candidatesInput = JSON.parse(bodyParsed.input ?? "[]") as Array<{
+          candidateIndex: number;
+        }>;
+        const aiOutput = candidatesInput.map((c) => ({
+          candidateIndex: c.candidateIndex,
+          keep: true,
+          category: "fire",
+          fireType: "chemical_industrial",
+          titleTh: "เพลิงไหม้โกดังเก็บวัสดุ อ.บางพลี จ.สมุทรปราการ",
+          summaryTh: "เจ้าหน้าที่ควบคุมเพลิงในพื้นที่ อ.บางพลี จ.สมุทรปราการ แล้ว",
+          detailParagraphsTh: [
+            "เกิดเหตุเพลิงไหม้โกดังเก็บวัสดุในพื้นที่ อ.บางพลี จ.สมุทรปราการ",
+            "ติดตามทิศทางลมและแนวพัดพาควันรอบพื้นที่อย่างใกล้ชิด",
+          ],
+          safetyLessonTh: "หลีกเลี่ยงเส้นทางรอบจุดเกิดเหตุและติดตามประกาศ ปภ. 1784",
+        }));
+        return new Response(
+          JSON.stringify({
+            steps: [
+              {
+                type: "model_output",
+                content: [{ type: "text", text: JSON.stringify({ items: aiOutput }) }],
+              },
+            ],
+          }),
+          { status: 200 }
+        );
+      })
+    );
+
+    const res = await newsRouteGet();
+    expect(res.status).toBe(200);
+    expect(modelsTried).toEqual(["gemini-4-hydrogen", "gemini-3.5-flash-lite"]);
+
+    const body = (await res.json()) as {
+      newsOk: boolean;
+      aiMode?: string;
+      items: Array<{ aiEnriched?: boolean }>;
+    };
+    expect(body.newsOk).toBe(true);
+    expect(body.aiMode).toBe("gemini");
+    expect(body.items).toHaveLength(1);
+    expect(body.items[0]?.aiEnriched).toBe(true);
   });
 });

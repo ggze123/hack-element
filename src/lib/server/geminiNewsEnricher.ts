@@ -11,7 +11,8 @@ export const CORPORATE_BRAND_GUARD_REGEX =
 const UNSAFE_SAFETY_CLAIM_REGEX =
   /(?<!ห้าม(?:ถือ|คิด)?ว่า)(?:ปลอดภัย\s*100%|ถือว่าปลอดภัย)/i;
 
-const DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite";
+const DEFAULT_GEMINI_MODEL = "gemini-4-hydrogen";
+const FALLBACK_GEMINI_MODELS = ["gemini-4-hydrogen", "gemini-3.5-flash-lite"] as const;
 const DEFAULT_GEMINI_TIMEOUT_MS = 12000;
 const MAX_GEMINI_CANDIDATES = 8;
 const GEMINI_INTERACTIONS_ENDPOINT = "https://generativelanguage.googleapis.com/v1/interactions";
@@ -260,89 +261,108 @@ export async function enrichNewsCandidatesWithGemini(params: {
     return fallbackItemsOnly(candidates);
   }
 
-  const targetModel = model.trim() || DEFAULT_GEMINI_MODEL;
+  const requestedModel = model.trim() || DEFAULT_GEMINI_MODEL;
+  const candidateModels = [requestedModel, ...FALLBACK_GEMINI_MODELS].filter(
+    (m, i, arr) => arr.indexOf(m) === i
+  );
   const batch = candidates.slice(0, MAX_GEMINI_CANDIDATES);
   const overflow = candidates.slice(MAX_GEMINI_CANDIDATES);
-  const startedAtMs = Date.now();
-
-  const payload = {
-    model: targetModel,
-    store: false,
-    system_instruction: GEMINI_SYSTEM_INSTRUCTION,
-    input: JSON.stringify(
-      batch.map((c) => ({
-        candidateIndex: c.candidateIndex,
-        defaultCategory: c.defaultCategory,
-        title: c.rawTitle,
-        description: c.rawDesc,
-        source: c.rawSource,
-      }))
-    ),
-    response_format: {
-      type: "text",
-      mime_type: "application/json",
-      schema: GEMINI_RESPONSE_SCHEMA,
-    },
-  };
-
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const overallStartedAtMs = Date.now();
+  const serializedInput = JSON.stringify(
+    batch.map((c) => ({
+      candidateIndex: c.candidateIndex,
+      defaultCategory: c.defaultCategory,
+      title: c.rawTitle,
+      description: c.rawDesc,
+      source: c.rawSource,
+    }))
+  );
 
   let rawText = "";
   let responseStatus = 0;
-  try {
-    const res = await fetchImpl(GEMINI_INTERACTIONS_ENDPOINT, {
-      method: "POST",
-      signal: controller.signal,
-      headers: {
-        "Content-Type": "application/json",
-        "x-goog-api-key": trimmedKey,
-        "Api-Revision": GEMINI_API_REVISION,
+  let activeModel = requestedModel;
+
+  for (let i = 0; i < candidateModels.length; i++) {
+    activeModel = candidateModels[i] ?? DEFAULT_GEMINI_MODEL;
+    const hasFallbackRemaining = i < candidateModels.length - 1;
+    const attemptStartedAtMs = Date.now();
+
+    const payload = {
+      model: activeModel,
+      store: false,
+      system_instruction: GEMINI_SYSTEM_INSTRUCTION,
+      input: serializedInput,
+      generation_config: {
+        thinking_level: "low",
       },
-      body: JSON.stringify(payload),
-    });
+      response_format: {
+        type: "text",
+        mime_type: "application/json",
+        schema: GEMINI_RESPONSE_SCHEMA,
+      },
+    };
 
-    responseStatus = res.status;
-    if (!res.ok) {
-      const errorBody = await res.text().catch(() => "");
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+
+    try {
+      const res = await fetchImpl(GEMINI_INTERACTIONS_ENDPOINT, {
+        method: "POST",
+        signal: controller.signal,
+        headers: {
+          "Content-Type": "application/json",
+          "x-goog-api-key": trimmedKey,
+          "Api-Revision": GEMINI_API_REVISION,
+        },
+        body: JSON.stringify(payload),
+      });
+
+      responseStatus = res.status;
+      if (!res.ok) {
+        const errorBody = await res.text().catch(() => "");
+        logGeminiOutcome({
+          geminiModel: activeModel,
+          geminiStatus: res.status,
+          startedAtMs: attemptStartedAtMs,
+          aiUsed: false,
+          errorCode: `GEMINI_HTTP_${res.status}`,
+          errorDetail: errorBody || res.statusText,
+        });
+        if ((res.status === 429 || res.status === 503) && hasFallbackRemaining) {
+          continue;
+        }
+        return fallbackItemsOnly(candidates);
+      }
+
+      const json = (await res.json()) as GeminiInteractionsResponse;
+      rawText = extractInteractionJsonText(json);
+      if (!rawText) {
+        logGeminiOutcome({
+          geminiModel: activeModel,
+          geminiStatus: res.status,
+          startedAtMs: attemptStartedAtMs,
+          aiUsed: false,
+          errorCode: "GEMINI_EMPTY_OUTPUT",
+          errorDetail: "No model_output text block in Interactions response",
+        });
+        return fallbackItemsOnly(candidates);
+      }
+      break;
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      const isAbort = err instanceof Error && err.name === "AbortError";
       logGeminiOutcome({
-        geminiModel: targetModel,
-        geminiStatus: res.status,
-        startedAtMs,
+        geminiModel: activeModel,
+        geminiStatus: responseStatus,
+        startedAtMs: attemptStartedAtMs,
         aiUsed: false,
-        errorCode: `GEMINI_HTTP_${res.status}`,
-        errorDetail: errorBody || res.statusText,
+        errorCode: isAbort ? "GEMINI_TIMEOUT" : "GEMINI_FETCH_FAILED",
+        errorDetail: message,
       });
       return fallbackItemsOnly(candidates);
+    } finally {
+      clearTimeout(timer);
     }
-
-    const json = (await res.json()) as GeminiInteractionsResponse;
-    rawText = extractInteractionJsonText(json);
-    if (!rawText) {
-      logGeminiOutcome({
-        geminiModel: targetModel,
-        geminiStatus: res.status,
-        startedAtMs,
-        aiUsed: false,
-        errorCode: "GEMINI_EMPTY_OUTPUT",
-        errorDetail: "No model_output text block in Interactions response",
-      });
-      return fallbackItemsOnly(candidates);
-    }
-  } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
-    const isAbort = err instanceof Error && err.name === "AbortError";
-    logGeminiOutcome({
-      geminiModel: targetModel,
-      geminiStatus: responseStatus,
-      startedAtMs,
-      aiUsed: false,
-      errorCode: isAbort ? "GEMINI_TIMEOUT" : "GEMINI_FETCH_FAILED",
-      errorDetail: message,
-    });
-    return fallbackItemsOnly(candidates);
-  } finally {
-    clearTimeout(timer);
   }
 
   let parsedEntries: GeminiEnrichedEntry[];
@@ -355,9 +375,9 @@ export async function enrichNewsCandidatesWithGemini(params: {
         : null;
     if (!itemsArray) {
       logGeminiOutcome({
-        geminiModel: targetModel,
+        geminiModel: activeModel,
         geminiStatus: responseStatus,
-        startedAtMs,
+        startedAtMs: overallStartedAtMs,
         aiUsed: false,
         errorCode: "GEMINI_INVALID_SHAPE",
         errorDetail: rawText,
@@ -367,9 +387,9 @@ export async function enrichNewsCandidatesWithGemini(params: {
     parsedEntries = itemsArray as GeminiEnrichedEntry[];
   } catch (err) {
     logGeminiOutcome({
-      geminiModel: targetModel,
+      geminiModel: activeModel,
       geminiStatus: responseStatus,
-      startedAtMs,
+      startedAtMs: overallStartedAtMs,
       aiUsed: false,
       errorCode: "GEMINI_JSON_PARSE_FAILED",
       errorDetail: err instanceof Error ? err.message : rawText,
@@ -485,9 +505,9 @@ export async function enrichNewsCandidatesWithGemini(params: {
   }
 
   logGeminiOutcome({
-    geminiModel: targetModel,
+    geminiModel: activeModel,
     geminiStatus: responseStatus,
-    startedAtMs,
+    startedAtMs: overallStartedAtMs,
     aiUsed: true,
     errorCode: null,
   });
