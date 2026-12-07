@@ -152,8 +152,8 @@ export const OFFICIAL_CHANNELS: readonly OfficialChannel[] = [
   {
     id: "ddpm_1784",
     nameTh: "กรมป้องกันและบรรเทาสาธารณภัย (ปภ. 1784)",
-    descriptionTh: "ประกาศแจ้งเตือนภัยและศูนย์อพยพอย่างเป็นทางการ",
-    url: "https://www.disaster.go.th/",
+    descriptionTh: "หน้าข่าวสารสาธารณภัย ประกาศแจ้งเตือน และศูนย์อพยพ ปภ. โดยตรง",
+    url: "https://dpmreporter.disaster.go.th/portal/disaster-news",
   },
   {
     id: "pcd_air4thai",

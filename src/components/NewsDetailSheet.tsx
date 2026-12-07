@@ -6,6 +6,7 @@ import {
   ExternalLink,
   Flame,
   ShieldCheck,
+  Sparkles,
   Wind,
   X,
 } from "lucide-react";
@@ -97,6 +98,15 @@ export function NewsDetailSheet({
           )}
           <span>{isFire ? "อัคคีภัย" : "ฝุ่น PM2.5"}</span>
         </Badge>
+        {article.aiEnriched && (
+          <Badge
+            variant="outline"
+            className="h-auto px-2 py-0.5 font-semibold gap-1 bg-ground text-ink border-border"
+          >
+            <Sparkles className="w-3 h-3 text-primary shrink-0" aria-hidden="true" />
+            <span>สรุปโดย AI</span>
+          </Badge>
+        )}
         <span className="font-semibold text-ink-muted tabular-nums">
           {article.displayDateTh} · {article.placeLabelTh}
         </span>
@@ -147,7 +157,7 @@ export function NewsDetailSheet({
             rel="noopener noreferrer"
             className="min-h-[48px] px-4 py-2.5 rounded-xl border border-border bg-ground hover:bg-muted text-ink font-semibold text-sm inline-flex items-center justify-center gap-2 transition-colors"
           >
-            <span>แหล่งอ้างอิง ({article.sourceNameTh})</span>
+            <span>อ่านข่าวต้นฉบับ ({article.sourceNameTh})</span>
             <ExternalLink className="w-4 h-4 shrink-0" aria-hidden="true" />
           </a>
         )}

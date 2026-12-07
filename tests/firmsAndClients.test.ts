@@ -172,6 +172,7 @@ describe("Route handlers: /api/firms & /api/health", () => {
 
   it("GET /api/health reports boolean env status with Cache-Control: no-store without leaking secrets", async () => {
     process.env.FIRMS_MAP_KEY = "secret-firms-key";
+    process.env.GEMINI_API_KEY = "secret-gemini-key";
     delete process.env.NEXT_PUBLIC_CARTO_API_KEY;
 
     const res = await getHealthRoute();
@@ -182,8 +183,10 @@ describe("Route handlers: /api/firms & /api/health", () => {
       ok: true,
       firmsKeyConfigured: true,
       cartoKeyConfigured: false,
+      geminiKeyConfigured: true,
     });
     expect(JSON.stringify(body)).not.toContain("secret-firms-key");
+    expect(JSON.stringify(body)).not.toContain("secret-gemini-key");
   });
 });
 

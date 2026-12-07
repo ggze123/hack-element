@@ -3,16 +3,28 @@ import type { NewsCategory, NewsItem } from "@/data/fireNewsArchive";
 import { hasForbiddenEntity } from "@/lib/compliance/forbiddenGuard";
 import { extractIncidentFromText } from "@/lib/extractor/extractIncident";
 import { getGeoIndex } from "@/lib/geo";
+import {
+  CORPORATE_BRAND_GUARD_REGEX,
+  decodeXmlEntities,
+  enrichNewsCandidatesWithGemini,
+  formatThaiDateAndYear,
+  stripHtmlEmojisAndTags,
+  type RawNewsCandidate,
+} from "@/lib/server/geminiNewsEnricher";
+
+export { CORPORATE_BRAND_GUARD_REGEX, stripHtmlEmojisAndTags };
 
 export interface NewsApiResponse {
   readonly newsOk: boolean;
   readonly fetchedAtIso: string;
   readonly items: readonly NewsItem[];
+  readonly aiMode?: "gemini" | "rss_only";
   readonly errorCode?: string;
 }
 
 const NEWS_FETCH_TIMEOUT_MS = 5000;
 const MAX_ITEMS_PER_FEED = 6;
+const LIVE_NEWS_CACHE_TTL_MS = 10 * 60 * 1000;
 
 const RELEVANT_TOPIC_REGEX =
   /ไฟไหม้|เพลิงไหม้|อัคคีภัย|ไฟป่า|ก๊าซรั่ว|สารเคมี|ดับเพลิง|หมอกควัน|ค่าฝุ่น|pm\s*2\.?5|คุณภาพอากาศ/i;
@@ -22,8 +34,7 @@ const OFF_TOPIC_ENTERTAINMENT_REGEX =
 
 const UNTRUSTED_SOCIAL_SOURCE_REGEX = /facebook|tiktok|instagram|twitter|daradaily/i;
 
-const CORPORATE_BRAND_GUARD_REGEX =
-  /จำกัด|มหาชน|โรงกลั่น|บางจาก|ปตท|ไทยออยล์|เอสซีจี|ซีพี|เซ็นทรัล|โลตัส|แม็คโคร|บิ๊กซี|โฮมโปร|ไทวัสดุ|ไออาร์พีซี|ปิโตรเลียม|คอร์ปอเรชั่น|กรุ๊ป/i;
+const COURT_LEGAL_GUARD_REGEX = /คดี|ศาล(?![าี])/i;
 
 const RSS_SOURCES: ReadonlyArray<{
   readonly category: NewsCategory;
@@ -39,24 +50,14 @@ const RSS_SOURCES: ReadonlyArray<{
   },
 ];
 
-function decodeXmlEntities(input: string): string {
-  return input
-    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
-    .replace(/&amp;/g, "&")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;|&apos;/g, "'")
-    .replace(/&nbsp;/g, " ");
-}
+let cachedLiveNews: {
+  expiresAtMs: number;
+  modeKey: "gemini" | "rss_only";
+  payload: NewsApiResponse;
+} | null = null;
 
-function stripHtmlEmojisAndTags(input: string): string {
-  return decodeXmlEntities(input)
-    .replace(/<[^>]*>/g, " ")
-    .replace(/\p{Emoji_Presentation}|\p{Extended_Pictographic}|\uFE0F/gu, " ")
-    .replace(/#\S+/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
+export function clearLiveNewsCache(): void {
+  cachedLiveNews = null;
 }
 
 function readTagValue(block: string, tag: string): string {
@@ -74,36 +75,6 @@ function sanitizeHttpsUrl(rawUrl: string): string | null {
   }
 }
 
-function formatThaiDateAndYear(pubDateRaw: string): {
-  displayDateTh: string;
-  yearBe: number;
-  sortTimestampMs: number;
-} {
-  const parsedMs = Date.parse(pubDateRaw);
-  const ts = Number.isFinite(parsedMs) ? parsedMs : Date.now();
-  const date = new Date(ts);
-  const displayDateTh = new Intl.DateTimeFormat("th-TH", {
-    timeZone: "Asia/Bangkok",
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  }).format(date);
-
-  const yearCe = Number(
-    new Intl.DateTimeFormat("en-US", {
-      timeZone: "Asia/Bangkok",
-      year: "numeric",
-    }).format(date)
-  );
-  const yearBe = Number.isFinite(yearCe) ? yearCe + 543 : 2569;
-
-  return {
-    displayDateTh,
-    yearBe,
-    sortTimestampMs: ts,
-  };
-}
-
 function inferCategory(text: string, fallback: NewsCategory): NewsCategory {
   if (/pm\s*2\.?5|ค่าฝุ่น|หมอกควัน|คุณภาพอากาศ/i.test(text)) {
     return "dust";
@@ -114,21 +85,94 @@ function inferCategory(text: string, fallback: NewsCategory): NewsCategory {
   return fallback;
 }
 
-/**
- * Parses and strictly sanitizes RSS XML.
- * Drops off-topic entertainment, social-only sources, non-HTTPS links,
- * and any item containing forbidden company/brand/legal/court entities.
- */
-export function parseAndSanitizeRssXml(
+function buildDeterministicNewsItem(params: {
+  titleWithoutTail: string;
+  rawDesc: string;
+  rawTitle: string;
+  rawSource: string;
+  pubDate: string;
+  safeUrl: string;
+  defaultCategory: NewsCategory;
+  geo: ReturnType<typeof getGeoIndex>;
+}): NewsItem {
+  const {
+    titleWithoutTail,
+    rawDesc,
+    rawTitle,
+    rawSource,
+    pubDate,
+    safeUrl,
+    defaultCategory,
+    geo,
+  } = params;
+
+  const combinedRaw = `${titleWithoutTail} ${rawDesc}`;
+  const extraction = extractIncidentFromText(combinedRaw, geo);
+  const category = inferCategory(combinedRaw, defaultCategory);
+  const { displayDateTh, yearBe, sortTimestampMs } = formatThaiDateAndYear(pubDate);
+
+  // Prevent Google News RSS <description> from echoing Title + SourceName verbatim
+  const titlePrefix = titleWithoutTail.slice(0, 20);
+  const isDuplicateDescription =
+    !rawDesc ||
+    rawDesc === rawTitle ||
+    rawDesc.includes(titleWithoutTail) ||
+    (titlePrefix.length >= 8 && rawDesc.startsWith(titlePrefix));
+
+  const summaryText = isDuplicateDescription
+    ? category === "dust"
+      ? "ติดตามรายงานสถานการณ์ฝุ่น PM2.5 และคุณภาพอากาศล่าสุด พร้อมคำแนะนำการป้องกันและเช็กทิศทางลมในพื้นที่"
+      : "รายงานเหตุอัคคีภัยล่าสุด — กดอ่านรายละเอียดเพื่อดูแนวทางปฏิบัติตัว 1-2-3 และเช็กทิศทางลมเทียบกับพื้นที่บ้าน"
+    : rawDesc;
+
+  const placeLabelTh = extraction.matchedPlace
+    ? extraction.matchedPlace.fullLabelTh
+    : "ประเทศไทย";
+
+  const idHash = createHash("sha256")
+    .update(`${defaultCategory}:${titleWithoutTail}:${safeUrl}`)
+    .digest("base64url")
+    .slice(0, 16);
+
+  return {
+    id: `live-${idHash}`,
+    era: "live",
+    category,
+    fireType:
+      category === "dust" && extraction.fireType === "ambiguous_precautionary"
+        ? "wildfire_open_burn"
+        : extraction.fireType,
+    titleTh: titleWithoutTail,
+    summaryTh: summaryText.slice(0, 220),
+    detailParagraphsTh: [
+      summaryText,
+      "หากคุณอาศัยอยู่ในพื้นที่ใกล้เคียงเหตุการณ์นี้ สามารถกดปุ่มด้านล่างเพื่อตรวจสอบทิศทางลมและแนวพัดพาควันเทียบกับพื้นที่บ้านของคุณได้ทันที",
+    ],
+    safetyLessonTh:
+      category === "dust"
+        ? "ปิดประตูหน้าต่างในช่วงค่าฝุ่นสูง ใช้เครื่องฟอกอากาศ HEPA และสวมหน้ากาก N95 เมื่อต้องออกนอกอาคาร"
+        : "หลีกเลี่ยงการเข้าไปใกล้พื้นที่เกิดเหตุ ตรวจสอบทิศลมก่อนเปิดรับอากาศ และติดตามประกาศ ปภ. 1784",
+    displayDateTh,
+    yearBe,
+    sortTimestampMs,
+    placeLabelTh,
+    geoCode: extraction.matchedPlace?.code ?? null,
+    sourceNameTh: rawSource,
+    sourceUrl: safeUrl,
+  };
+}
+
+function extractRssCandidates(
   xml: string,
-  defaultCategory: NewsCategory
-): NewsItem[] {
+  defaultCategory: NewsCategory,
+  startIndex: number
+): RawNewsCandidate[] {
   const geo = getGeoIndex();
-  const items: NewsItem[] = [];
+  const candidates: RawNewsCandidate[] = [];
   const itemMatches = xml.match(/<item>[\s\S]*?<\/item>/gi) ?? [];
 
   for (const block of itemMatches) {
-    if (items.length >= MAX_ITEMS_PER_FEED) break;
+    if (candidates.length >= MAX_ITEMS_PER_FEED) break;
 
     const rawTitle = stripHtmlEmojisAndTags(readTagValue(block, "title"));
     const rawDesc = stripHtmlEmojisAndTags(readTagValue(block, "description"));
@@ -150,82 +194,86 @@ export function parseAndSanitizeRssXml(
       continue;
     }
 
-    // Hard Pass/Fail Compliance Gate + private brand/refinery guard for external feeds
+    // Never pass court/legal news or corporate publisher names into AI or output
     if (
-      hasForbiddenEntity(titleWithoutTail) ||
-      hasForbiddenEntity(rawDesc) ||
+      COURT_LEGAL_GUARD_REGEX.test(titleWithoutTail) ||
+      COURT_LEGAL_GUARD_REGEX.test(rawDesc) ||
       hasForbiddenEntity(rawSource) ||
-      CORPORATE_BRAND_GUARD_REGEX.test(titleWithoutTail) ||
-      CORPORATE_BRAND_GUARD_REGEX.test(rawDesc)
+      CORPORATE_BRAND_GUARD_REGEX.test(rawSource)
     ) {
       continue;
     }
 
-    const extraction = extractIncidentFromText(combinedRaw, geo);
-    const category = inferCategory(combinedRaw, defaultCategory);
-    const { displayDateTh, yearBe, sortTimestampMs } = formatThaiDateAndYear(pubDate);
+    const hasCorporateToken =
+      hasForbiddenEntity(titleWithoutTail) ||
+      hasForbiddenEntity(rawDesc) ||
+      CORPORATE_BRAND_GUARD_REGEX.test(titleWithoutTail) ||
+      CORPORATE_BRAND_GUARD_REGEX.test(rawDesc);
 
-    // Prevent Google News RSS <description> from echoing Title + SourceName verbatim
-    const titlePrefix = titleWithoutTail.slice(0, 20);
-    const isDuplicateDescription =
-      !rawDesc ||
-      rawDesc === rawTitle ||
-      rawDesc.includes(titleWithoutTail) ||
-      (titlePrefix.length >= 8 && rawDesc.startsWith(titlePrefix));
+    const fallbackItem = hasCorporateToken
+      ? null
+      : buildDeterministicNewsItem({
+          titleWithoutTail,
+          rawDesc,
+          rawTitle,
+          rawSource,
+          pubDate,
+          safeUrl,
+          defaultCategory,
+          geo,
+        });
 
-    const summaryText = isDuplicateDescription
-      ? category === "dust"
-        ? "ติดตามรายงานสถานการณ์ฝุ่น PM2.5 และคุณภาพอากาศล่าสุด พร้อมคำแนะนำการป้องกันและเช็กทิศทางลมในพื้นที่"
-        : "รายงานเหตุอัคคีภัยล่าสุด — กดอ่านรายละเอียดเพื่อดูแนวทางปฏิบัติตัว 1-2-3 และเช็กทิศทางลมเทียบกับพื้นที่บ้าน"
-      : rawDesc;
-
-    const placeLabelTh = extraction.matchedPlace
-      ? extraction.matchedPlace.fullLabelTh
-      : "ประเทศไทย";
-
-    const idHash = createHash("sha256")
-      .update(`${defaultCategory}:${titleWithoutTail}:${safeUrl}`)
-      .digest("base64url")
-      .slice(0, 16);
-
-    items.push({
-      id: `live-${idHash}`,
-      era: "live",
-      category,
-      fireType:
-        category === "dust" && extraction.fireType === "ambiguous_precautionary"
-          ? "wildfire_open_burn"
-          : extraction.fireType,
-      titleTh: titleWithoutTail,
-      summaryTh: summaryText.slice(0, 220),
-      detailParagraphsTh: [
-        summaryText,
-        "หากคุณอาศัยอยู่ในพื้นที่ใกล้เคียงเหตุการณ์นี้ สามารถกดปุ่มด้านล่างเพื่อตรวจสอบทิศทางลมและแนวพัดพาควันเทียบกับพื้นที่บ้านของคุณได้ทันที",
-      ],
-      safetyLessonTh:
-        category === "dust"
-          ? "ปิดประตูหน้าต่างในช่วงค่าฝุ่นสูง ใช้เครื่องฟอกอากาศ HEPA และสวมหน้ากาก N95 เมื่อต้องออกนอกอาคาร"
-          : "หลีกเลี่ยงการเข้าไปใกล้พื้นที่เกิดเหตุ ตรวจสอบทิศลมก่อนเปิดรับอากาศ และติดตามประกาศ ปภ. 1784",
-      displayDateTh,
-      yearBe,
-      sortTimestampMs,
-      placeLabelTh,
-      geoCode: extraction.matchedPlace?.code ?? null,
-      sourceNameTh: rawSource,
-      sourceUrl: safeUrl,
+    candidates.push({
+      candidateIndex: startIndex + candidates.length,
+      rawTitle: titleWithoutTail,
+      rawDesc,
+      rawSource,
+      pubDate,
+      safeUrl,
+      defaultCategory,
+      needsAnonymization: hasCorporateToken,
+      fallbackItem,
     });
   }
 
-  return items;
+  return candidates;
 }
 
-export async function fetchLiveFireNewsServer(): Promise<NewsApiResponse> {
-  const fetchedAtIso = new Date().toISOString();
-  const collected: NewsItem[] = [];
+/**
+ * Parses and strictly sanitizes RSS XML synchronously (without AI).
+ * Drops off-topic entertainment, social-only sources, non-HTTPS links,
+ * and any item containing forbidden company/brand/legal/court entities.
+ */
+export function parseAndSanitizeRssXml(
+  xml: string,
+  defaultCategory: NewsCategory
+): NewsItem[] {
+  const candidates = extractRssCandidates(xml, defaultCategory, 0);
+  return candidates.flatMap((c) => (c.fallbackItem ? [c.fallbackItem] : []));
+}
+
+export async function fetchLiveFireNewsServer(options?: {
+  bypassCache?: boolean;
+}): Promise<NewsApiResponse> {
+  const apiKey = process.env.GEMINI_API_KEY?.trim();
+  const modeKey: "gemini" | "rss_only" = apiKey ? "gemini" : "rss_only";
+  const nowMs = Date.now();
+
+  if (
+    !options?.bypassCache &&
+    cachedLiveNews &&
+    cachedLiveNews.modeKey === modeKey &&
+    cachedLiveNews.expiresAtMs > nowMs
+  ) {
+    return cachedLiveNews.payload;
+  }
+
+  const fetchedAtIso = new Date(nowMs).toISOString();
+  const rawCandidates: RawNewsCandidate[] = [];
   let anyFeedSucceeded = false;
 
   await Promise.all(
-    RSS_SOURCES.map(async (src) => {
+    RSS_SOURCES.map(async (src, feedIdx) => {
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), NEWS_FETCH_TIMEOUT_MS);
       try {
@@ -239,7 +287,7 @@ export async function fetchLiveFireNewsServer(): Promise<NewsApiResponse> {
         if (!res.ok) return;
         const xml = await res.text();
         anyFeedSucceeded = true;
-        collected.push(...parseAndSanitizeRssXml(xml, src.category));
+        rawCandidates.push(...extractRssCandidates(xml, src.category, feedIdx * 100));
       } catch {
         // Graceful per-feed isolation
       } finally {
@@ -257,18 +305,46 @@ export async function fetchLiveFireNewsServer(): Promise<NewsApiResponse> {
     };
   }
 
+  // Deduplicate raw candidates by normalized title before AI call to preserve free quota
+  const dedupedCandidates: RawNewsCandidate[] = [];
+  const seenRawTitles = new Set<string>();
+  for (const cand of rawCandidates) {
+    const key = cand.rawTitle.toLowerCase();
+    if (seenRawTitles.has(key)) continue;
+    seenRawTitles.add(key);
+    dedupedCandidates.push({
+      ...cand,
+      candidateIndex: dedupedCandidates.length,
+    });
+  }
+
+  const enriched = await enrichNewsCandidatesWithGemini({
+    candidates: dedupedCandidates,
+    apiKey,
+    model: process.env.GEMINI_MODEL,
+  });
+
   const deduped: NewsItem[] = [];
   const seen = new Set<string>();
-  for (const item of collected.sort((a, b) => b.sortTimestampMs - a.sortTimestampMs)) {
+  for (const item of enriched.items.sort((a, b) => b.sortTimestampMs - a.sortTimestampMs)) {
     const key = item.titleTh.toLowerCase();
     if (seen.has(key)) continue;
     seen.add(key);
     deduped.push(item);
   }
 
-  return {
+  const responsePayload: NewsApiResponse = {
     newsOk: true,
     fetchedAtIso,
     items: deduped,
+    aiMode: enriched.aiUsed ? "gemini" : "rss_only",
   };
+
+  cachedLiveNews = {
+    expiresAtMs: Date.now() + LIVE_NEWS_CACHE_TTL_MS,
+    modeKey,
+    payload: responsePayload,
+  };
+
+  return responsePayload;
 }

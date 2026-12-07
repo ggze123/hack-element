@@ -19,6 +19,7 @@ export interface NewsItem {
   readonly geoCode: string | null;
   readonly sourceNameTh: string;
   readonly sourceUrl: string | null;
+  readonly aiEnriched?: boolean;
 }
 
 export const NEWS_SEARCH_SUGGESTIONS: readonly string[] = [
@@ -53,8 +54,8 @@ export const CURATED_FIRE_NEWS: readonly NewsItem[] = [
     sortTimestampMs: Date.UTC(2026, 11, 1),
     placeLabelTh: "อ.แม่ริม จ.เชียงใหม่",
     geoCode: "5007",
-    sourceNameTh: "ศูนย์ติดตามข้อมูลสาธารณะ ปภ. / GISTDA",
-    sourceUrl: "https://fire.gistda.or.th/",
+    sourceNameTh: "Thai PBS News",
+    sourceUrl: "https://www.thaipbs.or.th/news/content/571630",
   },
   {
     id: "archive-2569-bkk-pm25",
@@ -75,8 +76,8 @@ export const CURATED_FIRE_NEWS: readonly NewsItem[] = [
     sortTimestampMs: Date.UTC(2026, 10, 15),
     placeLabelTh: "เขตลาดกระบัง กรุงเทพมหานคร",
     geoCode: "1011",
-    sourceNameTh: "กรมควบคุมมลพิษ (Air4Thai)",
-    sourceUrl: "https://air4thai.pcd.go.th/",
+    sourceNameTh: "Thai PBS News",
+    sourceUrl: "https://www.thaipbs.or.th/news/content/573704",
   },
   {
     id: "archive-2568-chiangrai-smoke",
@@ -97,8 +98,8 @@ export const CURATED_FIRE_NEWS: readonly NewsItem[] = [
     sortTimestampMs: Date.UTC(2025, 2, 20),
     placeLabelTh: "อ.เมืองเชียงราย จ.เชียงราย",
     geoCode: "5701",
-    sourceNameTh: "คลังข้อมูลเหตุการณ์สาธารณภัย ทันไฟ",
-    sourceUrl: "https://fire.gistda.or.th/",
+    sourceNameTh: "Thai PBS News",
+    sourceUrl: "https://www.thaipbs.or.th/news/content/504135",
   },
   {
     id: "archive-2567-rayong-chem",
@@ -119,8 +120,8 @@ export const CURATED_FIRE_NEWS: readonly NewsItem[] = [
     sortTimestampMs: Date.UTC(2024, 3, 22),
     placeLabelTh: "อ.บ้านค่าย จ.ระยอง",
     geoCode: "alias:ban_khai_zone",
-    sourceNameTh: "คลังบทเรียนสาธารณภัย ทันไฟ",
-    sourceUrl: "https://www.disaster.go.th/",
+    sourceNameTh: "Thai PBS News",
+    sourceUrl: "https://www.thaipbs.or.th/news/content/339909",
   },
   {
     id: "archive-2567-ayutthaya-chem",
@@ -141,8 +142,8 @@ export const CURATED_FIRE_NEWS: readonly NewsItem[] = [
     sortTimestampMs: Date.UTC(2024, 4, 1),
     placeLabelTh: "อ.ภาชี จ.พระนครศรีอยุธยา",
     geoCode: "1409",
-    sourceNameTh: "คลังบทเรียนสาธารณภัย ทันไฟ",
-    sourceUrl: "https://www.disaster.go.th/",
+    sourceNameTh: "Thai PBS News",
+    sourceUrl: "https://www.thaipbs.or.th/news/content/339598",
   },
   {
     id: "archive-2566-north-pm25",
@@ -163,8 +164,8 @@ export const CURATED_FIRE_NEWS: readonly NewsItem[] = [
     sortTimestampMs: Date.UTC(2023, 2, 28),
     placeLabelTh: "อ.เมืองเชียงใหม่ จ.เชียงใหม่",
     geoCode: "5001",
-    sourceNameTh: "คลังบทเรียนสาธารณภัย ทันไฟ",
-    sourceUrl: "https://air4thai.pcd.go.th/",
+    sourceNameTh: "Thai PBS Policy Watch",
+    sourceUrl: "https://policywatch.thaipbs.or.th/article/environment-179",
   },
   {
     id: "archive-2566-praeksa-waste",
@@ -185,8 +186,8 @@ export const CURATED_FIRE_NEWS: readonly NewsItem[] = [
     sortTimestampMs: Date.UTC(2023, 4, 14),
     placeLabelTh: "อ.เมืองสมุทรปราการ จ.สมุทรปราการ",
     geoCode: "1101",
-    sourceNameTh: "คลังบทเรียนสาธารณภัย ทันไฟ",
-    sourceUrl: "https://www.disaster.go.th/",
+    sourceNameTh: "กรมป้องกันและบรรเทาสาธารณภัย (DPM Reporter)",
+    sourceUrl: "https://dpmreporter.disaster.go.th/portal/disaster-news/4701",
   },
   {
     id: "archive-2564-kingkaew",
@@ -208,8 +209,8 @@ export const CURATED_FIRE_NEWS: readonly NewsItem[] = [
     sortTimestampMs: Date.UTC(2021, 6, 5),
     placeLabelTh: "กิ่งแก้ว อ.บางพลี จ.สมุทรปราการ",
     geoCode: "alias:kingkaew",
-    sourceNameTh: "คลังบทเรียนสาธารณภัย ทันไฟ",
-    sourceUrl: "https://www.disaster.go.th/",
+    sourceNameTh: "Thai PBS News",
+    sourceUrl: "https://www.thaipbs.or.th/news/content/305776",
   },
   {
     id: "archive-2557-praeksa",
@@ -230,8 +231,8 @@ export const CURATED_FIRE_NEWS: readonly NewsItem[] = [
     sortTimestampMs: Date.UTC(2014, 2, 16),
     placeLabelTh: "แพรกษา อ.เมืองสมุทรปราการ จ.สมุทรปราการ",
     geoCode: "alias:phraek_sa",
-    sourceNameTh: "คลังบทเรียนสาธารณภัย ทันไฟ",
-    sourceUrl: "https://www.disaster.go.th/",
+    sourceNameTh: "Thai PBS News",
+    sourceUrl: "https://www.thaipbs.or.th/news/content/260903",
   },
   {
     id: "archive-2555-maptaphut",
@@ -252,8 +253,8 @@ export const CURATED_FIRE_NEWS: readonly NewsItem[] = [
     sortTimestampMs: Date.UTC(2012, 4, 5),
     placeLabelTh: "มาบตาพุด อ.เมืองระยอง จ.ระยอง",
     geoCode: "alias:map_ta_phut",
-    sourceNameTh: "คลังบทเรียนสาธารณภัย ทันไฟ",
-    sourceUrl: "https://www.disaster.go.th/",
+    sourceNameTh: "Thai PBS News",
+    sourceUrl: "https://www.thaipbs.or.th/news/content/83190",
   },
   {
     id: "archive-2552-highrise-club",
@@ -274,8 +275,8 @@ export const CURATED_FIRE_NEWS: readonly NewsItem[] = [
     sortTimestampMs: Date.UTC(2009, 0, 1),
     placeLabelTh: "เขตวัฒนา กรุงเทพมหานคร",
     geoCode: "1039",
-    sourceNameTh: "คลังบทเรียนสาธารณภัย ทันไฟ",
-    sourceUrl: "https://www.disaster.go.th/",
+    sourceNameTh: "Thai PBS News",
+    sourceUrl: "https://www.thaipbs.or.th/news/content/318173",
   },
   {
     id: "archive-2536-nakhonpathom",
@@ -296,7 +297,7 @@ export const CURATED_FIRE_NEWS: readonly NewsItem[] = [
     sortTimestampMs: Date.UTC(1993, 4, 10),
     placeLabelTh: "อ.สามพราน จ.นครปฐม",
     geoCode: "7306",
-    sourceNameTh: "คลังบทเรียนสาธารณภัย ทันไฟ",
-    sourceUrl: "https://www.disaster.go.th/",
+    sourceNameTh: "สำนักงานกองทุนสนับสนุนการสร้างเสริมสุขภาพ (สสส.)",
+    sourceUrl: "https://happy8workplace.thaihealth.or.th/articles/154",
   },
 ];

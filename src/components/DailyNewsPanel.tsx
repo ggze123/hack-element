@@ -8,6 +8,7 @@ import {
   RefreshCw,
   Satellite,
   Search,
+  Sparkles,
   Wind,
   X,
 } from "lucide-react";
@@ -339,6 +340,15 @@ export function DailyNewsPanel({
                       )}
                       <span>{isFire ? "อัคคีภัย" : "ฝุ่น PM2.5"}</span>
                     </Badge>
+                    {item.aiEnriched && (
+                      <Badge
+                        variant="outline"
+                        className="h-auto px-2 py-0.5 font-semibold gap-1 bg-ground text-ink border-border"
+                      >
+                        <Sparkles className="w-3 h-3 text-primary shrink-0" aria-hidden="true" />
+                        <span>สรุปโดย AI</span>
+                      </Badge>
+                    )}
                     <span className="font-semibold text-ink-muted tabular-nums">
                       {item.displayDateTh} · {item.placeLabelTh}
                     </span>
