@@ -114,6 +114,63 @@ describe("scheduled news snapshot", () => {
     expect(store.saved).toBe(good);
   });
 
+  it("summarizes more than 8 news in batches and stores only AI-summarized, compliant items", async () => {
+    const places = ["บางพลี", "บางบ่อ", "พานทอง", "ศรีราชา", "ปลวกแดง", "บ้านฉาง", "บางปะกง", "เมืองระยอง", "บ้านบึง", "สัตหีบ"];
+    // Each feed returns at most 6 items, so split 10 places across the two feeds.
+    const rssFor = (subset: string[], offset: number) =>
+      `<rss><channel>${subset
+        .map(
+          (p, i) =>
+            `<item><title>ไฟไหม้โกดัง อ.${p}</title><link>https://www.thaipbs.or.th/news/content/9100${i + offset}</link><description>x</description><pubDate>Mon, 07 Dec 2026 0${(i + offset) % 9}:00:00 GMT</pubDate></item>`
+        )
+        .join("")}</channel></rss>`;
+    const fireRss = rssFor(places.slice(0, 5), 0);
+    const dustRss = rssFor(places.slice(5), 5);
+    const batchSizes: number[] = [];
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
+        const u = String(url);
+        if (u.startsWith("https://news.google.com/")) {
+          return new Response(u.includes("PM2.5") ? dustRss : fireRss, { status: 200 });
+        }
+        const body = JSON.parse(String(init?.body ?? "{}")) as { input?: string };
+        const input = JSON.parse(body.input ?? "[]") as Array<{ candidateIndex: number; title: string }>;
+        batchSizes.push(input.length);
+        const items = input.map((c) => ({
+          candidateIndex: c.candidateIndex,
+          keep: true,
+          category: "fire",
+          fireType: "chemical_industrial",
+          titleTh: `สรุป: ${c.title}`,
+          // One item fails the forbidden-entity check and must be left out.
+          summaryTh: c.title.includes("พานทอง") ? "บริษัท ตัวอย่าง จำกัด เกิดเหตุ" : `AI สรุป ${c.title}`,
+          detailParagraphsTh: [`รายละเอียด ${c.title}`],
+          safetyLessonTh: "ติดตามประกาศ ปภ. 1784",
+        }));
+        return new Response(
+          JSON.stringify({
+            steps: [{ type: "model_output", content: [{ type: "text", text: JSON.stringify({ items }) }] }],
+          }),
+          { status: 200 }
+        );
+      })
+    );
+
+    const result = await refreshNewsSnapshot({ sleep: noSleep });
+
+    expect(batchSizes.length).toBeGreaterThanOrEqual(2);
+    expect(Math.max(...batchSizes)).toBeLessThanOrEqual(8);
+    expect(result.ok).toBe(true);
+    const saved = store.saved?.items ?? [];
+    expect(saved.length).toBe(result.itemCount);
+    expect(saved.length).toBe(batchSizes.reduce((a, b) => a + b, 0) - 1);
+    expect(saved.every((i) => i.aiEnriched === true)).toBe(true);
+    expect(saved.some((i) => i.titleTh.includes("พานทอง"))).toBe(false);
+    assertNoForbiddenEntities(JSON.stringify(store.saved));
+  });
+
   it("/api/news serves the snapshot without calling Gemini", async () => {
     store.saved = {
       version: 1,

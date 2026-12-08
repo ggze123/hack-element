@@ -24,7 +24,7 @@ export function clearGeminiModelCooldowns(): void {
   modelCooldownUntilMs.clear();
 }
 const DEFAULT_GEMINI_TIMEOUT_MS = 12000;
-const MAX_GEMINI_CANDIDATES = 8;
+export const MAX_GEMINI_CANDIDATES = 8;
 const GEMINI_INTERACTIONS_ENDPOINT = "https://generativelanguage.googleapis.com/v1/interactions";
 const GEMINI_API_REVISION = "2026-05-20";
 

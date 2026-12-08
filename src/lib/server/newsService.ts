@@ -8,6 +8,7 @@ import {
   clearGeminiModelCooldowns,
   decodeXmlEntities,
   enrichNewsCandidatesWithGemini,
+  MAX_GEMINI_CANDIDATES,
   formatThaiDateAndYear,
   stripHtmlEmojisAndTags,
   type RawNewsCandidate,
@@ -368,6 +369,8 @@ const SNAPSHOT_READ_CACHE_MS = 60 * 1000;
 const REFRESH_GEMINI_TIMEOUT_MS = 25 * 1000;
 const REFRESH_MAX_ATTEMPTS = 3;
 const REFRESH_RETRY_DELAY_MS = 20 * 1000;
+/** Stop starting new Gemini attempts after this, to stay under maxDuration (300s). */
+const REFRESH_TIME_BUDGET_MS = 200 * 1000;
 
 let snapshotReadCache: { expiresAtMs: number; snapshot: NewsSnapshot | null } | null = null;
 
@@ -415,40 +418,76 @@ export async function refreshNewsSnapshot(options?: {
     return { ok: false, reason: "NO_NEWS_CANDIDATES", attempts: 0, itemCount: 0 };
   }
 
-  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
-    const enriched = await enrichNewsCandidatesWithGemini({
-      candidates,
-      apiKey,
-      model: process.env.GEMINI_MODEL,
-      timeoutMs: REFRESH_GEMINI_TIMEOUT_MS,
-    });
+  // Gemini summarizes at most MAX_GEMINI_CANDIDATES per call, so send the
+  // candidates in batches; each batch gets its own retries.
+  const batches: RawNewsCandidate[][] = [];
+  for (let i = 0; i < candidates.length; i += MAX_GEMINI_CANDIDATES) {
+    batches.push(candidates.slice(i, i + MAX_GEMINI_CANDIDATES));
+  }
 
-    if (enriched.aiUsed) {
-      const nowMs = Date.now();
-      const items = dedupeAndSortItems(enriched.items);
-      rememberAiItems(items, nowMs);
-      const written = await writeNewsSnapshot({
-        version: 1,
-        fetchedAtIso: new Date(nowMs).toISOString(),
-        items,
+  const deadlineMs = Date.now() + REFRESH_TIME_BUDGET_MS;
+  const aiItems: NewsItem[] = [];
+  let totalAttempts = 0;
+  let anyBatchSucceeded = false;
+
+  for (const batch of batches) {
+    let batchSucceeded = false;
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+      if (Date.now() > deadlineMs) break;
+      totalAttempts += 1;
+      const enriched = await enrichNewsCandidatesWithGemini({
+        candidates: batch,
+        apiKey,
+        model: process.env.GEMINI_MODEL,
+        timeoutMs: REFRESH_GEMINI_TIMEOUT_MS,
       });
-      // Make this instance serve the new snapshot right away.
-      snapshotReadCache = null;
-      cachedLiveNews = null;
-      return {
-        ok: written,
-        reason: written ? "SNAPSHOT_WRITTEN" : "BLOB_WRITE_FAILED",
-        attempts: attempt,
-        itemCount: items.length,
-      };
+      if (enriched.aiUsed) {
+        // Keep only items the AI summarized and that passed the compliance
+        // checks; never put generic fallback text into the snapshot.
+        aiItems.push(...enriched.items.filter((item) => item.aiEnriched));
+        batchSucceeded = true;
+        anyBatchSucceeded = true;
+        break;
+      }
+      if (attempt < maxAttempts && Date.now() + retryDelayMs < deadlineMs) {
+        await sleep(retryDelayMs);
+      }
     }
-
-    if (attempt < maxAttempts) {
-      await sleep(retryDelayMs);
+    if (!batchSucceeded) {
+      // This batch failed every attempt: reuse earlier AI summaries if we have them.
+      const recallNowMs = Date.now();
+      for (const cand of batch) {
+        const cached = recallAiItem(cand.safeUrl, recallNowMs);
+        if (cached) aiItems.push(cached);
+      }
     }
   }
 
-  return { ok: false, reason: "GEMINI_UNAVAILABLE", attempts: maxAttempts, itemCount: 0 };
+  if (!anyBatchSucceeded) {
+    return { ok: false, reason: "GEMINI_UNAVAILABLE", attempts: totalAttempts, itemCount: 0 };
+  }
+
+  const nowMs = Date.now();
+  const items = dedupeAndSortItems(aiItems);
+  if (items.length === 0) {
+    return { ok: false, reason: "NO_AI_ITEMS", attempts: totalAttempts, itemCount: 0 };
+  }
+
+  rememberAiItems(items, nowMs);
+  const written = await writeNewsSnapshot({
+    version: 1,
+    fetchedAtIso: new Date(nowMs).toISOString(),
+    items,
+  });
+  // Make this instance serve the new snapshot right away.
+  snapshotReadCache = null;
+  cachedLiveNews = null;
+  return {
+    ok: written,
+    reason: written ? "SNAPSHOT_WRITTEN" : "BLOB_WRITE_FAILED",
+    attempts: totalAttempts,
+    itemCount: items.length,
+  };
 }
 
 export async function fetchLiveFireNewsServer(options?: {
