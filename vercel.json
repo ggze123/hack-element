@@ -1,0 +1,14 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "functions": {
+    "src/app/api/news/refresh/route.ts": {
+      "experimentalTriggers": [{ "type": "schedule/v1beta" }]
+    }
+  },
+  "schedules": {
+    "refresh-news": {
+      "schedule": "*/30 * * * *",
+      "function": "api/news/refresh"
+    }
+  }
+}

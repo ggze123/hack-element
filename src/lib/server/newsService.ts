@@ -12,6 +12,11 @@ import {
   stripHtmlEmojisAndTags,
   type RawNewsCandidate,
 } from "@/lib/server/geminiNewsEnricher";
+import {
+  readNewsSnapshot,
+  writeNewsSnapshot,
+  type NewsSnapshot,
+} from "@/lib/server/newsSnapshotStore";
 
 export { CORPORATE_BRAND_GUARD_REGEX, stripHtmlEmojisAndTags };
 
@@ -70,6 +75,7 @@ const lastGoodAiItemsByUrl = new Map<string, { item: NewsItem; storedAtMs: numbe
 
 export function clearLiveNewsCache(): void {
   cachedLiveNews = null;
+  snapshotReadCache = null;
   lastGoodAiItemsByUrl.clear();
   clearGeminiModelCooldowns();
 }
@@ -77,6 +83,7 @@ export function clearLiveNewsCache(): void {
 /** Drops only the short-lived response cache; keeps last-good AI items and cooldowns. */
 export function clearLiveNewsCacheForTests(): void {
   cachedLiveNews = null;
+  snapshotReadCache = null;
 }
 
 function rememberAiItems(items: readonly NewsItem[], nowMs: number): void {
@@ -294,23 +301,7 @@ export function parseAndSanitizeRssXml(
   return candidates.flatMap((c) => (c.fallbackItem ? [c.fallbackItem] : []));
 }
 
-export async function fetchLiveFireNewsServer(options?: {
-  bypassCache?: boolean;
-}): Promise<NewsApiResponse> {
-  const apiKey = process.env.GEMINI_API_KEY?.trim();
-  const modeKey: "gemini" | "rss_only" = apiKey ? "gemini" : "rss_only";
-  const nowMs = Date.now();
-
-  if (
-    !options?.bypassCache &&
-    cachedLiveNews &&
-    cachedLiveNews.modeKey === modeKey &&
-    cachedLiveNews.expiresAtMs > nowMs
-  ) {
-    return cachedLiveNews.payload;
-  }
-
-  const fetchedAtIso = new Date(nowMs).toISOString();
+async function collectRssCandidates(): Promise<RawNewsCandidate[] | null> {
   const rawCandidates: RawNewsCandidate[] = [];
   let anyFeedSucceeded = false;
 
@@ -338,14 +329,7 @@ export async function fetchLiveFireNewsServer(options?: {
     })
   );
 
-  if (!anyFeedSucceeded) {
-    return {
-      newsOk: false,
-      fetchedAtIso,
-      items: [],
-      errorCode: "UPSTREAM_NEWS_UNAVAILABLE",
-    };
-  }
+  if (!anyFeedSucceeded) return null;
 
   // Deduplicate raw candidates by normalized title before AI call to preserve free quota
   const dedupedCandidates: RawNewsCandidate[] = [];
@@ -358,6 +342,157 @@ export async function fetchLiveFireNewsServer(options?: {
       ...cand,
       candidateIndex: dedupedCandidates.length,
     });
+  }
+  return dedupedCandidates;
+}
+
+function dedupeAndSortItems(items: readonly NewsItem[]): NewsItem[] {
+  const deduped: NewsItem[] = [];
+  const seen = new Set<string>();
+  for (const item of [...items].sort((a, b) => b.sortTimestampMs - a.sortTimestampMs)) {
+    const key = item.titleTh.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    deduped.push(item);
+  }
+  return deduped;
+}
+
+// ---- Scheduled snapshot (written by /api/news/refresh, read by /api/news) ----
+
+/** Snapshot younger than this is reported as fresh "gemini". */
+const SNAPSHOT_FRESH_MS = 2 * 60 * 60 * 1000;
+/** Snapshot older than this is ignored and /api/news fetches live instead. */
+const SNAPSHOT_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+const SNAPSHOT_READ_CACHE_MS = 60 * 1000;
+const REFRESH_GEMINI_TIMEOUT_MS = 25 * 1000;
+const REFRESH_MAX_ATTEMPTS = 3;
+const REFRESH_RETRY_DELAY_MS = 20 * 1000;
+
+let snapshotReadCache: { expiresAtMs: number; snapshot: NewsSnapshot | null } | null = null;
+
+async function readSnapshotCached(nowMs: number): Promise<NewsSnapshot | null> {
+  if (snapshotReadCache && snapshotReadCache.expiresAtMs > nowMs) {
+    return snapshotReadCache.snapshot;
+  }
+  const snapshot = await readNewsSnapshot();
+  snapshotReadCache = { expiresAtMs: nowMs + SNAPSHOT_READ_CACHE_MS, snapshot };
+  return snapshot;
+}
+
+export interface NewsRefreshResult {
+  readonly ok: boolean;
+  readonly reason: string;
+  readonly attempts: number;
+  readonly itemCount: number;
+}
+
+/**
+ * Background refresh: fetch RSS, ask Gemini (retrying across models and
+ * attempts), and store the result. A failed run never overwrites the last
+ * good snapshot, so visitors keep seeing the previous AI summaries.
+ */
+export async function refreshNewsSnapshot(options?: {
+  maxAttempts?: number;
+  retryDelayMs?: number;
+  sleep?: (ms: number) => Promise<void>;
+}): Promise<NewsRefreshResult> {
+  const maxAttempts = options?.maxAttempts ?? REFRESH_MAX_ATTEMPTS;
+  const retryDelayMs = options?.retryDelayMs ?? REFRESH_RETRY_DELAY_MS;
+  const sleep =
+    options?.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
+
+  const apiKey = process.env.GEMINI_API_KEY?.trim();
+  if (!apiKey) {
+    return { ok: false, reason: "MISSING_GEMINI_API_KEY", attempts: 0, itemCount: 0 };
+  }
+
+  const candidates = await collectRssCandidates();
+  if (!candidates) {
+    return { ok: false, reason: "UPSTREAM_NEWS_UNAVAILABLE", attempts: 0, itemCount: 0 };
+  }
+  if (candidates.length === 0) {
+    return { ok: false, reason: "NO_NEWS_CANDIDATES", attempts: 0, itemCount: 0 };
+  }
+
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    const enriched = await enrichNewsCandidatesWithGemini({
+      candidates,
+      apiKey,
+      model: process.env.GEMINI_MODEL,
+      timeoutMs: REFRESH_GEMINI_TIMEOUT_MS,
+    });
+
+    if (enriched.aiUsed) {
+      const nowMs = Date.now();
+      const items = dedupeAndSortItems(enriched.items);
+      rememberAiItems(items, nowMs);
+      const written = await writeNewsSnapshot({
+        version: 1,
+        fetchedAtIso: new Date(nowMs).toISOString(),
+        items,
+      });
+      // Make this instance serve the new snapshot right away.
+      snapshotReadCache = null;
+      cachedLiveNews = null;
+      return {
+        ok: written,
+        reason: written ? "SNAPSHOT_WRITTEN" : "BLOB_WRITE_FAILED",
+        attempts: attempt,
+        itemCount: items.length,
+      };
+    }
+
+    if (attempt < maxAttempts) {
+      await sleep(retryDelayMs);
+    }
+  }
+
+  return { ok: false, reason: "GEMINI_UNAVAILABLE", attempts: maxAttempts, itemCount: 0 };
+}
+
+export async function fetchLiveFireNewsServer(options?: {
+  bypassCache?: boolean;
+}): Promise<NewsApiResponse> {
+  const apiKey = process.env.GEMINI_API_KEY?.trim();
+  const modeKey: "gemini" | "rss_only" = apiKey ? "gemini" : "rss_only";
+  const nowMs = Date.now();
+
+  if (
+    !options?.bypassCache &&
+    cachedLiveNews &&
+    cachedLiveNews.modeKey === modeKey &&
+    cachedLiveNews.expiresAtMs > nowMs
+  ) {
+    return cachedLiveNews.payload;
+  }
+
+  // Prefer the scheduled snapshot: instant, and unaffected by Gemini outages.
+  if (modeKey === "gemini") {
+    const snapshot = await readSnapshotCached(nowMs);
+    if (snapshot && snapshot.items.length > 0) {
+      const ageMs = nowMs - Date.parse(snapshot.fetchedAtIso);
+      if (ageMs <= SNAPSHOT_MAX_AGE_MS) {
+        return {
+          newsOk: true,
+          fetchedAtIso: snapshot.fetchedAtIso,
+          items: snapshot.items,
+          aiMode: ageMs <= SNAPSHOT_FRESH_MS ? "gemini" : "gemini_cached",
+        };
+      }
+    }
+  }
+
+  const fetchedAtIso = new Date(nowMs).toISOString();
+  const dedupedCandidates = await collectRssCandidates();
+
+  if (!dedupedCandidates) {
+    return {
+      newsOk: false,
+      fetchedAtIso,
+      items: [],
+      errorCode: "UPSTREAM_NEWS_UNAVAILABLE",
+    };
   }
 
   const enriched = await enrichNewsCandidatesWithGemini({
@@ -382,19 +517,10 @@ export async function fetchLiveFireNewsServer(options?: {
     });
   }
 
-  const deduped: NewsItem[] = [];
-  const seen = new Set<string>();
-  for (const item of resultItems.sort((a, b) => b.sortTimestampMs - a.sortTimestampMs)) {
-    const key = item.titleTh.toLowerCase();
-    if (seen.has(key)) continue;
-    seen.add(key);
-    deduped.push(item);
-  }
-
   const responsePayload: NewsApiResponse = {
     newsOk: true,
     fetchedAtIso,
-    items: deduped,
+    items: dedupeAndSortItems(resultItems),
     aiMode: enriched.aiUsed ? "gemini" : usedCachedAi ? "gemini_cached" : "rss_only",
   };
 
