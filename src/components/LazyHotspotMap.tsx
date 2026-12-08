@@ -1,6 +1,6 @@
 "use client";
 
-import { List, RefreshCw } from "lucide-react";
+import { RefreshCw } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useCallback, useState } from "react";
 import type { HotspotMapFilter } from "@/lib/plume/hotspotMapUtils";
@@ -31,7 +31,6 @@ interface LazyHotspotMapProps {
     groupItem: SituationFeedItem | null,
     spotKey: string
   ) => void;
-  onSwitchToList: () => void;
 }
 
 export function LazyHotspotMap({
@@ -41,7 +40,6 @@ export function LazyHotspotMap({
   timeFilter,
   selectedSpotKey,
   onSelectHotspot,
-  onSwitchToList,
 }: LazyHotspotMapProps) {
   const cartoApiKey = process.env.NEXT_PUBLIC_CARTO_API_KEY?.trim() ?? "";
   const [tileFailed, setTileFailed] = useState(false);
@@ -55,8 +53,8 @@ export function LazyHotspotMap({
       <div className="p-4 rounded-xl bg-ground border border-border text-sm text-ink-muted leading-relaxed space-y-3">
         <p>
           {!cartoApiKey
-            ? "ตอนนี้ยังเปิดแผนที่ไม่ได้ ดูเป็นรายชื่ออำเภอที่เจอจุดไฟไหม้แทนได้"
-            : "แผนที่โหลดไม่ขึ้นชั่วคราว ดูเป็นรายชื่ออำเภอที่เจอจุดไฟไหม้แทนได้"}
+            ? "ตอนนี้ยังเปิดแผนที่ไม่ได้ ลองกลับมาดูใหม่อีกครั้งภายหลัง"
+            : "แผนที่โหลดไม่ขึ้นชั่วคราว ลองโหลดอีกครั้ง"}
         </p>
         <div className="flex flex-wrap gap-2">
           {cartoApiKey && tileFailed && (
@@ -70,14 +68,6 @@ export function LazyHotspotMap({
               <span>ลองโหลดแผนที่อีกครั้ง</span>
             </Button>
           )}
-          <Button
-            type="button"
-            onClick={onSwitchToList}
-            className="min-h-[42px] h-auto px-3.5 py-2 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-bold gap-1.5 cursor-pointer"
-          >
-            <List className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-            <span>ดูรายชื่ออำเภอ</span>
-          </Button>
         </div>
       </div>
     );

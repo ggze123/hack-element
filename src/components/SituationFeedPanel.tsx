@@ -4,9 +4,6 @@ import {
   AlertTriangle,
   Compass,
   ExternalLink,
-  Flame,
-  List,
-  Map as MapIcon,
   RefreshCw,
   Satellite,
 } from "lucide-react";
@@ -90,7 +87,6 @@ export function SituationFeedPanel({
   onRefreshFirms,
   onSelectSituationItem,
 }: SituationFeedPanelProps) {
-  const [viewMode, setViewMode] = useState<"map" | "list">("map");
   const [timeFilter, setTimeFilter] = useState<HotspotMapFilter>("all_24h");
   const [selectedSpot, setSelectedSpot] = useState<SelectedHotspotState | null>(null);
 
@@ -179,61 +175,24 @@ export function SituationFeedPanel({
         )}
       </Card>
 
-      {/* View Switcher Header (แผนที่ | รายชื่ออำเภอ) */}
-      <div className="px-1 flex flex-wrap items-center justify-between gap-2.5">
-        <div className="min-w-0 flex items-center gap-2 flex-wrap">
-          <h3 className="text-base font-bold text-ink">
-            {viewMode === "map" ? "แผนที่จุดไฟไหม้" : "อำเภอที่เจอจุดไฟไหม้"}
-          </h3>
-          <Badge
-            variant="outline"
-            className="h-auto px-2.5 py-0.5 text-xs font-semibold text-ink-muted border-border bg-surface tabular-nums"
-          >
-            {hotspots.length} จุด · {items.length} อำเภอ
-          </Badge>
-        </div>
-
-        <div
-          role="group"
-          aria-label="สลับระหว่างแผนที่กับรายชื่ออำเภอ"
-          className="inline-flex items-center gap-1 p-1 rounded-xl bg-surface border border-border"
+      {/* Map header */}
+      <div className="px-1 flex flex-wrap items-center gap-2">
+        <h3 className="text-base font-bold text-ink">แผนที่จุดไฟไหม้</h3>
+        <Badge
+          variant="outline"
+          className="h-auto px-2.5 py-0.5 text-xs font-semibold text-ink-muted border-border bg-surface tabular-nums"
         >
-          <button
-            type="button"
-            onClick={() => setViewMode("map")}
-            aria-pressed={viewMode === "map"}
-            className={`min-h-[36px] px-3 py-1 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
-              viewMode === "map"
-                ? "bg-primary text-primary-foreground"
-                : "bg-surface text-ink hover:bg-muted"
-            }`}
-          >
-            <MapIcon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-            <span>แผนที่</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setViewMode("list")}
-            aria-pressed={viewMode === "list"}
-            className={`min-h-[36px] px-3 py-1 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
-              viewMode === "list"
-                ? "bg-primary text-primary-foreground"
-                : "bg-surface text-ink hover:bg-muted"
-            }`}
-          >
-            <List className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-            <span>รายชื่ออำเภอ</span>
-          </button>
-        </div>
+          {hotspots.length} จุด · {items.length} อำเภอ
+        </Badge>
       </div>
 
-      {/* Main View: Hotspot Map (Default) or District List */}
+      {/* Hotspot map */}
       {firmsLoading ? (
         <div className="space-y-3">
           <Skeleton className="h-[340px] rounded-2xl bg-muted border border-border" />
           <Skeleton className="h-20 rounded-2xl bg-muted border border-border" />
         </div>
-      ) : viewMode === "map" ? (
+      ) : (
         <div className="space-y-3">
           {/* Wrappable Time & Proximity Filter Chips */}
           <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="เลือกดูจุดไฟไหม้บนแผนที่">
@@ -284,7 +243,6 @@ export function SituationFeedPanel({
               onSelectHotspot={(hotspot, place, groupItem, spotKey) =>
                 setSelectedSpot({ hotspot, place, groupItem, spotKey })
               }
-              onSwitchToList={() => setViewMode("list")}
             />
           </Card>
 
@@ -385,83 +343,6 @@ export function SituationFeedPanel({
             </div>
           )}
         </div>
-      ) : items.length === 0 ? (
-        <Card className="bg-surface border border-border rounded-2xl p-5 text-sm text-ink-muted gap-2 ring-0">
-          <p className="font-semibold text-ink">
-            {firmsOk
-              ? "ใน 24 ชม. ที่ผ่านมา ดาวเทียมยังไม่เจอจุดไฟไหม้ในไทย"
-              : "ตอนนี้ยังไม่มีจุดไฟไหม้ให้แสดง"}
-          </p>
-          <p>
-            ดาวเทียมผ่านไทยเป็นช่วง ๆ และมองไม่ทะลุหลังคาหรือเมฆหนา ถ้าได้ข่าวไฟไหม้ทาง LINE ใช้เครื่องมือ “ตรวจข่าว LINE” เช็กทิศลมได้
-          </p>
-        </Card>
-      ) : (
-        <ul className="space-y-3">
-          {items.map((item) => {
-            const badge = previewBadge(item);
-            return (
-              <li key={item.place.amphoeCode}>
-                <Card className="bg-surface border border-border hover:border-ink rounded-2xl p-4 gap-3 ring-0 transition-colors">
-                  <div className="flex flex-wrap items-start justify-between gap-2">
-                    <div className="min-w-0 space-y-1.5">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <Flame
-                          className={`w-4 h-4 shrink-0 ${
-                            item.activeCount6h > 0 ? "text-primary" : "text-ink-muted"
-                          }`}
-                          aria-hidden="true"
-                        />
-                        <span className="text-base font-bold text-ink">
-                          {item.place.fullLabelTh}
-                        </span>
-                        {item.isNearbyHome && (
-                          <Badge className="h-auto px-2 py-0.5 text-xs font-bold bg-danger-bg text-danger border border-danger-border">
-                            ใกล้บ้าน (ไม่เกิน 25 กม.)
-                          </Badge>
-                        )}
-                      </div>
-                      <div className="text-xs text-ink-muted tabular-nums flex flex-wrap gap-x-3 gap-y-1">
-                        <span>
-                          เพิ่งพบ (6 ชม.) <strong className="text-ink">{item.activeCount6h}</strong>
-                        </span>
-                        <span>
-                          6–24 ชม. ก่อน <strong className="text-ink">{item.historicalCount24h}</strong>
-                        </span>
-                        <span>ความแรงสูงสุด {item.maxFrp.toFixed(1)} MW</span>
-                        {item.distanceKm !== null && (
-                          <span>ห่างบ้าน ~{item.distanceKm.toFixed(1)} กม.</span>
-                        )}
-                      </div>
-                    </div>
-
-                    {badge && (
-                      <Badge className={`h-auto px-2.5 py-1 text-xs font-bold shrink-0 ${badge.cls}`}>
-                        {badge.label}
-                      </Badge>
-                    )}
-                  </div>
-
-                  <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-border">
-                    <span className="text-xs text-ink-muted tabular-nums">
-                      ดาวเทียมเห็นล่าสุด {formatThaiTime(item.latestAcqUtcIso)}
-                    </span>
-                    <Button
-                      type="button"
-                      onClick={() =>
-                        onSelectSituationItem(item.place, "wildfire_open_burn", item.sampleHotspot)
-                      }
-                      className="min-h-[44px] h-auto px-3.5 py-2 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground text-sm font-semibold gap-1.5 cursor-pointer"
-                    >
-                      <Compass className="w-4 h-4 shrink-0" aria-hidden="true" />
-                      <span>ควันจะมาทางบ้านไหม + วิธีรับมือ</span>
-                    </Button>
-                  </div>
-                </Card>
-              </li>
-            );
-          })}
-        </ul>
       )}
 
       {/* Official Channels Directory */}
