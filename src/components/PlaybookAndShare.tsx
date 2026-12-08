@@ -19,6 +19,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { EMERGENCY_CONTACTS, PLAYBOOKS, type FireType } from "@/data/playbooks";
+import { DEMO_SHARE_PREFIX, useIsDemoMode } from "@/lib/demo/DemoModeContext";
 import type { GeoPlace } from "@/lib/geo/types";
 import type { PlumeAssessment } from "@/lib/plume/plumeEngine";
 import {
@@ -43,6 +44,7 @@ export function PlaybookAndShare({
   windLoading = false,
   onChangeFireType,
 }: PlaybookAndShareProps) {
+  const isDemo = useIsDemoMode();
   const [copied, setCopied] = useState(false);
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [clientOrigin, setClientOrigin] = useState<string>("https://thunfire.vercel.app");
@@ -70,13 +72,14 @@ export function PlaybookAndShare({
               incidentPlace.code,
               clientTimestampSec
             );
-            const text = buildLineShareText({
+            const baseText = buildLineShareText({
               fireType,
               incidentPlace,
               assessment,
               deepLink,
               checkedAtIso: new Date(clientTimestampSec * 1000).toISOString(),
             });
+            const text = isDemo ? `${DEMO_SHARE_PREFIX}\n${baseText}` : baseText;
             return {
               text,
               lineUrl: buildLineShareUrl(text),

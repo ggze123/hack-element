@@ -11,6 +11,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useIsDemoMode } from "@/lib/demo/DemoModeContext";
 import { buildLineShareUrl } from "@/lib/share/lineShare";
 import {
   buildStatusShareText,
@@ -27,13 +28,14 @@ interface ShareStatusDialogProps {
 }
 
 export function ShareStatusDialog({ open, onClose, data, placeName }: ShareStatusDialogProps) {
+  const isDemo = useIsDemoMode();
   const [showPlace, setShowPlace] = useState(true);
   const [image, setImage] = useState<{ blob: Blob; url: string } | null>(null);
   const [failed, setFailed] = useState(false);
 
   const cardData = useMemo<StatusCardData | null>(
-    () => (data ? { ...data, placeName: showPlace ? placeName : null } : null),
-    [data, placeName, showPlace]
+    () => (data ? { ...data, placeName: showPlace ? placeName : null, isDemo } : null),
+    [data, placeName, showPlace, isDemo]
   );
 
   useEffect(() => {

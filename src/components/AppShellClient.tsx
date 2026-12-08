@@ -34,6 +34,7 @@ import {
 } from "@/lib/clients/openMeteo";
 import type { ExtractedIncident } from "@/lib/extractor/extractIncident";
 import { buildSituationFeed } from "@/lib/feed/situationFeed";
+import { buildDemoData, getDemoDefaultHome, type DemoScenarioId } from "@/lib/demo/demoScenarios";
 import { createExactHomePlace, findNearestPlace, getGeoIndex } from "@/lib/geo";
 import type { GeoPlace } from "@/lib/geo/types";
 import { mergeAndSortNews } from "@/lib/news/newsFilter";
@@ -76,9 +77,17 @@ function coordCacheKey(lat: number, lng: number): string {
   return `${round2(lat).toFixed(2)},${round2(lng).toFixed(2)}`;
 }
 
-export function AppShellClient() {
+interface AppShellClientProps {
+  /** Set only on the /demo page: every feed comes from this simulated scenario and nothing is saved. */
+  demo?: { scenarioId: DemoScenarioId };
+}
+
+export function AppShellClient({ demo }: AppShellClientProps = {}) {
   const searchParams = useSearchParams();
   const geo = useMemo(() => getGeoIndex(), []);
+  const isDemo = Boolean(demo);
+  const demoScenarioId = demo?.scenarioId ?? null;
+  const [demoEpochMs] = useState(() => Date.now());
 
   const deepLinkIncident = useMemo(
     () => parseIncidentDeepLink(searchParams, geo),
@@ -179,14 +188,33 @@ export function AppShellClient() {
   }, []);
 
   useEffect(() => {
-    const saved = readHomeState(geo);
-    setHomePlace(saved);
-  }, [geo]);
+    // The demo never reads or writes the visitor's real saved home.
+    setHomePlace(isDemo ? getDemoDefaultHome(geo) : readHomeState(geo));
+  }, [geo, isDemo]);
+
+  // Demo feeds are laid out around the demo home (or the default one after it is cleared).
+  const demoAnchor = homePlace ?? (isDemo ? getDemoDefaultHome(geo) : null);
+  const demoData = useMemo(
+    () =>
+      demoScenarioId && demoAnchor
+        ? buildDemoData(demoScenarioId, demoAnchor, geo, demoEpochMs)
+        : null,
+    // Rebuild only when the scenario or the home position changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [demoScenarioId, demoAnchor?.lat, demoAnchor?.lng, geo, demoEpochMs]
+  );
 
   const loadFirms = useCallback(async () => {
     const seq = ++firmsRequestSeqRef.current;
     setFirmsLoading(true);
-    const res = await fetchThailandHotspots();
+    const res = demoData
+      ? {
+          firmsOk: demoData.firmsOk,
+          errorCode: demoData.firmsOk ? undefined : "DEMO_OUTAGE",
+          cachedAtIso: null,
+          hotspots: demoData.hotspots,
+        }
+      : await fetchThailandHotspots();
     if (!mountedRef.current || seq !== firmsRequestSeqRef.current) return;
     setFirmsOk(res.firmsOk);
     setFirmsErrorCode(res.errorCode);
@@ -194,7 +222,7 @@ export function AppShellClient() {
     setHotspots(res.hotspots);
     setFirmsLoading(false);
     if (res.firmsOk) setLastLoadedAtMs(Date.now());
-  }, []);
+  }, [demoData]);
 
   const loadNews = useCallback(async () => {
     const seq = ++newsRequestSeqRef.current;
@@ -210,8 +238,11 @@ export function AppShellClient() {
 
   useEffect(() => {
     void loadFirms();
+  }, [loadFirms]);
+
+  useEffect(() => {
     void loadNews();
-  }, [loadFirms, loadNews]);
+  }, [loadNews]);
 
   const wasOnlineRef = useRef(true);
   useEffect(() => {
@@ -244,6 +275,14 @@ export function AppShellClient() {
       setPm25HistoryLoading(false);
       return;
     }
+    if (demoData) {
+      setHomeWindState({ key: homeCoordKey, snapshot: demoData.wind });
+      setHomeWindLoading(false);
+      setPm25(demoData.pm25);
+      setPm25History(demoData.pm25History);
+      setPm25HistoryLoading(false);
+      return;
+    }
     let cancelled = false;
     setHomeWindLoading(true);
     setPm25(null);
@@ -272,7 +311,7 @@ export function AppShellClient() {
     return () => {
       cancelled = true;
     };
-  }, [homeCoordKey, homePlace]);
+  }, [homeCoordKey, homePlace, demoData]);
 
   const incidentTargetCoords = useMemo(() => {
     if (!incidentPlace) return null;
@@ -296,6 +335,11 @@ export function AppShellClient() {
       setIncidentWindLoading(false);
       return;
     }
+    if (demoData) {
+      setIncidentWindState({ key: incidentTargetCoordKey, snapshot: demoData.wind });
+      setIncidentWindLoading(false);
+      return;
+    }
     let cancelled = false;
     setIncidentWindLoading(true);
 
@@ -309,13 +353,15 @@ export function AppShellClient() {
     return () => {
       cancelled = true;
     };
-  }, [incidentTargetCoordKey, incidentTargetCoords]);
+  }, [incidentTargetCoordKey, incidentTargetCoords, demoData]);
 
   const handleSelectHome = (place: GeoPlace) => {
-    saveHomeState(place);
+    if (!isDemo) saveHomeState(place);
     setHomePlace(place);
     setHomeModalOpen(false);
-    if (place.coordSource === "pin") {
+    if (isDemo) {
+      toast.success(`ย้ายบ้านจำลองไปที่ ${place.nameTh} แล้ว (โหมดทดลองไม่บันทึกอะไรไว้)`);
+    } else if (place.coordSource === "pin") {
       toast.success(`บันทึกบ้านที่ ${place.nameTh} แล้ว (เก็บไว้ในเครื่องนี้เท่านั้น)`);
     } else if (place.coordSource === "gps" && place.accuracyMeters && place.accuracyMeters > 300) {
       toast.info(
@@ -338,20 +384,24 @@ export function AppShellClient() {
         toast.error("เลือกได้เฉพาะจุดในประเทศไทย");
         return;
       }
-      saveHomeState(pinned);
+      if (!isDemo) saveHomeState(pinned);
       setHomePlace(pinned);
-      toast.success(`ย้ายหมุดบ้านแล้ว (${pinned.nameTh} · เก็บไว้ในเครื่องนี้เท่านั้น)`);
+      toast.success(
+        isDemo
+          ? `ย้ายหมุดบ้านจำลองแล้ว (${pinned.nameTh})`
+          : `ย้ายหมุดบ้านแล้ว (${pinned.nameTh} · เก็บไว้ในเครื่องนี้เท่านั้น)`
+      );
     },
-    [geo]
+    [geo, isDemo]
   );
 
   const handleClearHome = () => {
-    clearHomeState();
+    if (!isDemo) clearHomeState();
     setHomePlace(null);
     setHomeWindState(null);
     setPm25(null);
     setHomeModalOpen(false);
-    toast.info("ลบบ้านที่บันทึกไว้ในเครื่องนี้แล้ว");
+    toast.info(isDemo ? "ลบบ้านจำลองแล้ว" : "ลบบ้านที่บันทึกไว้ในเครื่องนี้แล้ว");
   };
 
   const handleExtractComplete = (result: ExtractedIncident) => {

@@ -12,7 +12,11 @@ export interface StatusCardData {
   readonly nearestKm: number | null;
   readonly checkedAtIso: string;
   readonly siteUrl: string;
+  /** True when made in the demo: the card and text then say the figures are simulated. */
+  readonly isDemo?: boolean;
 }
+
+export const DEMO_CARD_LABEL = "โหมดทดลอง · ข้อมูลจำลอง ไม่ใช่เหตุการณ์จริง";
 
 const TONE_BG: Record<RiskTone, string> = {
   monitor: "#1F6B45",
@@ -39,6 +43,7 @@ export function buildStatusShareText(data: StatusCardData): string {
   const where = data.placeName ? `รอบบ้าน (${data.placeName})` : "รอบบ้าน";
   const levelPart = data.level !== null ? `ระดับ ${data.level}/4 ${data.levelLabel}` : data.levelLabel;
   const lines = [
+    ...(data.isDemo ? [`[${DEMO_CARD_LABEL}]`] : []),
     `[ทันไฟ] สถานะ${where} ${formatCardTime(data.checkedAtIso)} น.`,
     `${levelPart}: ${data.headline}`,
   ];
@@ -125,6 +130,18 @@ export async function renderStatusCardPng(data: StatusCardData): Promise<Blob> {
   const time = `${formatCardTime(data.checkedAtIso)} น.`;
   ctx.fillText(time, size - pad - ctx.measureText(time).width, pad + 38);
   ctx.globalAlpha = 1;
+
+  if (data.isDemo) {
+    ctx.font = font(700, 30);
+    const tagW = ctx.measureText(DEMO_CARD_LABEL).width + 48;
+    ctx.fillStyle = "#FDE68A";
+    ctx.beginPath();
+    ctx.roundRect(pad, pad + 84, tagW, 58, 29);
+    ctx.fill();
+    ctx.fillStyle = "#3B2A05";
+    ctx.fillText(DEMO_CARD_LABEL, pad + 24, pad + 124);
+    ctx.fillStyle = "#FFFFFF";
+  }
 
   let y = 330;
   ctx.font = font(400, 40);
