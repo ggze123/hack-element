@@ -2,17 +2,18 @@
 
 import {
   ArrowRight,
+  ChevronLeft,
+  ChevronRight,
   ClipboardPaste,
   ExternalLink,
   Flame,
   RefreshCw,
-  Satellite,
   Search,
   Sparkles,
   Wind,
   X,
 } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -21,13 +22,12 @@ import {
   type NewsItem,
 } from "@/data/fireNewsArchive";
 import { OFFICIAL_CHANNELS } from "@/data/playbooks";
-import type { RegionalPm25Snapshot } from "@/lib/clients/openMeteo";
-import type { GeoPlace } from "@/lib/geo/types";
 import {
   filterNewsItems,
   type CategoryFilter,
   type EraFilter,
 } from "@/lib/news/newsFilter";
+import { buildPageList, NEWS_PAGE_SIZE } from "@/lib/news/newsPaging";
 
 interface DailyNewsPanelProps {
   items: readonly NewsItem[];
@@ -35,13 +35,6 @@ interface DailyNewsPanelProps {
   newsOk: boolean;
   onRefreshNews: () => void;
   onSelectArticle: (item: NewsItem) => void;
-  homePlace: GeoPlace | null;
-  pm25: RegionalPm25Snapshot | null;
-  firmsOk: boolean;
-  firmsLoading: boolean;
-  firmsAreaCount: number;
-  onOpenWindTool: () => void;
-  onOpenFirmsTool: () => void;
   onOpenLineVerifyTool: () => void;
 }
 
@@ -51,23 +44,46 @@ export function DailyNewsPanel({
   newsOk,
   onRefreshNews,
   onSelectArticle,
-  homePlace,
-  pm25,
-  firmsOk,
-  firmsLoading,
-  firmsAreaCount,
-  onOpenWindTool,
-  onOpenFirmsTool,
   onOpenLineVerifyTool,
 }: DailyNewsPanelProps) {
-  const [query, setQuery] = useState("");
-  const [category, setCategory] = useState<CategoryFilter>("all");
-  const [era, setEra] = useState<EraFilter>("all");
+  const [query, setQueryState] = useState("");
+  const [category, setCategoryState] = useState<CategoryFilter>("all");
+  const [era, setEraState] = useState<EraFilter>("all");
+  const [page, setPage] = useState(1);
+  const listTopRef = useRef<HTMLDivElement | null>(null);
+
+  // Any change to what is being searched starts again from page 1.
+  const setQuery = (value: string) => {
+    setQueryState(value);
+    setPage(1);
+  };
+  const setCategory = (value: CategoryFilter) => {
+    setCategoryState(value);
+    setPage(1);
+  };
+  const setEra = (value: EraFilter) => {
+    setEraState(value);
+    setPage(1);
+  };
 
   const filteredItems = useMemo(
     () => filterNewsItems(items, { query, category, era }),
     [items, query, category, era]
   );
+
+  const totalPages = Math.max(1, Math.ceil(filteredItems.length / NEWS_PAGE_SIZE));
+  const currentPage = Math.min(page, totalPages);
+  const pageItems = filteredItems.slice(
+    (currentPage - 1) * NEWS_PAGE_SIZE,
+    currentPage * NEWS_PAGE_SIZE
+  );
+
+  const goToPage = (next: number) => {
+    const target = Math.min(Math.max(1, next), totalPages);
+    if (target === currentPage) return;
+    setPage(target);
+    listTopRef.current?.scrollIntoView({ block: "start", behavior: "smooth" });
+  };
 
   const hasActiveFilters = query.trim().length > 0 || category !== "all" || era !== "all";
 
@@ -210,63 +226,15 @@ export function DailyNewsPanel({
         </div>
       </section>
 
-      {/* Compact 2-Column Live Telemetry Strip (PM2.5 + NASA FIRMS) */}
-      <section aria-label="ค่าฝุ่นและไฟไหม้ตอนนี้" className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        <button
-          type="button"
-          onClick={onOpenWindTool}
-          className="text-left bg-surface border border-border hover:border-ink rounded-2xl p-4 flex items-center justify-between gap-3 cursor-pointer transition-colors"
-        >
-          <div className="min-w-0 space-y-1">
-            <div className="text-xs font-bold text-monitor flex items-center gap-1.5">
-              <Wind className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span>ฝุ่น PM2.5 รอบบ้านตอนนี้</span>
-            </div>
-            <div className="text-base font-bold text-ink tabular-nums">
-              {!homePlace
-                ? "แตะเพื่อเลือกบ้าน"
-                : pm25 === null
-                  ? "กำลังโหลดค่าฝุ่น..."
-                  : pm25.aqOk && pm25.pm25 !== null
-                    ? `${pm25.pm25.toFixed(1)} µg/m³`
-                    : "ยังโหลดค่าฝุ่นไม่ได้"}
-            </div>
-          </div>
-          <ArrowRight className="w-4 h-4 text-ink-muted shrink-0" aria-hidden="true" />
-        </button>
-
-        <button
-          type="button"
-          onClick={onOpenFirmsTool}
-          className="text-left bg-surface border border-border hover:border-ink rounded-2xl p-4 flex items-center justify-between gap-3 cursor-pointer transition-colors"
-        >
-          <div className="min-w-0 space-y-1">
-            <div className="text-xs font-bold text-primary flex items-center gap-1.5">
-              <Satellite className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span>สัญญาณไฟไหม้จากดาวเทียม (24 ชม.)</span>
-            </div>
-            <div className="text-base font-bold text-ink tabular-nums">
-              {firmsLoading
-                ? "กำลังโหลด..."
-                : firmsOk
-                  ? firmsAreaCount > 0
-                    ? `พบสัญญาณไฟไหม้ใน ${firmsAreaCount} อำเภอทั่วไทย`
-                    : "24 ชม. นี้ยังไม่พบสัญญาณไฟไหม้"
-                  : "ดูประกาศจากหน่วยงานรัฐ"}
-            </div>
-          </div>
-          <ArrowRight className="w-4 h-4 text-ink-muted shrink-0" aria-hidden="true" />
-        </button>
-      </section>
-
       {/* Live Feed Status Note if RSS unavailable */}
       {!newsLoading && !newsOk && (
         <div className="px-4 py-2.5 rounded-xl bg-caution-bg border border-caution-border text-xs font-medium text-caution">
-          ตอนนี้โหลดข่าวใหม่ไม่ได้ชั่วคราว จึงแสดงข่าวเหตุการณ์สำคัญในอดีตไปก่อน ส่วนค่าฝุ่นและไฟไหม้ยังเป็นข้อมูลล่าสุด
+          ตอนนี้โหลดข่าวใหม่ไม่ได้ชั่วคราว จึงแสดงข่าวเหตุการณ์สำคัญในอดีตไปก่อน
         </div>
       )}
 
-      {/* News Cards List */}
+      {/* News Cards List (paged) */}
+      <div ref={listTopRef} className="scroll-mt-24" aria-hidden="true" />
       {newsLoading && items.length === 0 ? (
         <div className="space-y-3">
           <Skeleton className="h-36 rounded-2xl bg-muted border border-border" />
@@ -308,8 +276,9 @@ export function DailyNewsPanel({
           </div>
         </div>
       ) : (
-        <ul className="space-y-3">
-          {filteredItems.map((item) => {
+        <div className="space-y-4">
+        <ul className="space-y-3" aria-label={`ข่าว หน้า ${currentPage} จาก ${totalPages}`}>
+          {pageItems.map((item) => {
             const isLive = item.era === "live";
             const isFire = item.category === "fire";
             return (
@@ -377,6 +346,65 @@ export function DailyNewsPanel({
             );
           })}
         </ul>
+
+        {totalPages > 1 && (
+          <nav aria-label="เลือกหน้าข่าว" className="space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => goToPage(currentPage - 1)}
+                disabled={currentPage === 1}
+                className="min-h-[44px] h-auto px-3 py-2 rounded-xl border-border bg-surface hover:bg-muted text-sm font-bold text-ink gap-1 cursor-pointer disabled:opacity-40"
+              >
+                <ChevronLeft className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span>ก่อนหน้า</span>
+              </Button>
+
+              <ol className="flex items-center gap-1">
+                {buildPageList(currentPage, totalPages).map((p, i) =>
+                  p === "gap" ? (
+                    <li key={`gap-${i}`} className="px-1 text-sm text-ink-muted" aria-hidden="true">
+                      …
+                    </li>
+                  ) : (
+                    <li key={p}>
+                      <button
+                        type="button"
+                        onClick={() => goToPage(p)}
+                        aria-label={`หน้า ${p}`}
+                        aria-current={p === currentPage ? "page" : undefined}
+                        className={`min-h-[44px] min-w-[44px] rounded-xl text-sm font-bold tabular-nums border transition-colors cursor-pointer ${
+                          p === currentPage
+                            ? "bg-primary text-primary-foreground border-primary"
+                            : "bg-surface text-ink border-border hover:bg-muted"
+                        }`}
+                      >
+                        {p}
+                      </button>
+                    </li>
+                  )
+                )}
+              </ol>
+
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => goToPage(currentPage + 1)}
+                disabled={currentPage === totalPages}
+                className="min-h-[44px] h-auto px-3 py-2 rounded-xl border-border bg-surface hover:bg-muted text-sm font-bold text-ink gap-1 cursor-pointer disabled:opacity-40"
+              >
+                <span>ถัดไป</span>
+                <ChevronRight className="w-4 h-4 shrink-0" aria-hidden="true" />
+              </Button>
+            </div>
+            <p className="text-center text-xs text-ink-muted tabular-nums">
+              ข่าวที่ {(currentPage - 1) * NEWS_PAGE_SIZE + 1}–
+              {Math.min(currentPage * NEWS_PAGE_SIZE, filteredItems.length)} จาก {filteredItems.length} ข่าว
+            </p>
+          </nav>
+        )}
+        </div>
       )}
 
       {/* Official Channels Directory */}

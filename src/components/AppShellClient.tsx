@@ -668,13 +668,6 @@ export function AppShellClient() {
               newsOk={newsOk}
               onRefreshNews={() => void loadNews()}
               onSelectArticle={(article) => setSelectedArticle(article)}
-              homePlace={homePlace}
-              pm25={pm25}
-              firmsOk={firmsOk}
-              firmsLoading={firmsLoading}
-              firmsAreaCount={situationFeed.length}
-              onOpenWindTool={() => setActiveTool("wind")}
-              onOpenFirmsTool={() => changeTab("map")}
               onOpenLineVerifyTool={() => setActiveTool("line_verify")}
             />
           </div>
