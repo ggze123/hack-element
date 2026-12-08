@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { BottomNav, EmergencyCallButton, type MainTab } from "@/components/BottomNav";
+import { TabTransition } from "@/components/TabTransition";
 import { DailyNewsPanel } from "@/components/DailyNewsPanel";
 import {
   computeFreshness,
@@ -611,6 +612,7 @@ export function AppShellClient() {
           }}
         />
 
+        <TabTransition tabKey={activeTab}>
         {activeTab === "home" && (
           <HomeStatusPanel
             homePlace={homePlace}
@@ -682,6 +684,7 @@ export function AppShellClient() {
             onOpenHomePicker={() => setHomeModalOpen(true)}
           />
         )}
+        </TabTransition>
       </main>
 
       <EmergencyCallButton />
