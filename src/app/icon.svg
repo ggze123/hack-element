@@ -1,8 +1,14 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
-  <rect width="32" height="32" rx="8" fill="#1C2026" />
-  <rect x="3" y="3" width="26" height="26" rx="6" fill="#C2410C" />
-  <path
-    d="M16 7.5c.8 3 3.3 4.8 4.6 6.8 1.2 1.8 1.4 3.8.5 5.6a5.8 5.8 0 0 1-10.2 0c-.9-1.8-.6-3.9.8-5.4.5-.6.9-1.1 1-1.9.9.6 1.7 1.4 2.1 2.4.1-2.6.5-5 1.2-7.5Z"
-    fill="#FFFFFF"
-  />
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="smoke" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#B4BCC6"/>
+      <stop offset=".55" stop-color="#8B949F" stop-opacity=".9"/>
+      <stop offset="1" stop-color="#8B949F" stop-opacity=".3"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="14" fill="#1C2026"/>
+  <path d="M35.5 22C38.5 16.5 46 17 46 25c0 5-2 8-.5 12.5S47.5 43.5 46 47" fill="none" stroke="url(#smoke)" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M21 26v21l14.5-25" fill="none" stroke="#F3EEE9" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M21 7.5c5 5.5 7.5 9 7.5 13a7.5 7.5 0 0 1-15 0c0-4.5 3.5-8.5 7.5-13Z" fill="#F08A5D"/>
+  <circle cx="21" cy="21" r="2.2" fill="#1C2026"/>
 </svg>
