@@ -314,17 +314,17 @@ export function AppShellClient() {
     setHomePlace(place);
     setHomeModalOpen(false);
     if (place.coordSource === "pin") {
-      toast.success(`ปักหมุดบ้านในเขต ${place.nameTh} แล้ว (เก็บเฉพาะในเครื่อง)`);
+      toast.success(`บันทึกบ้านที่ ${place.nameTh} แล้ว (เก็บไว้ในเครื่องนี้เท่านั้น)`);
     } else if (place.coordSource === "gps" && place.accuracyMeters && place.accuracyMeters > 300) {
       toast.info(
-        `ตั้งค่าบ้านใกล้ ${place.nameTh} (พิกัดเครือข่ายคลาดเคลื่อนราว ±${(place.accuracyMeters / 1000).toFixed(1)} กม.)`
+        `ตั้งบ้านใกล้ ${place.nameTh} แล้ว (ตำแหน่งอาจคลาดได้ราว ${(place.accuracyMeters / 1000).toFixed(1)} กม.)`
       );
     } else if (place.coordSource === "gps") {
       toast.success(
-        `ใช้พิกัด GPS ในเขต ${place.nameTh} แล้ว${place.accuracyMeters ? ` (±${place.accuracyMeters} ม.)` : ""}`
+        `ใช้ตำแหน่งตอนนี้ที่ ${place.nameTh} แล้ว${place.accuracyMeters ? ` (คลาดได้ราว ${place.accuracyMeters} ม.)` : ""}`
       );
     } else {
-      toast.success(`ตั้งค่าพื้นที่บ้านเป็น ${place.nameTh} แล้ว`);
+      toast.success(`ตั้งบ้านเป็น ${place.nameTh} แล้ว`);
     }
   };
 
@@ -333,12 +333,12 @@ export function AppShellClient() {
       const nearest = findNearestPlace(lat, lng, 50, geo);
       const pinned = nearest ? createExactHomePlace(nearest, lat, lng, "pin") : null;
       if (!pinned) {
-        toast.error("กรุณาปักหมุดภายในพื้นที่ประเทศไทย");
+        toast.error("เลือกได้เฉพาะจุดในประเทศไทย");
         return;
       }
       saveHomeState(pinned);
       setHomePlace(pinned);
-      toast.success(`บันทึกหมุดบ้านตรงตำแหน่งใหม่แล้ว (${pinned.nameTh} · เก็บเฉพาะในเครื่อง)`);
+      toast.success(`ย้ายหมุดบ้านแล้ว (${pinned.nameTh} · เก็บไว้ในเครื่องนี้เท่านั้น)`);
     },
     [geo]
   );
@@ -349,7 +349,7 @@ export function AppShellClient() {
     setHomeWindState(null);
     setPm25(null);
     setHomeModalOpen(false);
-    toast.info("ล้างพื้นที่บ้านที่บันทึกไว้ในเครื่องแล้ว");
+    toast.info("ลบบ้านที่บันทึกไว้ในเครื่องนี้แล้ว");
   };
 
   const handleExtractComplete = (result: ExtractedIncident) => {
@@ -437,7 +437,7 @@ export function AppShellClient() {
         angleDeltaDeg: null,
         coneHalfAngleDeg: null,
         isApproximation: false,
-        reasonTh: "กรุณาตั้งค่าพื้นที่บ้านเพื่อเริ่มเช็กทิศทางลม",
+        reasonTh: "เลือกบ้านของคุณก่อน แล้วจะเห็นว่าลมพัดควันไปทางไหน",
       };
     }
     return evaluateHomeAmbient(
@@ -461,7 +461,7 @@ export function AppShellClient() {
         angleDeltaDeg: null,
         coneHalfAngleDeg: null,
         isApproximation: false,
-        reasonTh: "วางข้อความข่าวไฟไหม้หรือเลือกพื้นที่เกิดเหตุเพื่อคำนวณทิศลม",
+        reasonTh: "วางข้อความข่าวไฟไหม้ หรือเลือกที่เกิดเหตุ แล้วจะบอกว่าควันลอยไปทางไหน",
       };
     }
 
@@ -520,8 +520,8 @@ export function AppShellClient() {
       coneHalfAngleDeg: fireLevel === "alias" ? 35 : 45,
       isApproximation: fireLevel === "amphoe",
       reasonTh: isCalm
-        ? `จุดเกิดเหตุ ${incidentPlace.nameTh}: ลมอ่อน (${incidentWind.windSpeedKmh.toFixed(1)} กม./ชม.) ควันมีแนวโน้มลอยขังรอบจุดเกิดเหตุ — กรุณาเลือกพื้นที่บ้านด้านบนเพื่อเทียบระยะ`
-        : `จุดเกิดเหตุ ${incidentPlace.nameTh}: ขณะนี้ควันพัดไปทางทิศ${plumeDirectionTh} (${incidentWind.windSpeedKmh.toFixed(1)} กม./ชม.) — กรุณาเลือกพื้นที่บ้านด้านบนเพื่อคำนวณว่าบ้านคุณอยู่ใต้ลมหรือไม่`,
+        ? `ที่เกิดเหตุ ${incidentPlace.nameTh}: ลมแทบไม่พัด (${incidentWind.windSpeedKmh.toFixed(1)} กม./ชม.) ควันจะลอยค้างรอบ ๆ จุดนั้น เลือกบ้านของคุณด้านบนเพื่อดูว่าห่างแค่ไหน`
+        : `ที่เกิดเหตุ ${incidentPlace.nameTh}: ตอนนี้ลมพัดควันไปทางทิศ${plumeDirectionTh} (${incidentWind.windSpeedKmh.toFixed(1)} กม./ชม.) เลือกบ้านของคุณด้านบน แล้วจะบอกว่าควันมาทางบ้านคุณไหม`,
     };
   }, [homePlace, incidentFireType, incidentHotspotCoords, incidentPlace, incidentTargetCoords, incidentWind]);
 
@@ -576,7 +576,7 @@ export function AppShellClient() {
           </div>
           <div className="min-w-0">
             <div className="text-xl font-bold tracking-tight leading-none text-ink">ทันไฟ</div>
-            <div className="text-xs text-ink-muted truncate mt-1">เฝ้าระวังไฟและควันรอบบ้าน</div>
+            <div className="text-xs text-ink-muted truncate mt-1">เช็กไฟและควันรอบบ้าน</div>
           </div>
         </div>
 
@@ -584,12 +584,12 @@ export function AppShellClient() {
           <button
             type="button"
             onClick={() => setHomeModalOpen(true)}
-            aria-label={homePlace ? `พื้นที่บ้าน ${homePlace.nameTh} แตะเพื่อเปลี่ยน` : "ตั้งค่าพื้นที่บ้าน"}
+            aria-label={homePlace ? `บ้านของคุณ: ${homePlace.nameTh} แตะเพื่อเปลี่ยน` : "เลือกบ้านของคุณ"}
             className="min-h-[44px] max-w-[150px] sm:max-w-[220px] pl-3 pr-3.5 rounded-full border border-border bg-surface text-ink inline-flex items-center gap-1.5 hover:bg-muted transition-colors duration-150 cursor-pointer"
           >
             <MapPin className="w-4 h-4 text-primary shrink-0" aria-hidden="true" />
             <span className="text-sm font-semibold truncate">
-              {homePlace ? homePlace.nameTh : "ตั้งพื้นที่บ้าน"}
+              {homePlace ? homePlace.nameTh : "เลือกบ้าน"}
             </span>
           </button>
           <ThemeToggle />
@@ -656,7 +656,7 @@ export function AppShellClient() {
                 {newsIsAi && (
                   <span className="inline-flex items-center gap-1 font-semibold text-ink">
                     <Sparkles className="w-3.5 h-3.5 text-primary" aria-hidden="true" />
-                    ข่าวล่าสุดสรุปโดย AI ทุก 30 นาที
+                    AI สรุปข่าวใหม่ให้ทุก 30 นาที
                   </span>
                 )}
                 {newsUpdatedText && <span className="tabular-nums">{newsUpdatedText}</span>}

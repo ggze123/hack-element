@@ -13,9 +13,9 @@ const TABS: ReadonlyArray<{ id: MainTab; label: string; Icon: typeof House }> = 
 ];
 
 const EMERGENCY_NUMBERS = [
-  { number: "199", label: "แจ้งเหตุเพลิงไหม้" },
+  { number: "199", label: "แจ้งไฟไหม้" },
   { number: "1669", label: "เจ็บป่วยฉุกเฉิน" },
-  { number: "1784", label: "ปภ. สาธารณภัย" },
+  { number: "1784", label: "ปภ. ภัยพิบัติ" },
 ] as const;
 
 export function BottomNav({

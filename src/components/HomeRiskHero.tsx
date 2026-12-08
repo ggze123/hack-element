@@ -139,7 +139,7 @@ export function HomeRiskHero({
             />
           </span>
           <p className="min-w-0 text-sm text-ink leading-snug">
-            <span className="text-ink-muted">ควันลอยไปทาง </span>
+            <span className="text-ink-muted">ลมพัดควันไปทาง </span>
             <strong className="font-semibold">
               {assessment.plumeDirectionTh ? `ทิศ${assessment.plumeDirectionTh}` : "ไม่ทราบ"}
             </strong>
@@ -147,7 +147,7 @@ export function HomeRiskHero({
               <span className="tabular-nums"> · ลม {assessment.windSpeedKmh.toFixed(1)} กม./ชม.</span>
             )}
             {updatedAt && (
-              <span className="block text-xs text-ink-muted tabular-nums">อัปเดตลม {updatedAt}</span>
+              <span className="block text-xs text-ink-muted tabular-nums">ข้อมูลลมเมื่อ {updatedAt}</span>
             )}
           </p>
         </div>
@@ -160,7 +160,7 @@ export function HomeRiskHero({
           aria-label={
             summary.level !== null
               ? `ระดับความเสี่ยง ${summary.level} จาก 4 (${RISK_STEP_LABELS[summary.level - 1]})`
-              : "ยังประเมินระดับความเสี่ยงไม่ได้"
+              : "ยังบอกระดับความเสี่ยงไม่ได้"
           }
         >
           {RISK_STEP_LABELS.map((label, i) => (
@@ -192,7 +192,7 @@ export function HomeRiskHero({
           onClick={onOpenWindTool}
           className="min-h-[52px] rounded-2xl bg-primary text-primary-foreground font-semibold text-base inline-flex items-center justify-center gap-2 cursor-pointer hover:bg-primary/90 active:scale-[0.99] transition duration-150"
         >
-          ดูวิธีรับมือ 1-2-3
+          ดูวิธีรับมือ
           <ArrowRight className="w-5 h-5" aria-hidden="true" />
         </button>
         <button

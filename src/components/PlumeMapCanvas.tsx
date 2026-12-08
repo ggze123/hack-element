@@ -231,7 +231,7 @@ export default function PlumeMapCanvas({
         L.marker([displayHomeLat, displayHomeLng], {
           icon: createPinIcon("#0E2439", "บ้าน"),
         })
-          .bindPopup(homePlace?.fullLabelTh ?? "ตำแหน่งบ้าน")
+          .bindPopup(homePlace?.fullLabelTh ?? "บ้านคุณ")
           .addTo(overlayGroup);
       }
       boundsPoints.push([displayHomeLat, displayHomeLng]);
@@ -244,7 +244,7 @@ export default function PlumeMapCanvas({
       L.marker([originLat, originLng], {
         icon: createPinIcon("#B91C1C", "ไฟ"),
       })
-        .bindPopup(incidentPlace?.fullLabelTh ?? "จุดความร้อนดาวเทียม")
+        .bindPopup(incidentPlace?.fullLabelTh ?? "จุดไฟจากดาวเทียม")
         .addTo(overlayGroup);
       boundsPoints.push([originLat, originLng]);
 
@@ -337,7 +337,7 @@ export default function PlumeMapCanvas({
           dashArray: "3 3",
           weight: 1.5,
         })
-          .bindPopup(`จุดความร้อนย้อนหลัง 6–24 ชม. · FRP ${hs.frp} MW`)
+          .bindPopup(`ไฟเมื่อ 6–24 ชม. ก่อน · ความแรง ${hs.frp} MW`)
           .addTo(overlayGroup);
         continue;
       }
@@ -351,7 +351,7 @@ export default function PlumeMapCanvas({
       });
       if (showHistoricalHotspots) {
         marker.bindPopup(
-          `จุดไฟจำลอง/ดาวเทียม <= 6 ชม. · FRP ${hs.frp} MW · ความมั่นใจ ${hs.confidence.toUpperCase()}`
+          `ไฟใหม่ (ใน 6 ชม.) · ความแรง ${hs.frp} MW · ความมั่นใจ ${hs.confidence.toUpperCase()}`
         );
       }
       marker.addTo(overlayGroup);
@@ -438,7 +438,7 @@ export default function PlumeMapCanvas({
         {pinEditMode ? (
           <>
             <div className="px-3 py-2 rounded-xl bg-caution-bg border border-caution-border text-xs font-semibold text-caution">
-              แตะจุดบ้านบนแผนที่หรือลากหมุด &lsquo;บ้าน&rsquo; ไปตรงตำแหน่งจริง แล้วกดบันทึก
+              แตะที่บ้านของคุณบนแผนที่ หรือลากหมุด &lsquo;บ้าน&rsquo; ไปวางตรงบ้านจริง แล้วกดบันทึก
             </div>
             <div className="grid grid-cols-2 gap-2">
               <button
@@ -447,7 +447,7 @@ export default function PlumeMapCanvas({
                 className="min-h-[44px] px-3 py-2 rounded-xl bg-primary hover:bg-primary/90 border border-primary text-xs sm:text-sm font-bold text-primary-foreground inline-flex items-center justify-center gap-1.5 cursor-pointer transition-all duration-150 active:scale-[0.97]"
               >
                 <Check className="w-4 h-4 shrink-0" aria-hidden="true" />
-                <span>บันทึกจุดบ้านนี้</span>
+                <span>บันทึกตรงนี้เป็นบ้าน</span>
               </button>
               <button
                 type="button"
@@ -492,7 +492,7 @@ export default function PlumeMapCanvas({
               ) : (
                 <>
                   <Unlock className="w-4 h-4 shrink-0" aria-hidden="true" />
-                  <span>ปลดล็อกเลื่อนแผนที่</span>
+                  <span>แตะเพื่อเลื่อนแผนที่</span>
                 </>
               )}
             </button>

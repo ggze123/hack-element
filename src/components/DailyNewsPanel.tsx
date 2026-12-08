@@ -87,7 +87,7 @@ export function DailyNewsPanel({
               ข่าวประจำวัน
             </h1>
             <p className="text-sm sm:text-base text-ink-muted">
-              รวมข่าวสารอัคคีภัยและฝุ่น PM2.5 ตั้งแต่อดีตจนถึงปัจจุบัน (คัดกรองข้อมูลสาธารณะ 100% ปลอดชื่อเอกชนและนิติบุคคล)
+              ข่าวไฟไหม้และฝุ่น PM2.5 ทั้งข่าวใหม่และเหตุการณ์ในอดีต ไม่ระบุชื่อบริษัทหรือเอกชน
             </p>
           </div>
           <Button
@@ -104,7 +104,7 @@ export function DailyNewsPanel({
         {/* Dedicated Inline News Search Bar (directly under ข่าวประจำวัน) */}
         <div className="relative">
           <label htmlFor="daily-news-search" className="sr-only">
-            ค้นหาข่าวอัคคีภัยและฝุ่น
+            ค้นหาข่าวไฟไหม้และฝุ่น
           </label>
           <div className="relative flex items-center">
             <Search
@@ -119,7 +119,7 @@ export function DailyNewsPanel({
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               autoComplete="off"
-              placeholder="ค้นหาข่าวอัคคีภัย ฝุ่น PM2.5 จังหวัด หรือปี พ.ศ. (เช่น บางพลี, เชียงใหม่, 2564)"
+              placeholder="พิมพ์ชื่อจังหวัด อำเภอ หรือปี พ.ศ. เช่น เชียงใหม่"
               className="w-full min-h-[48px] pl-11 pr-11 py-2.5 rounded-xl bg-ground border border-border text-base text-ink placeholder:text-ink-muted outline-none! focus-visible:bg-surface focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/25"
             />
             {query.length > 0 && (
@@ -137,11 +137,11 @@ export function DailyNewsPanel({
 
         {/* Wrappable Category & Era Filters */}
         <div className="flex flex-wrap items-center justify-between gap-2.5 pt-1">
-          <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="กรองหมวดหมู่ข่าว">
+          <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="เลือกประเภทข่าว">
             {(
               [
                 { id: "all", label: "ทั้งหมด" },
-                { id: "fire", label: "อัคคีภัย" },
+                { id: "fire", label: "ไฟไหม้" },
                 { id: "dust", label: "ฝุ่น PM2.5" },
               ] as const
             ).map((cat) => {
@@ -168,7 +168,7 @@ export function DailyNewsPanel({
               [
                 { id: "all", label: "ทุกช่วงเวลา" },
                 { id: "live", label: "ข่าวล่าสุด" },
-                { id: "archive", label: "คลังอดีต (2536–ปัจจุบัน)" },
+                { id: "archive", label: "เหตุการณ์ในอดีต" },
               ] as const
             ).map((er) => {
               const active = era === er.id;
@@ -191,7 +191,7 @@ export function DailyNewsPanel({
 
           <div className="flex items-center gap-2 ml-auto">
             <span className="text-xs font-semibold text-ink-muted tabular-nums">
-              {filteredItems.length} รายการ
+              {filteredItems.length} ข่าว
             </span>
             <Button
               type="button"
@@ -204,14 +204,14 @@ export function DailyNewsPanel({
                 className={`w-3.5 h-3.5 shrink-0 ${newsLoading ? "animate-spin" : ""}`}
                 aria-hidden="true"
               />
-              <span>อัปเดตข่าว</span>
+              <span>โหลดข่าวใหม่</span>
             </Button>
           </div>
         </div>
       </section>
 
       {/* Compact 2-Column Live Telemetry Strip (PM2.5 + NASA FIRMS) */}
-      <section aria-label="ข้อมูลฝุ่นและจุดความร้อนสด" className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+      <section aria-label="ค่าฝุ่นและไฟตอนนี้" className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <button
           type="button"
           onClick={onOpenWindTool}
@@ -220,16 +220,16 @@ export function DailyNewsPanel({
           <div className="min-w-0 space-y-1">
             <div className="text-xs font-bold text-monitor flex items-center gap-1.5">
               <Wind className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span>ฝุ่น PM2.5 รอบพื้นที่ (~45 กม.)</span>
+              <span>ฝุ่น PM2.5 รอบบ้านตอนนี้</span>
             </div>
             <div className="text-base font-bold text-ink tabular-nums">
               {!homePlace
-                ? "แตะเพื่อตั้งพื้นที่บ้าน"
+                ? "แตะเพื่อเลือกบ้าน"
                 : pm25 === null
                   ? "กำลังโหลดค่าฝุ่น..."
                   : pm25.aqOk && pm25.pm25 !== null
                     ? `${pm25.pm25.toFixed(1)} µg/m³`
-                    : "ข้อมูลฝุ่นไม่พร้อมใช้งาน"}
+                    : "ยังโหลดค่าฝุ่นไม่ได้"}
             </div>
           </div>
           <ArrowRight className="w-4 h-4 text-ink-muted shrink-0" aria-hidden="true" />
@@ -243,16 +243,16 @@ export function DailyNewsPanel({
           <div className="min-w-0 space-y-1">
             <div className="text-xs font-bold text-primary flex items-center gap-1.5">
               <Satellite className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span>จุดความร้อน NASA FIRMS (24 ชม.)</span>
+              <span>ไฟจากดาวเทียม (24 ชม.)</span>
             </div>
             <div className="text-base font-bold text-ink tabular-nums">
               {firmsLoading
-                ? "กำลังตรวจสอบดาวเทียม..."
+                ? "กำลังโหลด..."
                 : firmsOk
                   ? firmsAreaCount > 0
-                    ? `พบ ${firmsAreaCount} พื้นที่ทั่วไทย`
-                    : "ยังไม่พบจุดความร้อน 24 ชม."
-                  : "ดูประกาศดาวเทียม / ปภ."}
+                    ? `เจอไฟใน ${firmsAreaCount} อำเภอทั่วไทย`
+                    : "24 ชม. นี้ยังไม่เจอไฟ"
+                  : "ดูประกาศจากหน่วยงานรัฐ"}
             </div>
           </div>
           <ArrowRight className="w-4 h-4 text-ink-muted shrink-0" aria-hidden="true" />
@@ -262,7 +262,7 @@ export function DailyNewsPanel({
       {/* Live Feed Status Note if RSS unavailable */}
       {!newsLoading && !newsOk && (
         <div className="px-4 py-2.5 rounded-xl bg-caution-bg border border-caution-border text-xs font-medium text-caution">
-          ไม่สามารถดึงฟีดข่าวภายนอกได้ชั่วคราว — กำลังแสดงคลังเหตุการณ์สำคัญและข้อมูลดาวเทียม/ฝุ่นสดในระบบตามปกติ
+          ตอนนี้โหลดข่าวใหม่ไม่ได้ชั่วคราว จึงแสดงข่าวเหตุการณ์สำคัญในอดีตไปก่อน ส่วนค่าฝุ่นและไฟยังเป็นข้อมูลล่าสุด
         </div>
       )}
 
@@ -275,9 +275,9 @@ export function DailyNewsPanel({
       ) : filteredItems.length === 0 ? (
         <div className="bg-surface border border-border rounded-2xl p-6 space-y-4">
           <div className="space-y-1">
-            <h2 className="text-lg font-bold text-ink">ไม่พบข่าวที่ตรงกับคำค้นหาหรือตัวกรอง</h2>
+            <h2 className="text-lg font-bold text-ink">ไม่เจอข่าวที่ตรงกับคำค้น</h2>
             <p className="text-sm text-ink-muted">
-              ลองเลือกคำค้นหายอดนิยมด้านล่าง หรือล้างตัวกรองเพื่อดูข่าวอัคคีภัยและฝุ่นทั้งหมดตั้งแต่อดีตถึงปัจจุบัน
+              ลองแตะคำที่คนค้นบ่อยด้านล่าง หรือล้างคำค้นเพื่อดูข่าวทั้งหมด
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -302,7 +302,7 @@ export function DailyNewsPanel({
                 onClick={resetFilters}
                 className="min-h-[44px] h-auto px-4 py-2 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground text-sm font-bold cursor-pointer"
               >
-                ล้างคำค้นหาและตัวกรอง
+                ล้างคำค้น ดูข่าวทั้งหมด
               </Button>
             )}
           </div>
@@ -323,7 +323,7 @@ export function DailyNewsPanel({
                           : "bg-muted text-ink-muted border border-border"
                       }`}
                     >
-                      {isLive ? "ล่าสุด" : `เหตุการณ์อดีต · พ.ศ. ${item.yearBe}`}
+                      {isLive ? "ล่าสุด" : `เหตุการณ์ในอดีต · พ.ศ. ${item.yearBe}`}
                     </Badge>
                     <Badge
                       variant="outline"
@@ -338,7 +338,7 @@ export function DailyNewsPanel({
                       ) : (
                         <Wind className="w-3 h-3 shrink-0" aria-hidden="true" />
                       )}
-                      <span>{isFire ? "อัคคีภัย" : "ฝุ่น PM2.5"}</span>
+                      <span>{isFire ? "ไฟไหม้" : "ฝุ่น PM2.5"}</span>
                     </Badge>
                     {item.aiEnriched && (
                       <Badge
@@ -368,7 +368,7 @@ export function DailyNewsPanel({
                       onClick={() => onSelectArticle(item)}
                       className="min-h-[44px] h-auto px-4 py-2 rounded-xl bg-ground hover:bg-primary text-ink hover:text-primary-foreground border border-border hover:border-primary text-sm font-bold gap-1.5 cursor-pointer transition-colors ml-auto"
                     >
-                      <span>คลิกอ่านรายละเอียด</span>
+                      <span>แตะอ่านต่อ</span>
                       <ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />
                     </Button>
                   </div>
@@ -382,7 +382,7 @@ export function DailyNewsPanel({
       {/* Official Channels Directory */}
       <section className="bg-surface border border-border rounded-2xl overflow-hidden">
         <div className="px-4 py-3 border-b border-border bg-ground">
-          <h3 className="text-sm font-bold text-ink">แหล่งประกาศทางการ (ตรวจสอบซ้ำได้โดยตรง)</h3>
+          <h3 className="text-sm font-bold text-ink">ดูประกาศจากหน่วยงานรัฐโดยตรง</h3>
         </div>
         <ul className="divide-y divide-border">
           {OFFICIAL_CHANNELS.map((ch) => (

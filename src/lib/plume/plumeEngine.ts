@@ -182,7 +182,7 @@ export function evaluatePlumeExposure(input: {
       angleDeltaDeg: null,
       coneHalfAngleDeg: null,
       isApproximation,
-      reasonTh: "โหลดทิศลมไม่สำเร็จ — ห้ามถือว่าปลอดภัย",
+      reasonTh: "โหลดข้อมูลลมไม่สำเร็จ จึงยังบอกไม่ได้ว่าควันจะลอยไปทางไหน อย่าเพิ่งวางใจ",
     };
   }
 
@@ -207,7 +207,7 @@ export function evaluatePlumeExposure(input: {
       angleDeltaDeg,
       coneHalfAngleDeg,
       isApproximation,
-      reasonTh: `จุดเกิดเหตุอยู่ห่างราว ${distanceKm.toFixed(1)} กม. (เกินรัศมีเฝ้าระวังหลัก ${maxRadiusKm} กม.) แต่ยังควรติดตามหากลมพัดแรง`,
+      reasonTh: `จุดที่เกิดไฟอยู่ห่างบ้านราว ${distanceKm.toFixed(1)} กม. ซึ่งไกลกว่า ${maxRadiusKm} กม. แต่ถ้าลมแรงขึ้น ควันก็มาถึงได้ ติดตามไว้`,
     };
   }
 
@@ -218,10 +218,10 @@ export function evaluatePlumeExposure(input: {
   if (wind.windSpeedKmh < PLUME_CONFIG.CALM_WIND_KMH || distanceKm < minRadialKm || sameAmphoeUncertain) {
     const reasonTh =
       wind.windSpeedKmh < PLUME_CONFIG.CALM_WIND_KMH
-        ? `ลมอ่อน (${wind.windSpeedKmh.toFixed(1)} กม./ชม.) ควันมีโอกาสลอยขังรอบทิศ ห้ามถือว่าอยู่เหนือลมแล้วปลอดภัย`
+        ? `ลมแทบไม่พัด (${wind.windSpeedKmh.toFixed(1)} กม./ชม.) ควันจะลอยค้างอยู่รอบ ๆ ได้ทุกทิศ ปิดประตูหน้าต่างไว้ก่อน`
         : sameAmphoeUncertain
-          ? "จุดเกิดเหตุและบ้านอยู่ในอำเภอเดียวกัน (พิกัดกลางอำเภอโดยประมาณ) ควรเฝ้าระวังควันรอบทิศ"
-          : `ระยะห่างใกล้มาก (~${distanceKm.toFixed(1)} กม.) ควันอาจกระจายรอบทิศแม้ดูเหมือนอยู่เหนือลม`;
+          ? "ไฟกับบ้านคุณอยู่ในอำเภอเดียวกัน จึงบอกทิศแน่ชัดไม่ได้ ควันอาจมาได้ทุกทาง ให้ระวังไว้ก่อน"
+          : `ไฟอยู่ใกล้บ้านมาก (ราว ${distanceKm.toFixed(1)} กม.) ควันอาจกระจายมาได้ทุกทาง แม้ลมจะพัดไปทางอื่น`;
 
     return {
       state: "CALM_OR_NEAR_RADIAL_CAUTION",
@@ -250,7 +250,7 @@ export function evaluatePlumeExposure(input: {
       angleDeltaDeg,
       coneHalfAngleDeg,
       isApproximation,
-      reasonTh: `บ้านคุณอยู่ในแนวใต้ลม — ควันพัดไปทางทิศ${plumeDirectionTh} เข้าหาพื้นที่บ้าน (ห่าง ~${distanceKm.toFixed(1)} กม.)`,
+      reasonTh: `ลมพัดควันไปทางทิศ${plumeDirectionTh} ซึ่งเป็นทางที่บ้านคุณอยู่ (ไฟห่างราว ${distanceKm.toFixed(1)} กม.) ปิดประตูหน้าต่างและเตรียมหน้ากากไว้`,
     };
   }
 
@@ -265,7 +265,7 @@ export function evaluatePlumeExposure(input: {
     angleDeltaDeg,
     coneHalfAngleDeg,
     isApproximation,
-    reasonTh: `ขณะนี้บ้านคุณอยู่คนละฝั่งแนวลมพัดหลัก (ควันพัดไปทางทิศ${plumeDirectionTh}) — ยังต้องเฝ้าระวังเมื่อทิศลมเปลี่ยน`,
+    reasonTh: `ตอนนี้ลมพัดควันไปทางทิศ${plumeDirectionTh} ออกห่างจากบ้านคุณ แต่ลมเปลี่ยนทิศได้ แวะมาเช็กอีกครั้งเป็นระยะ`,
   };
 }
 
@@ -309,7 +309,7 @@ export function evaluateHomeAmbient(
       angleDeltaDeg: null,
       coneHalfAngleDeg: null,
       isApproximation: false,
-      reasonTh: `ทิศทางลมขณะนี้พัดไปทางทิศ${plumeDirectionTh} (${wind.windSpeedKmh.toFixed(1)} กม./ชม.) — โหลดข้อมูลดาวเทียมไม่สำเร็จ กรุณาเช็กข่าวจาก ปภ. 1784 ร่วมด้วย`,
+      reasonTh: `ตอนนี้ลมพัดไปทางทิศ${plumeDirectionTh} (${wind.windSpeedKmh.toFixed(1)} กม./ชม.) แต่ยังโหลดข้อมูลไฟจากดาวเทียมไม่ได้ ติดตามข่าว หรือโทรถามสายด่วน 1784 ร่วมด้วย`,
       activeHotspotCountInWatchRadius: 0,
       selectedHotspot: null,
     };
@@ -332,7 +332,7 @@ export function evaluateHomeAmbient(
       angleDeltaDeg: null,
       coneHalfAngleDeg: null,
       isApproximation: false,
-      reasonTh: `ยังไม่พบจุดความร้อนจากดาวเทียมในช่วง 6 ชม. รัศมี ${PLUME_CONFIG.HOME_WATCH_RADIUS_KM} กม. — หากเกิดเหตุ ควันจะพัดไปทางทิศ${plumeDirectionTh} (ดาวเทียมมีรอบผ่านและมองไม่ทะลุหลังคา ห้ามถือว่าปลอดภัย)`,
+      reasonTh: `ใน 6 ชม. ที่ผ่านมา ดาวเทียมยังไม่เจอไฟในระยะ ${PLUME_CONFIG.HOME_WATCH_RADIUS_KM} กม. รอบบ้าน แต่ดาวเทียมมองไม่เห็นทุกจุด ถ้าเห็นควันหรือได้กลิ่นไหม้ อย่าเพิ่งวางใจ`,
       activeHotspotCountInWatchRadius: 0,
       selectedHotspot: null,
     };

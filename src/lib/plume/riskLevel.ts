@@ -4,7 +4,7 @@ export type RiskLevel = 1 | 2 | 3 | 4;
 export type RiskTone = "monitor" | "caution" | "danger" | "neutral";
 
 /** Labels for the four steps of the home risk meter, lowest first. */
-export const RISK_STEP_LABELS = ["ต่ำ", "เฝ้าระวัง", "ระวังพิเศษ", "สูง"] as const;
+export const RISK_STEP_LABELS = ["ต่ำ", "เฝ้าระวัง", "ระวังมาก", "สูง"] as const;
 
 export interface HomeRiskSummary {
   /** null when the risk cannot be assessed (for example wind data failed to load). */
@@ -30,8 +30,8 @@ export function summarizeHomeRisk(
     return {
       level: null,
       tone: "neutral",
-      label: "ยังประเมินไม่ได้",
-      headline: "ยังเช็กจุดความร้อนรอบบ้านไม่ได้ ห้ามถือว่าปลอดภัย",
+      label: "ยังบอกไม่ได้",
+      headline: "ยังเช็กไฟรอบบ้านไม่ได้ อย่าเพิ่งวางใจ",
     };
   }
   switch (state) {
@@ -40,43 +40,43 @@ export function summarizeHomeRisk(
         level: 1,
         tone: "monitor",
         label: "ความเสี่ยงต่ำ",
-        headline: "ยังไม่พบจุดความร้อนรอบบ้าน",
+        headline: "ดาวเทียมยังไม่เจอไฟใกล้บ้านคุณ",
       };
     case "OUT_OF_RANGE_MONITOR":
       return {
         level: 1,
         tone: "monitor",
         label: "ความเสี่ยงต่ำ",
-        headline: "จุดความร้อนอยู่ไกลจากบ้าน",
+        headline: "มีไฟ แต่อยู่ไกลจากบ้านคุณ",
       };
     case "UPWIND_MONITOR":
       return {
         level: 2,
         tone: "caution",
         label: "เฝ้าระวัง",
-        headline: "มีจุดความร้อนใกล้บ้าน แต่ลมพัดควันออกไป",
+        headline: "มีไฟใกล้บ้าน แต่ลมพัดควันไปทางอื่น",
       };
     case "CALM_OR_NEAR_RADIAL_CAUTION":
       return {
         level: 3,
         tone: "caution",
-        label: "ระวังพิเศษ",
-        headline: "ลมอ่อน ควันอาจลอยขังรอบบ้าน",
+        label: "ระวังมาก",
+        headline: "ลมแทบไม่พัด ควันอาจลอยค้างรอบบ้าน",
       };
     case "DOWNWIND_HIGH_RISK":
       return {
         level: 4,
         tone: "danger",
         label: "ความเสี่ยงสูง",
-        headline: "บ้านคุณอยู่ใต้ลม ควันกำลังพัดเข้าหา",
+        headline: "ลมกำลังพัดควันมาทางบ้านคุณ",
       };
     case "UNLOCATED_INCIDENT_WIND":
     case "DATA_UNAVAILABLE":
       return {
         level: null,
         tone: "neutral",
-        label: "ยังประเมินไม่ได้",
-        headline: "โหลดทิศลมไม่สำเร็จ ห้ามถือว่าปลอดภัย",
+        label: "ยังบอกไม่ได้",
+        headline: "ยังโหลดข้อมูลลมไม่ได้ อย่าเพิ่งวางใจ",
       };
   }
 }

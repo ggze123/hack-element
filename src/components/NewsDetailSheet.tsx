@@ -96,7 +96,7 @@ export function NewsDetailSheet({
           ) : (
             <Wind className="w-3 h-3 shrink-0" aria-hidden="true" />
           )}
-          <span>{isFire ? "อัคคีภัย" : "ฝุ่น PM2.5"}</span>
+          <span>{isFire ? "ไฟไหม้" : "ฝุ่น PM2.5"}</span>
         </Badge>
         {article.aiEnriched && (
           <Badge
@@ -116,8 +116,8 @@ export function NewsDetailSheet({
         <div className="rounded-xl bg-caution-bg border border-caution-border p-3.5 flex items-start gap-2.5 text-sm text-caution">
           <AlertTriangle className="w-5 h-5 shrink-0 mt-0.5" aria-hidden="true" />
           <p className="leading-relaxed">
-            <strong>บันทึกเหตุการณ์ในอดีต (พ.ศ. {article.yearBe}):</strong>{" "}
-            ไม่ใช่เหตุการณ์ที่กำลังเกิดขึ้นขณะนี้ หากพบภาพหรือข้อความของเหตุการณ์นี้ถูกส่งต่อใน LINE กรุณาตรวจสอบวันที่เสมอ
+            <strong>ข่าวนี้เป็นเหตุการณ์เก่า (พ.ศ. {article.yearBe})</strong>{" "}
+            ไม่ได้เกิดขึ้นตอนนี้ ถ้ามีคนส่งภาพหรือข้อความนี้มาใน LINE ให้ดูวันที่ก่อนเชื่อหรือส่งต่อ
           </p>
         </div>
       )}
@@ -131,7 +131,7 @@ export function NewsDetailSheet({
       <div className="rounded-xl bg-monitor-bg border border-monitor-border p-4 space-y-1.5">
         <div className="text-sm font-bold text-monitor flex items-center gap-1.5">
           <ShieldCheck className="w-4 h-4 shrink-0" aria-hidden="true" />
-          <span>บทเรียนและแนวทางป้องกัน</span>
+          <span>สิ่งที่ควรทำ</span>
         </div>
         <p className="text-sm text-ink leading-relaxed">{article.safetyLessonTh}</p>
       </div>
@@ -146,7 +146,7 @@ export function NewsDetailSheet({
             className="flex-1 min-h-[48px] h-auto px-4 py-2.5 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground text-sm font-bold gap-2 cursor-pointer"
           >
             <Compass className="w-4 h-4 shrink-0" aria-hidden="true" />
-            <span>เช็กทิศทางลมพื้นที่นี้เทียบกับบ้าน</span>
+            <span>ควันจากที่นี่จะมาทางบ้านไหม</span>
           </Button>
         )}
 

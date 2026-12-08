@@ -295,7 +295,7 @@ export default function HotspotMapCanvas({
           ) : (
             <>
               <Unlock className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-              <span>ปลดล็อกเลื่อนแผนที่</span>
+              <span>แตะเพื่อเลื่อนแผนที่</span>
             </>
           )}
         </button>
@@ -311,16 +311,16 @@ export default function HotspotMapCanvas({
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <span className="inline-flex items-center gap-1.5 font-medium text-ink">
             <span className="w-2.5 h-2.5 rounded-full bg-[#DC2626] border border-[#991B1B] inline-block shrink-0" />
-            ล่าสุด &le; 6 ชม.
+            ไฟใหม่ (6 ชม.)
           </span>
           <span className="inline-flex items-center gap-1.5 font-medium text-ink">
             <span className="w-2.5 h-2.5 rounded-full bg-[#D97706] border border-[#92400E] inline-block shrink-0" />
-            ย้อนหลัง 6–24 ชม.
+            6–24 ชม. ก่อน
           </span>
           {homePlace && (
             <span className="inline-flex items-center gap-1.5 font-medium text-ink">
               <span className="w-2.5 h-2.5 rounded-full bg-shell inline-block shrink-0" />
-              ตำแหน่งบ้าน
+              บ้านคุณ
             </span>
           )}
         </div>

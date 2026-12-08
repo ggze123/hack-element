@@ -94,16 +94,16 @@ function useIsMobileViewport(): boolean {
 
 const TOOL_META: Record<Exclude<ActiveTool, null>, { title: string; subtitle: string }> = {
   wind: {
-    title: "วิดเจ็ตเช็กทิศทางลมและกรวยควัน",
-    subtitle: "คำนวณทิศลมจริงจาก Open-Meteo เทียบกับตำแหน่งบ้านของคุณ",
+    title: "เช็กทิศลมและควัน",
+    subtitle: "ดูว่าลมตอนนี้พัดควันไปทางไหน เทียบกับบ้านของคุณ",
   },
   firms: {
-    title: "จุดความร้อนดาวเทียม NASA FIRMS",
-    subtitle: "ข้อมูล VIIRS 24 ชม. จัดกลุ่มระดับอำเภอ ปลอดชื่อเอกชนและนิติบุคคล 100%",
+    title: "ไฟทั่วไทยจากดาวเทียม",
+    subtitle: "จุดที่ดาวเทียมเจอไฟใน 24 ชม. แยกตามอำเภอ ไม่ระบุชื่อบริษัทหรือเอกชน",
   },
   line_verify: {
-    title: "ตรวจข้อความข่าวส่งต่อจาก LINE",
-    subtitle: "สกัดเฉพาะพื้นที่และประเภทไฟในเครื่อง แล้วล้างข้อความต้นฉบับทันที",
+    title: "ตรวจข่าวไฟไหม้จาก LINE",
+    subtitle: "ดูว่าข่าวน่าเชื่อไหม และควันจะมาทางบ้านคุณหรือเปล่า",
   },
 };
 
@@ -162,7 +162,7 @@ export function ToolOverlaySheet({
         >
           <span className="inline-flex items-center gap-2">
             <MapIcon className="w-4 h-4 text-primary shrink-0" aria-hidden="true" />
-            <span>{mapExpanded ? "ซ่อนแผนที่ทิศลม" : "เปิดดูแผนที่ทิศลมและจุดความร้อน"}</span>
+            <span>{mapExpanded ? "ซ่อนแผนที่" : "ดูบนแผนที่"}</span>
           </span>
           {mapExpanded ? (
             <ChevronUp className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -193,9 +193,9 @@ export function ToolOverlaySheet({
           <AlertTriangle className="w-5 h-5 text-caution" aria-hidden="true" />
           <AlertDescription className="text-ink">
             <strong className="text-caution">
-              ลิงก์นี้ถูกแชร์เมื่อ {staleDeepLinkAgeHours} ชั่วโมงก่อน
+              ลิงก์นี้ส่งมาตั้งแต่ {staleDeepLinkAgeHours} ชั่วโมงก่อน
             </strong>{" "}
-            — ทิศลมด้านล่างเป็นข้อมูลล่าสุดขณะนี้ กรุณาตรวจสอบประกาศ ปภ. 1784 ควบคู่ด้วย
+            ทิศลมด้านล่างเป็นข้อมูลของตอนนี้ ไม่ใช่ตอนที่ส่งลิงก์ ดูประกาศจาก ปภ. 1784 ประกอบด้วย
           </AlertDescription>
         </Alert>
       )}
@@ -214,7 +214,7 @@ export function ToolOverlaySheet({
             <>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-xs font-bold text-ink-muted">
-                  กำลังเทียบจุดเกิดเหตุ: <strong className="text-ink">{incidentPlace.fullLabelTh}</strong>
+                  ที่เกิดเหตุ: <strong className="text-ink">{incidentPlace.fullLabelTh}</strong>
                 </span>
                 {homePlace && (
                   <Button
@@ -224,7 +224,7 @@ export function ToolOverlaySheet({
                     className="min-h-[38px] h-auto px-3 py-1.5 rounded-lg border-border bg-surface hover:bg-muted text-xs font-semibold text-ink gap-1.5 cursor-pointer"
                   >
                     <RotateCcw className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
-                    <span>กลับไปดูลมรอบบ้านฉัน</span>
+                    <span>กลับไปดูลมรอบบ้าน</span>
                   </Button>
                 )}
               </div>

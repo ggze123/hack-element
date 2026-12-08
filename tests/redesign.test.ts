@@ -56,14 +56,14 @@ describe("summarizeHomeRisk", () => {
   it("does not grade a level when wind data is missing", () => {
     const s = summarizeHomeRisk("DATA_UNAVAILABLE");
     expect(s.level).toBeNull();
-    expect(s.headline).toContain("ห้ามถือว่าปลอดภัย");
+    expect(s.headline).toContain("อย่าเพิ่งวางใจ");
   });
 
   it("does not show a low level when the satellite feed failed", () => {
     const s = summarizeHomeRisk("NO_NEARBY_HOTSPOT_DETECTED", { hotspotDataOk: false });
     expect(s.level).toBeNull();
     expect(s.tone).toBe("neutral");
-    expect(s.headline).toContain("ห้ามถือว่าปลอดภัย");
+    expect(s.headline).toContain("อย่าเพิ่งวางใจ");
     // A real downwind result still shows, even if the count came from an older load.
     expect(summarizeHomeRisk("DOWNWIND_HIGH_RISK", { hotspotDataOk: false }).level).toBe(4);
   });

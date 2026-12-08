@@ -14,7 +14,7 @@ const DynamicHotspotMapCanvas = dynamic(() => import("./HotspotMapCanvas"), {
   ssr: false,
   loading: () => (
     <Skeleton className="w-full h-[340px] sm:h-[380px] rounded-xl bg-muted border border-border flex items-center justify-center text-sm text-ink-muted">
-      กำลังโหลดแผนที่จุดความร้อน...
+      กำลังโหลดแผนที่...
     </Skeleton>
   ),
 });
@@ -55,8 +55,8 @@ export function LazyHotspotMap({
       <div className="p-4 rounded-xl bg-ground border border-border text-sm text-ink-muted leading-relaxed space-y-3">
         <p>
           {!cartoApiKey
-            ? "แผนที่พื้นหลังยังไม่เปิดใช้งาน (รอตั้งค่า Carto API Key) — สามารถสลับดูรายชื่ออำเภอที่พบจุดความร้อนได้ทันที"
-            : "แผนที่พื้นหลังไม่พร้อมใช้งานชั่วคราว — สามารถดูรายชื่ออำเภอที่พบจุดความร้อนได้ทันที"}
+            ? "ตอนนี้ยังเปิดแผนที่ไม่ได้ ดูเป็นรายชื่ออำเภอที่เจอไฟแทนได้"
+            : "แผนที่โหลดไม่ขึ้นชั่วคราว ดูเป็นรายชื่ออำเภอที่เจอไฟแทนได้"}
         </p>
         <div className="flex flex-wrap gap-2">
           {cartoApiKey && tileFailed && (

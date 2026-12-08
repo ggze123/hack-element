@@ -36,24 +36,24 @@ interface LazyPlumeMapProps {
 function getCoordSourceBadge(homePlace: GeoPlace): { label: string; className: string } {
   if (homePlace.coordSource === "pin") {
     return {
-      label: "หมุดที่คุณปักเอง",
+      label: "ตำแหน่งที่คุณปักเอง",
       className: "bg-monitor-bg text-monitor border-monitor-border",
     };
   }
   if (homePlace.coordSource === "gps") {
     if (homePlace.accuracyMeters && homePlace.accuracyMeters > 300) {
       return {
-        label: `พิกัดเครือข่าย (±${(homePlace.accuracyMeters / 1000).toFixed(1)} กม.)`,
+        label: `ตำแหน่งโดยประมาณ (คลาดได้ราว ${(homePlace.accuracyMeters / 1000).toFixed(1)} กม.)`,
         className: "bg-caution-bg text-caution border-caution-border",
       };
     }
     return {
-      label: "พิกัด GPS",
+      label: "ตำแหน่งจาก GPS",
       className: "bg-monitor-bg text-monitor border-monitor-border",
     };
   }
   return {
-    label: "พิกัดกลางอำเภอ (ย้ายหมุดได้)",
+    label: "จุดกลางอำเภอ (ลากหมุดไปที่บ้านจริงได้)",
     className: "bg-caution-bg text-caution border-caution-border",
   };
 }
@@ -88,7 +88,7 @@ export function LazyPlumeMap({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-base font-bold text-ink flex items-center gap-2">
           <MapIcon className="w-4 h-4 text-primary shrink-0" aria-hidden="true" />
-          <span>แผนที่ระยะห่างและกรวยทิศทางควัน</span>
+          <span>แผนที่: ควันลอยไปทางไหน ห่างบ้านเท่าไร</span>
         </h3>
         {coordBadge && (
           <Badge className={`h-auto px-2.5 py-0.5 text-xs font-semibold ${coordBadge.className}`}>
@@ -101,8 +101,8 @@ export function LazyPlumeMap({
         <div className="p-3.5 rounded-xl bg-ground border border-border text-sm text-ink-muted leading-relaxed flex flex-wrap items-center justify-between gap-3">
           <span>
             {!cartoApiKey
-              ? "แผนที่พื้นหลังยังไม่เปิดใช้งาน (รอตั้งค่า Carto API Key) — สามารถดูทิศทางควันและระยะห่างจากเข็มทิศด้านบนได้ครบถ้วน"
-              : "แผนที่พื้นหลังไม่พร้อมใช้งานชั่วคราว — ดูทิศควันจากเข็มทิศด้านบนได้ทันที"}
+              ? "ตอนนี้ยังเปิดแผนที่ไม่ได้ ดูทิศควันและระยะห่างจากลูกศรด้านบนได้เหมือนกัน"
+              : "แผนที่โหลดไม่ขึ้นชั่วคราว ดูทิศควันจากลูกศรด้านบนได้"}
           </span>
           {cartoApiKey && tileFailed && (
             <Button

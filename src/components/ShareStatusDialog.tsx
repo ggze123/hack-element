@@ -73,7 +73,7 @@ export function ShareStatusDialog({ open, onClose, data, placeName }: ShareStatu
       return;
     }
     handleDownload();
-    toast.info("อุปกรณ์นี้แชร์รูปตรงไม่ได้ บันทึกรูปไว้ให้แล้ว ส่งต่อในแชตได้เลย");
+    toast.info("เครื่องนี้แชร์รูปตรง ๆ ไม่ได้ เลยบันทึกรูปไว้ให้แล้ว ส่งต่อในแชตได้เลย");
   };
 
   const handleDownload = () => {
@@ -92,7 +92,7 @@ export function ShareStatusDialog({ open, onClose, data, placeName }: ShareStatu
         <DialogHeader className="text-left">
           <DialogTitle className="text-lg font-bold text-ink">แชร์สถานะรอบบ้าน</DialogTitle>
           <DialogDescription className="text-sm text-ink-muted">
-            ส่งให้ครอบครัวหรือเพื่อนบ้านในกลุ่มแชต รูปนี้สร้างในเครื่องคุณ ไม่ส่งขึ้นเซิร์ฟเวอร์
+            ส่งให้ครอบครัวหรือเพื่อนบ้านดูในแชต รูปนี้ทำขึ้นในเครื่องคุณเอง ไม่ได้ส่งไปเก็บที่ไหน
           </DialogDescription>
         </DialogHeader>
 
@@ -146,7 +146,7 @@ export function ShareStatusDialog({ open, onClose, data, placeName }: ShareStatu
               className="min-h-[46px] rounded-2xl bg-[#04883A] hover:bg-[#037030] text-white font-semibold text-sm inline-flex items-center justify-center gap-2 cursor-pointer transition-colors"
             >
               <MessageCircle className="w-4 h-4" aria-hidden="true" />
-              ส่งข้อความ LINE
+              ส่งทาง LINE
             </a>
           </div>
         </div>

@@ -46,7 +46,7 @@ export function ToolsMenu({
         <Button
           type="button"
           variant="outline"
-          aria-label="เปิดเมนูเครื่องมือและฟีเจอร์"
+          aria-label="เปิดเมนูเครื่องมือ"
           className="min-h-[44px] h-auto px-3 py-2 rounded-xl border-border bg-surface hover:bg-muted text-ink font-bold text-sm gap-1.5 cursor-pointer shrink-0"
         >
           <MoreVertical className="w-4 h-4 text-primary shrink-0" aria-hidden="true" />
@@ -56,14 +56,14 @@ export function ToolsMenu({
 
       <DropdownMenuContent align="end" className="w-80 p-2">
         <DropdownMenuGroup>
-          <DropdownMenuLabel>เครื่องมือสถานการณ์สด</DropdownMenuLabel>
+          <DropdownMenuLabel>เครื่องมือ</DropdownMenuLabel>
 
           <DropdownMenuItem onSelect={() => onOpenTool("wind")}>
             <Compass className="w-4 h-4 text-primary shrink-0" aria-hidden="true" />
             <div className="min-w-0 flex-1">
-              <div className="text-sm font-semibold text-ink">วิดเจ็ตเช็กทิศทางลมรอบบ้าน</div>
+              <div className="text-sm font-semibold text-ink">เช็กทิศลมรอบบ้าน</div>
               <div className="text-xs text-ink-muted truncate">
-                {windSummaryText ?? "ดูเข็มทิศทิศควัน + แผนที่"}
+                {windSummaryText ?? "ดูว่าควันลอยไปทางไหน พร้อมแผนที่"}
               </div>
             </div>
           </DropdownMenuItem>
@@ -71,8 +71,8 @@ export function ToolsMenu({
           <DropdownMenuItem onSelect={() => onOpenTool("firms")}>
             <Satellite className="w-4 h-4 text-primary shrink-0" aria-hidden="true" />
             <div className="min-w-0 flex-1">
-              <div className="text-sm font-semibold text-ink">จุดความร้อนดาวเทียม NASA FIRMS</div>
-              <div className="text-xs text-ink-muted">ติดตามจุดความร้อน 24 ชม. ระดับอำเภอ</div>
+              <div className="text-sm font-semibold text-ink">ไฟทั่วไทยจากดาวเทียม</div>
+              <div className="text-xs text-ink-muted">ดูว่าอำเภอไหนเจอไฟใน 24 ชม.</div>
             </div>
             {firmsOk && activeHotspotAreas > 0 && (
               <Badge className="h-auto px-2 py-0.5 text-xs font-bold bg-accent text-accent-foreground border border-primary/25 tabular-nums">
@@ -84,8 +84,8 @@ export function ToolsMenu({
           <DropdownMenuItem onSelect={() => onOpenTool("line_verify")}>
             <ClipboardPaste className="w-4 h-4 text-primary shrink-0" aria-hidden="true" />
             <div className="min-w-0 flex-1">
-              <div className="text-sm font-semibold text-ink">ตรวจข้อความข่าวส่งต่อจาก LINE</div>
-              <div className="text-xs text-ink-muted">เช็กสัญญาณข่าวลือ + สร้างลิงก์แชร์ครอบครัว</div>
+              <div className="text-sm font-semibold text-ink">ตรวจข่าวไฟไหม้ที่ได้ทาง LINE</div>
+              <div className="text-xs text-ink-muted">ดูว่าข่าวน่าเชื่อไหม แล้วแชร์ต่อให้ครอบครัว</div>
             </div>
           </DropdownMenuItem>
         </DropdownMenuGroup>
@@ -93,14 +93,14 @@ export function ToolsMenu({
         <DropdownMenuSeparator />
 
         <DropdownMenuGroup>
-          <DropdownMenuLabel>พื้นที่บ้านและสายด่วนฉุกเฉิน</DropdownMenuLabel>
+          <DropdownMenuLabel>บ้านและเบอร์ฉุกเฉิน</DropdownMenuLabel>
 
           <DropdownMenuItem onSelect={onOpenHomePicker}>
             <MapPin className="w-4 h-4 text-monitor shrink-0" aria-hidden="true" />
             <div className="min-w-0 flex-1">
-              <div className="text-sm font-semibold text-ink">ตั้งค่า / เปลี่ยนพื้นที่บ้าน</div>
+              <div className="text-sm font-semibold text-ink">เลือก หรือเปลี่ยนบ้าน</div>
               <div className="text-xs text-ink-muted truncate">
-                {homePlace ? `กำลังใช้: ${homePlace.nameTh}` : "ยังไม่ตั้งค่า (เลือกได้ 928 อำเภอ)"}
+                {homePlace ? `ตอนนี้: ${homePlace.nameTh}` : "ยังไม่ได้เลือก"}
               </div>
             </div>
           </DropdownMenuItem>
@@ -109,8 +109,8 @@ export function ToolsMenu({
             <a href="tel:199">
               <Phone className="w-4 h-4 shrink-0" aria-hidden="true" />
               <div className="min-w-0 flex-1">
-                <div className="text-sm font-bold tabular-nums">สายด่วนฉุกเฉิน 199 · 1784 · 1669</div>
-                <div className="text-xs text-ink-muted">แตะเพื่อโทรแจ้งเหตุเพลิงไหม้ 199 ทันที</div>
+                <div className="text-sm font-bold tabular-nums">เบอร์ฉุกเฉิน 199 · 1784 · 1669</div>
+                <div className="text-xs text-ink-muted">แตะเพื่อโทรแจ้งไฟไหม้ 199</div>
               </div>
             </a>
           </DropdownMenuItem>

@@ -54,7 +54,7 @@ export function Pm25TrendChart({
   if (!history?.ok || history.points.length < 2) {
     return (
       <section className="bg-surface border border-border rounded-3xl p-4 sm:p-5">
-        <h2 className="text-base font-bold text-ink">PM2.5 รอบบ้าน 24 ชม.</h2>
+        <h2 className="text-base font-bold text-ink">ฝุ่น PM2.5 รอบบ้าน ย้อนหลัง 24 ชม.</h2>
         <p className="mt-1 text-sm text-ink-muted">ยังโหลดข้อมูลย้อนหลังไม่ได้ ลองเปิดหน้านี้ใหม่อีกครั้ง</p>
       </section>
     );
@@ -75,14 +75,14 @@ export function Pm25TrendChart({
   const bandsPresent = Array.from(new Set(values.map(pm25Band)));
   const midIndex = Math.floor(points.length / 2);
 
-  const summary = `PM2.5 ตอนนี้ ${Math.round(latest.pm25)} ไมโครกรัมต่อลูกบาศก์เมตร (${PM25_BAND_LABEL[pm25Band(latest.pm25)]}) สูงสุดใน 24 ชั่วโมง ${Math.round(peak.pm25)} เวลา ${hourLabel(peak.iso)} แนวโน้ม${trendText}`;
+  const summary = `ฝุ่น PM2.5 ตอนนี้ ${Math.round(latest.pm25)} ไมโครกรัมต่อลูกบาศก์เมตร (${PM25_BAND_LABEL[pm25Band(latest.pm25)]}) สูงสุดใน 24 ชั่วโมง ${Math.round(peak.pm25)} เวลา ${hourLabel(peak.iso)} แนวโน้ม${trendText}`;
 
   return (
     <section aria-labelledby="pm25-trend-heading" className="bg-surface border border-border rounded-3xl p-4 sm:p-5">
       <div className="flex items-start justify-between gap-3">
         <div>
           <h2 id="pm25-trend-heading" className="text-base font-bold text-ink">
-            PM2.5 รอบบ้าน 24 ชม.
+            ฝุ่น PM2.5 รอบบ้าน ย้อนหลัง 24 ชม.
           </h2>
           <p className="text-sm text-ink-muted">
             ตอนนี้{" "}
@@ -129,7 +129,7 @@ export function Pm25TrendChart({
           strokeDasharray="5 4"
         />
         <text x={2} y={thresholdY - 4} fontSize={10} className="fill-danger">
-          เกณฑ์ {PM25_STANDARD_UGM3}
+          ค่ามาตรฐาน {PM25_STANDARD_UGM3}
         </text>
         <text x={0} y={H - 4} fontSize={10} className="fill-ink-muted">
           {hourLabel(first.iso)}
@@ -149,7 +149,7 @@ export function Pm25TrendChart({
             {PM25_BAND_LABEL[band]}
           </span>
         ))}
-        <span className="ml-auto">ค่าประมาณจากแบบจำลอง Open-Meteo</span>
+        <span className="ml-auto">เป็นค่าคาดการณ์ ไม่ใช่ค่าจากเครื่องวัด</span>
       </div>
     </section>
   );

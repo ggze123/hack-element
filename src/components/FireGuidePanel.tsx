@@ -33,7 +33,7 @@ interface FireGuidePanelProps {
 const RESPONSE_TABS: readonly { id: FireType; label: string }[] = [
   { id: "chemical_industrial", label: "โรงงาน / สารเคมี" },
   { id: "wildfire_open_burn", label: "ไฟป่า / ฝุ่น PM2.5" },
-  { id: "ambiguous_precautionary", label: "ทั่วไป / ยังไม่ทราบชนิด" },
+  { id: "ambiguous_precautionary", label: "ไม่รู้ว่าไฟอะไร" },
 ];
 
 export function FireGuidePanel({
@@ -71,7 +71,7 @@ export function FireGuidePanel({
         <div className="rounded-xl border border-border overflow-hidden">
           <div className="px-4 py-2.5 bg-ground border-b border-border flex items-center justify-between gap-2">
             <h2 className="text-sm font-bold text-ink">
-              จำแนกประเภทอัคคีภัยและลักษณะควันที่พบบ่อยในประเทศไทย
+              ไฟไหม้ที่เจอบ่อยในไทย และควันแต่ละแบบอันตรายอย่างไร
             </h2>
           </div>
 
@@ -80,10 +80,10 @@ export function FireGuidePanel({
             <table className="w-full text-left border-collapse text-sm">
               <thead>
                 <tr className="border-b border-border bg-ground/60 text-xs font-bold text-ink-muted">
-                  <th className="py-2.5 px-4">ประเภทเหตุ</th>
-                  <th className="py-2.5 px-4">สาเหตุหลัก</th>
-                  <th className="py-2.5 px-4">ความเสี่ยงจากควัน/ฝุ่น</th>
-                  <th className="py-2.5 px-4 text-right">แนวทาง</th>
+                  <th className="py-2.5 px-4">ไฟแบบไหน</th>
+                  <th className="py-2.5 px-4">มักเกิดจาก</th>
+                  <th className="py-2.5 px-4">ควันอันตรายอย่างไร</th>
+                  <th className="py-2.5 px-4 text-right">ทำอย่างไร</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
@@ -124,10 +124,10 @@ export function FireGuidePanel({
                   </button>
                 </div>
                 <p className="text-sm text-ink-muted leading-relaxed">
-                  <strong className="text-ink">สาเหตุ:</strong> {row.causeTh}
+                  <strong className="text-ink">มักเกิดจาก:</strong> {row.causeTh}
                 </p>
                 <p className="text-sm text-ink leading-relaxed">
-                  <strong className="text-ink">ควัน/ฝุ่น:</strong> {row.smokeRiskTh}
+                  <strong className="text-ink">อันตรายจากควัน:</strong> {row.smokeRiskTh}
                 </p>
               </li>
             ))}
@@ -149,17 +149,17 @@ export function FireGuidePanel({
         <div className="space-y-2">
           <h2 className="text-xl sm:text-2xl font-bold text-ink flex items-center gap-2">
             <ShieldCheck className="w-6 h-6 text-primary shrink-0" aria-hidden="true" />
-            <span>วิธีรับมือหากอยู่ในสถานการณ์</span>
+            <span>ถ้าเจอไฟหรือควัน ทำอย่างไร</span>
           </h2>
           <p className="max-w-[68ch] text-base text-ink-muted leading-relaxed">
-            เลือกประเภทเหตุการณ์ที่ใกล้เคียงเพื่อดูขั้นตอนปฏิบัติตัวเร่งด่วน 1-2-3 และข้อควรระวังเรื่องหน้ากาก
+            เลือกแบบที่ใกล้เคียงที่สุด แล้วทำตาม 3 ขั้นนี้ พร้อมดูว่าหน้ากากช่วยได้แค่ไหน
           </p>
         </div>
 
         {/* Segmented Fire Type Switcher */}
         <div
           role="group"
-          aria-label="เลือกประเภทสถานการณ์อัคคีภัย"
+          aria-label="เลือกประเภทไฟ"
           className="grid grid-cols-1 sm:grid-cols-3 gap-1.5 p-1.5 rounded-xl bg-surface-muted border border-border"
         >
           {RESPONSE_TABS.map((tab) => {
@@ -195,13 +195,13 @@ export function FireGuidePanel({
           </ol>
 
           <div className="px-4 py-3 rounded-xl bg-accent border border-primary/25 text-sm font-semibold text-accent-foreground">
-            เรื่องหน้ากาก: {playbook.maskGuidanceTh}
+            หน้ากากช่วยได้แค่ไหน: {playbook.maskGuidanceTh}
           </div>
         </div>
 
         {/* Preparedness Checklist */}
         <div className="pt-4 border-t border-border space-y-2.5">
-          <h3 className="text-base font-bold text-ink">การเตรียมความพร้อมล่วงหน้าในบ้าน</h3>
+          <h3 className="text-base font-bold text-ink">เตรียมไว้ก่อนเกิดเหตุ</h3>
           <ul className="space-y-2">
             {PREPAREDNESS_CHECKLIST.map((item, idx) => (
               <li key={idx} className="flex items-start gap-2.5 text-sm sm:text-base text-ink-muted leading-relaxed">
@@ -215,7 +215,7 @@ export function FireGuidePanel({
         {/* Emergency Tap-to-Call Bar */}
         <div className="pt-4 border-t border-border space-y-2">
           <div className="text-xs font-bold text-ink-muted">
-            สายด่วนฉุกเฉิน (กดโทรออกได้ทันที):
+            เบอร์ฉุกเฉิน (แตะเพื่อโทรได้เลย):
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
             {EMERGENCY_CONTACTS.map((contact) => (
@@ -234,7 +234,7 @@ export function FireGuidePanel({
 
       {/* Compact 1-Row Live Wind Micro-Bar */}
       <section
-        aria-label="สรุปทิศลมรอบบ้านโดยย่อ"
+        aria-label="ลมรอบบ้านตอนนี้"
         className="bg-surface border border-border rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
       >
         <div className="flex items-start gap-3 min-w-0">
@@ -244,20 +244,20 @@ export function FireGuidePanel({
           <div className="min-w-0 space-y-0.5">
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-sm font-bold text-ink">
-                {homePlace ? `ทิศทางลมรอบ ${homePlace.nameTh}` : "วิดเจ็ตเช็กทิศทางลมรอบบ้าน"}
+                {homePlace ? `ลมรอบ ${homePlace.nameTh} ตอนนี้` : "เช็กลมรอบบ้าน"}
               </span>
               {homePlace && homeAmbientAssessment.plumeDirectionTh && (
                 <Badge className="h-auto px-2 py-0.5 text-xs font-semibold bg-monitor-bg text-monitor border border-monitor-border tabular-nums">
-                  ไปทิศ{homeAmbientAssessment.plumeDirectionTh} ·{" "}
+                  ควันลอยไปทิศ{homeAmbientAssessment.plumeDirectionTh} ·{" "}
                   {homeAmbientAssessment.windSpeedKmh?.toFixed(1) ?? "-"} กม./ชม.
                 </Badge>
               )}
             </div>
             <p className="text-xs text-ink-muted leading-relaxed">
               {!homePlace
-                ? "ยังไม่ได้ตั้งค่าพื้นที่บ้าน — ตั้งค่าเพื่อเช็กทิศควันและฝุ่นได้ทันที"
+                ? "ยังไม่ได้เลือกบ้าน เลือกก่อนแล้วจะเห็นว่าควันลอยไปทางไหน"
                 : windLoading
-                  ? "กำลังดึงความเร็วลมและทิศทางลมล่าสุด..."
+                  ? "กำลังโหลดข้อมูลลม..."
                   : homeAmbientAssessment.reasonTh}
             </p>
           </div>
@@ -271,7 +271,7 @@ export function FireGuidePanel({
               onClick={onOpenHomePicker}
               className="min-h-[44px] h-auto px-3.5 py-2 rounded-xl border-border bg-surface hover:bg-muted text-sm font-semibold text-ink cursor-pointer"
             >
-              ตั้งพื้นที่บ้าน
+              เลือกบ้าน
             </Button>
           )}
           <Button
@@ -280,7 +280,7 @@ export function FireGuidePanel({
             className="w-full sm:w-auto min-h-[44px] h-auto px-4 py-2 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground text-sm font-bold gap-1.5 cursor-pointer"
           >
             <Compass className="w-4 h-4 shrink-0" aria-hidden="true" />
-            <span>เปิดวิดเจ็ตเช็กทิศทางลม</span>
+            <span>ดูทิศลมแบบละเอียด</span>
           </Button>
         </div>
       </section>

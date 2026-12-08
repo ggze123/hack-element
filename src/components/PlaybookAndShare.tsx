@@ -92,11 +92,11 @@ export function PlaybookAndShare({
     const ok = await copyTextWithFallback(shareData.text);
     if (ok) {
       setCopied(true);
-      toast.success("คัดลอกข้อความสรุปเข้า LINE แล้ว");
+      toast.success("คัดลอกข้อความแล้ว วางใน LINE ได้เลย");
       if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
       copyTimerRef.current = setTimeout(() => setCopied(false), 2500);
     } else {
-      toast.error("คัดลอกอัตโนมัติไม่สำเร็จ กรุณาคัดลอกจากกล่องด้านล่าง");
+      toast.error("คัดลอกไม่สำเร็จ กดค้างที่ข้อความด้านล่างเพื่อคัดลอกเอง");
     }
   };
 
@@ -112,14 +112,14 @@ export function PlaybookAndShare({
 
         {fireType === "ambiguous_precautionary" && (
           <div className="px-3 py-2 rounded-xl bg-caution-bg border border-caution-border text-xs font-semibold text-caution">
-            กำลังใช้แนวทางระวังขั้นสูงสุด (ยังไม่ทราบชนิดไฟ) — แตะเลือกด้านล่างเมื่อยืนยันชนิดไฟแล้ว
+            ตอนนี้ยังไม่รู้ว่าไฟอะไร จึงแนะนำแบบระวังสูงสุดไว้ก่อน ถ้ารู้แล้ว แตะเลือกด้านล่าง
           </div>
         )}
 
         {/* 1-Tap Switcher: Chemical/Industrial <-> Wildfire/Open Burn */}
         <div
           role="group"
-          aria-label="สลับประเภทไฟใน 1 แตะ"
+          aria-label="เลือกประเภทไฟ"
           className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-surface-muted border border-border"
         >
           {(
@@ -132,7 +132,7 @@ export function PlaybookAndShare({
               },
               {
                 id: "wildfire_open_burn",
-                label: "ไฟป่า / เผาโล่ง",
+                label: "ไฟป่า / การเผา",
                 active: fireType === "wildfire_open_burn",
                 activeCls: "bg-[#1F6B45] text-white",
               },
@@ -183,14 +183,14 @@ export function PlaybookAndShare({
           </Accordion>
 
           <div className="px-3.5 py-2.5 rounded-xl bg-accent border border-primary/25 text-xs font-semibold text-accent-foreground">
-            เรื่องหน้ากาก: {playbook.maskGuidanceTh}
+            หน้ากากช่วยได้แค่ไหน: {playbook.maskGuidanceTh}
           </div>
         </div>
 
         {/* Emergency Tap-to-Call Buttons */}
         <div className="space-y-2">
           <div className="text-xs font-semibold text-ink-muted">
-            สายด่วนฉุกเฉิน (กดโทรออกได้ทันที):
+            เบอร์ฉุกเฉิน (แตะเพื่อโทรได้เลย):
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
             {EMERGENCY_CONTACTS.map((contact) => (
@@ -214,7 +214,7 @@ export function PlaybookAndShare({
             แชร์สรุปเข้ากลุ่ม LINE ครอบครัว
           </h3>
           <p className="text-xs text-ink-muted">
-            กำลังโหลดทิศลมล่าสุดเพื่อสร้างข้อความแชร์ที่แม่นยำ...
+            กำลังโหลดข้อมูลลม เพื่อเตรียมข้อความแชร์...
           </p>
         </Card>
       ) : (
@@ -222,10 +222,10 @@ export function PlaybookAndShare({
           <Card className="bg-surface border border-border rounded-2xl p-4 sm:p-5 gap-3 ring-0">
             <div>
               <h3 className="text-base font-bold text-ink">
-                แชร์สรุปเข้ากลุ่ม LINE ครอบครัว (ญาติเปิดลิงก์เช็กบ้านตัวเองได้ทันที)
+                ส่งเตือนครอบครัวทาง LINE (ญาติเปิดลิงก์แล้วเช็กบ้านตัวเองได้)
               </h3>
               <p className="mt-1 text-xs text-ink-muted">
-                ข้อความสร้างจากเทมเพลตมาตรฐานเท่านั้น ไม่ระบุชื่อเอกชนและไม่ส่งพิกัดบ้านของคุณไปในลิงก์
+                ข้อความนี้ไม่มีที่อยู่บ้านของคุณ และไม่ระบุชื่อบริษัทหรือเอกชน
               </p>
             </div>
 
@@ -237,7 +237,7 @@ export function PlaybookAndShare({
                 className="min-h-[48px] px-4 py-2.5 rounded-xl bg-[#04883A] hover:bg-[#037030] text-white font-bold text-sm inline-flex items-center justify-center gap-2 transition-colors"
               >
                 <Send className="w-4 h-4 shrink-0" aria-hidden="true" />
-                <span>แชร์สรุปเข้ากลุ่ม LINE</span>
+                <span>ส่งทาง LINE</span>
               </a>
 
               <Button
@@ -254,7 +254,7 @@ export function PlaybookAndShare({
                 ) : (
                   <>
                     <Copy className="w-4 h-4 shrink-0" aria-hidden="true" />
-                    <span>คัดลอกข้อความสำรอง</span>
+                    <span>คัดลอกข้อความ</span>
                   </>
                 )}
               </Button>

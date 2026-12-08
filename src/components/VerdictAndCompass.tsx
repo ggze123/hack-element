@@ -40,8 +40,8 @@ function getStateVisual(state: PlumeExposureState, mode: "home_ambient" | "incid
       return {
         containerClass: "bg-danger-bg border-danger-border",
         badgeClass: "bg-[#A8231A] text-white border-transparent",
-        badgeText: "ความเสี่ยงสูง · อยู่ใต้ลม",
-        headline: "บ้านคุณอยู่ใต้ลม — ควันพัดเข้าหา",
+        badgeText: "ความเสี่ยงสูง",
+        headline: "ลมกำลังพัดควันมาทางบ้านคุณ",
         compassStroke: "#F87171",
         compassFill: "rgba(239, 68, 68, 0.28)",
         Icon: AlertOctagon,
@@ -50,8 +50,8 @@ function getStateVisual(state: PlumeExposureState, mode: "home_ambient" | "incid
       return {
         containerClass: "bg-caution-bg border-caution-border",
         badgeClass: "bg-[#9A560C] text-white border-transparent",
-        badgeText: "เฝ้าระวังพิเศษ · ลมอ่อน/ระยะใกล้",
-        headline: "ควันมีโอกาสลอยขังรอบทิศ",
+        badgeText: "ระวังมาก",
+        headline: "ควันอาจลอยค้างอยู่รอบ ๆ ได้ทุกทิศ",
         compassStroke: "#FBBF24",
         compassFill: "rgba(245, 158, 11, 0.24)",
         Icon: AlertTriangle,
@@ -60,8 +60,8 @@ function getStateVisual(state: PlumeExposureState, mode: "home_ambient" | "incid
       return {
         containerClass: "bg-caution-bg border-caution-border",
         badgeClass: "bg-[#9A560C] text-white border-transparent",
-        badgeText: "ข้อมูลลมขัดข้อง",
-        headline: "โหลดทิศลมไม่สำเร็จ — ห้ามถือว่าปลอดภัย",
+        badgeText: "โหลดข้อมูลลมไม่ได้",
+        headline: "ยังบอกไม่ได้ว่าควันไปทางไหน อย่าเพิ่งวางใจ",
         compassStroke: "#FBBF24",
         compassFill: "rgba(245, 158, 11, 0.18)",
         Icon: AlertTriangle,
@@ -70,8 +70,8 @@ function getStateVisual(state: PlumeExposureState, mode: "home_ambient" | "incid
       return {
         containerClass: "bg-monitor-bg border-monitor-border",
         badgeClass: "bg-[#1F6B45] text-white border-transparent",
-        badgeText: "คนละฝั่งแนวลมหลัก",
-        headline: "ขณะนี้อยู่เหนือลม — ยังต้องเฝ้าระวัง",
+        badgeText: "เฝ้าระวัง",
+        headline: "ตอนนี้ลมพัดควันไปทางอื่น แต่ยังต้องระวัง",
         compassStroke: "#2DD4BF",
         compassFill: "rgba(20, 184, 166, 0.24)",
         Icon: Compass,
@@ -80,8 +80,8 @@ function getStateVisual(state: PlumeExposureState, mode: "home_ambient" | "incid
       return {
         containerClass: "bg-surface border-border",
         badgeClass: "bg-ink text-ground border-transparent",
-        badgeText: "อยู่นอกรัศมีเฝ้าระวังหลัก",
-        headline: "จุดเกิดเหตุอยู่ไกล — ติดตามแนวโน้มทิศลม",
+        badgeText: "อยู่ไกล",
+        headline: "ที่เกิดเหตุอยู่ไกลบ้าน แต่ติดตามทิศลมไว้",
         compassStroke: "#94A3B8",
         compassFill: "rgba(148, 163, 184, 0.20)",
         Icon: Info,
@@ -90,8 +90,8 @@ function getStateVisual(state: PlumeExposureState, mode: "home_ambient" | "incid
       return {
         containerClass: "bg-monitor-bg border-monitor-border",
         badgeClass: "bg-[#1F6B45] text-white border-transparent",
-        badgeText: mode === "home_ambient" ? "เฝ้าระวังรอบบ้าน" : "รอจุดอ้างอิง",
-        headline: "ยังไม่พบจุดความร้อนดาวเทียม 6 ชม. รอบบ้าน",
+        badgeText: mode === "home_ambient" ? "เฝ้าระวังรอบบ้าน" : "ยังไม่ได้เลือกที่เกิดเหตุ",
+        headline: "ดาวเทียมยังไม่เจอไฟใกล้บ้านใน 6 ชม.",
         compassStroke: "#2DD4BF",
         compassFill: "rgba(20, 184, 166, 0.24)",
         Icon: Wind,
@@ -100,8 +100,8 @@ function getStateVisual(state: PlumeExposureState, mode: "home_ambient" | "incid
       return {
         containerClass: "bg-caution-bg border-caution-border",
         badgeClass: "bg-[#9A560C] text-white border-transparent",
-        badgeText: "ยังไม่ทราบระยะจากบ้านคุณ",
-        headline: "แสดงทิศควันจุดเกิดเหตุ — กรุณาเลือกพื้นที่บ้านด้านบน",
+        badgeText: "ยังไม่รู้ว่าห่างบ้านเท่าไร",
+        headline: "เห็นทิศควันแล้ว เลือกบ้านของคุณด้านบนเพื่อเทียบ",
         compassStroke: "#FBBF24",
         compassFill: "rgba(245, 158, 11, 0.24)",
         Icon: Compass,
@@ -190,7 +190,7 @@ export function VerdictAndCompass({
             className="h-auto px-2.5 py-0.5 text-xs font-medium bg-surface/80 border-border text-ink-muted gap-1 whitespace-normal text-left"
           >
             <MapPin className="w-3 h-3 shrink-0" aria-hidden="true" />
-            <span>พิกัดกลางอำเภอโดยประมาณ</span>
+            <span>ใช้จุดกลางอำเภอ (ค่าประมาณ)</span>
           </Badge>
         )}
       </div>
@@ -210,8 +210,8 @@ export function VerdictAndCompass({
             className="w-24 h-24 sm:w-28 sm:h-28 rounded-full bg-shell border border-shell-soft flex items-center justify-center"
             aria-label={
               hasBearing && assessment.plumeDirectionTh
-                ? `เข็มทิศชี้ทิศควันพัดไปทางทิศ${assessment.plumeDirectionTh}`
-                : "เข็มทิศทิศควัน"
+                ? `ลูกศรชี้ทางที่ควันลอยไป: ทิศ${assessment.plumeDirectionTh}`
+                : "ลูกศรบอกทางที่ควันลอยไป"
             }
           >
             <svg viewBox="0 0 112 112" className="w-full h-full" role="img" aria-hidden="true">
@@ -288,7 +288,7 @@ export function VerdictAndCompass({
       {/* Compact Numeric Readout Strip */}
       <div className="pt-2.5 border-t border-black/10 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-sm text-ink tabular-nums">
         <div>
-          <span className="text-ink-muted">ควันไปทาง: </span>
+          <span className="text-ink-muted">ควันลอยไปทาง </span>
           <strong className="font-bold">
             {assessment.plumeDirectionTh
               ? `ทิศ${assessment.plumeDirectionTh} (${Math.round(assessment.plumeBearingDeg ?? 0)}°)`
@@ -296,23 +296,23 @@ export function VerdictAndCompass({
           </strong>
         </div>
         <div>
-          <span className="text-ink-muted">ความเร็วลม: </span>
+          <span className="text-ink-muted">ลมแรง </span>
           <strong className="font-bold">
             {assessment.windSpeedKmh !== null ? `${assessment.windSpeedKmh.toFixed(1)} กม./ชม.` : "-"}
           </strong>
         </div>
         {assessment.distanceKm !== null && (
           <div>
-            <span className="text-ink-muted">ระยะห่าง: </span>
+            <span className="text-ink-muted">ห่างบ้าน </span>
             <strong className="font-bold">~{assessment.distanceKm.toFixed(1)} กม.</strong>
           </div>
         )}
         <div className="text-xs text-ink-muted ml-auto">
-          อัปเดตลม {formatBangkokTime(windObservedAtIso)}
+          ข้อมูลลมเมื่อ {formatBangkokTime(windObservedAtIso)}
           {incidentPlace && homePlace
             ? ` · ${incidentPlace.nameTh} -> ${homePlace.nameTh}`
             : incidentPlace
-              ? ` · พิกัด ${incidentPlace.nameTh}`
+              ? ` · ที่เกิดเหตุ ${incidentPlace.nameTh}`
               : ""}
         </div>
       </div>

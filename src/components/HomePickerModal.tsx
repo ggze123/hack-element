@@ -146,7 +146,7 @@ export function HomePickerModal({
   const handleUseGps = () => {
     setGpsStatus(null);
     if (typeof navigator === "undefined" || !navigator.geolocation) {
-      setGpsStatus("อุปกรณ์นี้ไม่รองรับ GPS — กรุณาพิมพ์ชื่ออำเภอหรือรหัสไปรษณีย์แทน");
+      setGpsStatus("เครื่องนี้หาตำแหน่งไม่ได้ พิมพ์ชื่ออำเภอหรือรหัสไปรษณีย์แทนได้เลย");
       return;
     }
 
@@ -156,7 +156,7 @@ export function HomePickerModal({
         setGpsBusy(false);
         const nearest = findNearestPlace(pos.coords.latitude, pos.coords.longitude, 50, geo);
         if (!nearest) {
-          setGpsStatus("พิกัดอยู่นอกพื้นที่ให้บริการในประเทศไทย — กรุณาเลือกอำเภอด้วยตนเอง");
+          setGpsStatus("ตำแหน่งของคุณอยู่นอกประเทศไทย เลือกอำเภอเองด้านล่างได้เลย");
           return;
         }
         const exactHome =
@@ -171,7 +171,7 @@ export function HomePickerModal({
       },
       () => {
         setGpsBusy(false);
-        setGpsStatus("ไม่ได้รับอนุญาตให้เข้าถึงตำแหน่ง — กรุณาพิมพ์ชื่ออำเภอหรือรหัสไปรษณีย์ด้านล่าง");
+        setGpsStatus("ยังไม่ได้อนุญาตให้ใช้ตำแหน่ง พิมพ์ชื่ออำเภอหรือรหัสไปรษณีย์ด้านล่างแทนได้");
       },
       { enableHighAccuracy: true, timeout: 10000, maximumAge: 15000 }
     );
@@ -179,8 +179,8 @@ export function HomePickerModal({
 
   const modalTitle =
     mode === "compact_banner"
-      ? "ตั้งค่าพื้นที่บ้านของคุณเพื่อเทียบทิศลม"
-      : "เลือกพื้นที่บ้านหรือจุดที่ต้องการเฝ้าระวัง";
+      ? "บ้านของคุณอยู่ที่ไหน"
+      : "บ้านของคุณอยู่ที่ไหน";
 
   const pickerControls = (
     <div className="min-w-0 space-y-4">
@@ -192,7 +192,7 @@ export function HomePickerModal({
           className="w-full min-h-[46px] px-4 py-2.5 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground font-semibold text-sm gap-2 cursor-pointer"
         >
           <Crosshair className="w-4 h-4 shrink-0" aria-hidden="true" />
-          <span>{gpsBusy ? "กำลังหาอำเภอใกล้พิกัด..." : "ใช้ตำแหน่ง GPS ตอนนี้ (หาอำเภออัตโนมัติ)"}</span>
+          <span>{gpsBusy ? "กำลังหาตำแหน่งของคุณ..." : "ใช้ตำแหน่งที่ฉันอยู่ตอนนี้"}</span>
         </Button>
 
         {gpsStatus && (
@@ -233,7 +233,7 @@ export function HomePickerModal({
               {query.trim().length > 0 ? (
                 <CommandList className="max-h-64">
                   <CommandEmpty className="px-4 py-3 text-sm text-ink-muted text-left">
-                    ไม่พบพื้นที่นี้ ลองพิมพ์แค่ชื่ออำเภอ หรือรหัสไปรษณีย์ 5 หลัก
+                    ไม่เจอชื่อนี้ ลองพิมพ์แค่ชื่ออำเภอ หรือรหัสไปรษณีย์ 5 หลัก
                   </CommandEmpty>
                   {results.length > 0 && (
                     <CommandGroup heading="ผลการค้นหา" className="p-1.5">
@@ -287,7 +287,7 @@ export function HomePickerModal({
         ) : (
           <div className="relative min-w-0">
             <label htmlFor="home-place-search" className="block text-sm font-semibold text-ink mb-1.5">
-              หรือพิมพ์ชื่ออำเภอ / เขต กทม. / โซนนิคม / รหัสไปรษณีย์ 5 หลัก
+              หรือพิมพ์ชื่ออำเภอ เขต หรือรหัสไปรษณีย์
             </label>
             <div className="relative flex items-center">
               <Search className="w-4 h-4 text-ink-muted absolute left-3.5 pointer-events-none" aria-hidden="true" />
@@ -297,7 +297,7 @@ export function HomePickerModal({
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 autoComplete="off"
-                placeholder="เช่น บางพลี, มาบตาพุด, แม่ริม หรือ 10540"
+                placeholder="เช่น แม่ริม หรือ 10540"
                 className="w-full min-h-[46px] pl-10 pr-10 py-2.5 rounded-xl bg-surface border border-border text-base text-ink placeholder:text-ink-muted outline-none! focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/25"
               />
               {query && (
@@ -316,7 +316,7 @@ export function HomePickerModal({
               <div className="mt-2 rounded-xl border border-border bg-surface overflow-hidden">
                 {results.length === 0 ? (
                   <div className="px-4 py-3 text-sm text-ink-muted">
-                    ไม่พบพื้นที่ที่ตรงกับคำค้น ลองพิมพ์เฉพาะชื่ออำเภอหรือรหัสไปรษณีย์ 5 หลัก
+                    ไม่เจอชื่อนี้ ลองพิมพ์แค่ชื่ออำเภอ หรือรหัสไปรษณีย์ 5 หลัก
                   </div>
                 ) : (
                   <ul className="divide-y divide-border" aria-label="ผลค้นหาพื้นที่">
@@ -335,7 +335,7 @@ export function HomePickerModal({
                               </div>
                               <div className="text-xs text-ink-muted tabular-nums">
                                 รหัสไปรษณีย์ {place.zip} ·{" "}
-                                {place.level === "alias" ? "จุดพื้นที่เฉพาะ" : "จุดกลางอำเภอ"}
+                                {place.level === "alias" ? "ย่านในอำเภอ" : "กลางอำเภอ"}
                               </div>
                             </div>
                             <Badge
@@ -361,7 +361,7 @@ export function HomePickerModal({
 
       {/* Quick-Pick Popular Zones */}
       <div className="min-w-0 space-y-2">
-        <div className="text-xs font-semibold text-ink-muted">พื้นที่เฝ้าระวังยอดนิยม (แตะเพื่อเริ่มทันที)</div>
+        <div className="text-xs font-semibold text-ink-muted">พื้นที่ที่คนเลือกบ่อย (แตะเพื่อเลือกได้เลย)</div>
         <div className="flex flex-wrap gap-2">
           {starterPlaces.map((place) => (
             <Button
@@ -386,7 +386,7 @@ export function HomePickerModal({
             onClick={onClearHome}
             className="min-h-[44px] h-auto px-3 py-2 rounded-xl text-xs font-semibold text-ink-muted hover:text-danger hover:bg-danger-bg cursor-pointer"
           >
-            ล้างพื้นที่บ้านที่บันทึกไว้ในเครื่อง
+            ลบบ้านที่บันทึกไว้ในเครื่องนี้
           </Button>
         </div>
       )}
@@ -408,7 +408,7 @@ export function HomePickerModal({
               <div className="min-w-0 flex-1 space-y-1">
                 <DrawerTitle className="text-lg font-bold text-ink">{modalTitle}</DrawerTitle>
                 <DrawerDescription className="text-sm text-ink-muted leading-relaxed">
-                  เก็บข้อมูลเฉพาะในเครื่องของคุณ (Zero-Login) ไม่ส่งพิกัดบ้านขึ้นเซิร์ฟเวอร์
+                  ไม่ต้องสมัคร ที่อยู่บ้านเก็บไว้ในเครื่องนี้เท่านั้น ไม่ส่งไปที่อื่น
                 </DrawerDescription>
               </div>
               {onClose && (
@@ -417,7 +417,7 @@ export function HomePickerModal({
                     type="button"
                     variant="outline"
                     onClick={onClose}
-                    aria-label="ปิดหน้าเลือกพื้นที่บ้าน"
+                    aria-label="ปิดหน้าเลือกบ้าน"
                     className="min-h-[44px] min-w-[44px] shrink-0 rounded-xl border-border bg-surface text-ink hover:bg-muted cursor-pointer"
                   >
                     <X className="w-5 h-5" aria-hidden="true" />
@@ -448,7 +448,7 @@ export function HomePickerModal({
             <div className="min-w-0 flex-1 space-y-1">
               <DialogTitle className="text-lg font-bold text-ink">{modalTitle}</DialogTitle>
               <DialogDescription className="text-sm text-ink-muted leading-relaxed">
-                เก็บข้อมูลเฉพาะในเครื่องของคุณ (Zero-Login) ไม่ส่งพิกัดบ้านขึ้นเซิร์ฟเวอร์
+                ไม่ต้องสมัคร ที่อยู่บ้านเก็บไว้ในเครื่องนี้เท่านั้น ไม่ส่งไปที่อื่น
               </DialogDescription>
             </div>
             {onClose && (
@@ -457,7 +457,7 @@ export function HomePickerModal({
                   type="button"
                   variant="outline"
                   onClick={onClose}
-                  aria-label="ปิดหน้าเลือกพื้นที่บ้าน"
+                  aria-label="ปิดหน้าเลือกบ้าน"
                   className="min-h-[44px] min-w-[44px] shrink-0 rounded-xl border-border bg-surface text-ink hover:bg-muted cursor-pointer"
                 >
                   <X className="w-5 h-5" aria-hidden="true" />
@@ -476,7 +476,7 @@ export function HomePickerModal({
       <div>
         <h2 className="text-lg font-bold text-ink">{modalTitle}</h2>
         <p className="mt-1 text-sm text-ink-muted leading-relaxed">
-          เก็บข้อมูลเฉพาะในเครื่องของคุณ (Zero-Login) ไม่ส่งพิกัดบ้านขึ้นเซิร์ฟเวอร์
+          ไม่ต้องสมัคร ที่อยู่บ้านเก็บไว้ในเครื่องนี้เท่านั้น ไม่ส่งไปที่อื่น
         </p>
       </div>
       {pickerControls}

@@ -44,9 +44,9 @@ export function buildStatusShareText(data: StatusCardData): string {
   ];
   const facts: string[] = [];
   if (data.pm25 !== null) facts.push(`PM2.5 ${Math.round(data.pm25)} µg/m³${data.pm25Label ? ` (${data.pm25Label})` : ""}`);
-  if (data.nearestKm !== null) facts.push(`จุดความร้อนใกล้สุด ${Math.round(data.nearestKm)} กม.`);
+  if (data.nearestKm !== null) facts.push(`ไฟใกล้บ้านสุด ${Math.round(data.nearestKm)} กม.`);
   if (facts.length > 0) lines.push(facts.join(" · "));
-  lines.push(`เช็กบ้านคุณ: ${data.siteUrl}`);
+  lines.push(`เช็กบ้านคุณได้ที่ ${data.siteUrl}`);
   return lines.join("\n");
 }
 
@@ -134,7 +134,7 @@ export async function renderStatusCardPng(data: StatusCardData): Promise<Blob> {
 
   y += 104;
   ctx.font = font(700, 92);
-  const levelText = data.level !== null ? data.levelLabel : "ยังประเมินไม่ได้";
+  const levelText = data.level !== null ? data.levelLabel : "ยังบอกไม่ได้";
   ctx.fillText(levelText, pad, y);
 
   y += 78;
@@ -159,7 +159,7 @@ export async function renderStatusCardPng(data: StatusCardData): Promise<Blob> {
     stats.push({ value: String(Math.round(data.pm25)), label: `PM2.5${data.pm25Label ? ` · ${data.pm25Label}` : ""}` });
   }
   if (data.nearestKm !== null) {
-    stats.push({ value: `${Math.round(data.nearestKm)} กม.`, label: "จุดความร้อนใกล้สุด" });
+    stats.push({ value: `${Math.round(data.nearestKm)} กม.`, label: "ไฟใกล้บ้านสุด" });
   }
   stats.forEach((s, i) => {
     const x = pad + i * 440;
@@ -176,7 +176,7 @@ export async function renderStatusCardPng(data: StatusCardData): Promise<Blob> {
   ctx.fillStyle = "#FFFFFF";
   ctx.font = font(400, 30);
   ctx.globalAlpha = 0.85;
-  ctx.fillText("ข้อมูลดาวเทียมและแบบจำลอง ห้ามถือว่าปลอดภัย 100%", pad, 1004);
+  ctx.fillText("ข้อมูลจากดาวเทียมและค่าคาดการณ์ ใช้เตือนเบื้องต้น ไม่ได้รับรองว่าปลอดภัย", pad, 1004);
   const host = data.siteUrl.replace(/^https?:\/\//, "").replace(/\/$/, "");
   ctx.fillText(host, size - pad - ctx.measureText(host).width, 1004);
   ctx.globalAlpha = 1;
