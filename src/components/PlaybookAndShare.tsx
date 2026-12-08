@@ -112,14 +112,14 @@ export function PlaybookAndShare({
 
         {fireType === "ambiguous_precautionary" && (
           <div className="px-3 py-2 rounded-xl bg-caution-bg border border-caution-border text-xs font-semibold text-caution">
-            ตอนนี้ยังไม่รู้ว่าไฟอะไร จึงแนะนำแบบระวังสูงสุดไว้ก่อน ถ้ารู้แล้ว แตะเลือกด้านล่าง
+            ตอนนี้ยังไม่รู้ว่าอะไรไหม้ จึงแนะนำแบบระวังสูงสุดไว้ก่อน ถ้ารู้แล้ว แตะเลือกด้านล่าง
           </div>
         )}
 
         {/* 1-Tap Switcher: Chemical/Industrial <-> Wildfire/Open Burn */}
         <div
           role="group"
-          aria-label="เลือกประเภทไฟ"
+          aria-label="เลือกประเภทไฟไหม้"
           className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-surface-muted border border-border"
         >
           {(

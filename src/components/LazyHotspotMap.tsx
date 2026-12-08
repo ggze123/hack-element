@@ -55,8 +55,8 @@ export function LazyHotspotMap({
       <div className="p-4 rounded-xl bg-ground border border-border text-sm text-ink-muted leading-relaxed space-y-3">
         <p>
           {!cartoApiKey
-            ? "ตอนนี้ยังเปิดแผนที่ไม่ได้ ดูเป็นรายชื่ออำเภอที่เจอไฟแทนได้"
-            : "แผนที่โหลดไม่ขึ้นชั่วคราว ดูเป็นรายชื่ออำเภอที่เจอไฟแทนได้"}
+            ? "ตอนนี้ยังเปิดแผนที่ไม่ได้ ดูเป็นรายชื่ออำเภอที่เจอจุดไฟไหม้แทนได้"
+            : "แผนที่โหลดไม่ขึ้นชั่วคราว ดูเป็นรายชื่ออำเภอที่เจอจุดไฟไหม้แทนได้"}
         </p>
         <div className="flex flex-wrap gap-2">
           {cartoApiKey && tileFailed && (

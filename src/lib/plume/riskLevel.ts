@@ -31,7 +31,7 @@ export function summarizeHomeRisk(
       level: null,
       tone: "neutral",
       label: "ยังบอกไม่ได้",
-      headline: "ยังเช็กไฟรอบบ้านไม่ได้ อย่าเพิ่งวางใจ",
+      headline: "ยังเช็กไฟไหม้รอบบ้านไม่ได้ อย่าเพิ่งวางใจ",
     };
   }
   switch (state) {
@@ -40,21 +40,21 @@ export function summarizeHomeRisk(
         level: 1,
         tone: "monitor",
         label: "ความเสี่ยงต่ำ",
-        headline: "ดาวเทียมยังไม่เจอไฟใกล้บ้านคุณ",
+        headline: "ดาวเทียมยังไม่เจอไฟไหม้ใกล้บ้านคุณ",
       };
     case "OUT_OF_RANGE_MONITOR":
       return {
         level: 1,
         tone: "monitor",
         label: "ความเสี่ยงต่ำ",
-        headline: "มีไฟ แต่อยู่ไกลจากบ้านคุณ",
+        headline: "มีไฟไหม้ แต่อยู่ไกลจากบ้านคุณ",
       };
     case "UPWIND_MONITOR":
       return {
         level: 2,
         tone: "caution",
         label: "เฝ้าระวัง",
-        headline: "มีไฟใกล้บ้าน แต่ลมพัดควันไปทางอื่น",
+        headline: "มีไฟไหม้ใกล้บ้าน แต่ลมพัดควันไปทางอื่น",
       };
     case "CALM_OR_NEAR_RADIAL_CAUTION":
       return {

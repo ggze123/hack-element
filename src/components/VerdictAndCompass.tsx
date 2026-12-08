@@ -91,7 +91,7 @@ function getStateVisual(state: PlumeExposureState, mode: "home_ambient" | "incid
         containerClass: "bg-monitor-bg border-monitor-border",
         badgeClass: "bg-[#1F6B45] text-white border-transparent",
         badgeText: mode === "home_ambient" ? "เฝ้าระวังรอบบ้าน" : "ยังไม่ได้เลือกที่เกิดเหตุ",
-        headline: "ดาวเทียมยังไม่เจอไฟใกล้บ้านใน 6 ชม.",
+        headline: "ดาวเทียมยังไม่เจอไฟไหม้ใกล้บ้านใน 6 ชม.",
         compassStroke: "#2DD4BF",
         compassFill: "rgba(20, 184, 166, 0.24)",
         Icon: Wind,

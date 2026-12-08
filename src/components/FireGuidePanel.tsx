@@ -33,7 +33,7 @@ interface FireGuidePanelProps {
 const RESPONSE_TABS: readonly { id: FireType; label: string }[] = [
   { id: "chemical_industrial", label: "โรงงาน / สารเคมี" },
   { id: "wildfire_open_burn", label: "ไฟป่า / ฝุ่น PM2.5" },
-  { id: "ambiguous_precautionary", label: "ไม่รู้ว่าไฟอะไร" },
+  { id: "ambiguous_precautionary", label: "ยังไม่รู้ว่าอะไรไหม้" },
 ];
 
 export function FireGuidePanel({
@@ -80,7 +80,7 @@ export function FireGuidePanel({
             <table className="w-full text-left border-collapse text-sm">
               <thead>
                 <tr className="border-b border-border bg-ground/60 text-xs font-bold text-ink-muted">
-                  <th className="py-2.5 px-4">ไฟแบบไหน</th>
+                  <th className="py-2.5 px-4">ไฟไหม้แบบไหน</th>
                   <th className="py-2.5 px-4">มักเกิดจาก</th>
                   <th className="py-2.5 px-4">ควันอันตรายอย่างไร</th>
                   <th className="py-2.5 px-4 text-right">ทำอย่างไร</th>
@@ -149,7 +149,7 @@ export function FireGuidePanel({
         <div className="space-y-2">
           <h2 className="text-xl sm:text-2xl font-bold text-ink flex items-center gap-2">
             <ShieldCheck className="w-6 h-6 text-primary shrink-0" aria-hidden="true" />
-            <span>ถ้าเจอไฟหรือควัน ทำอย่างไร</span>
+            <span>ถ้าเจอไฟไหม้หรือควัน ทำอย่างไร</span>
           </h2>
           <p className="max-w-[68ch] text-base text-ink-muted leading-relaxed">
             เลือกแบบที่ใกล้เคียงที่สุด แล้วทำตาม 3 ขั้นนี้ พร้อมดูว่าหน้ากากช่วยได้แค่ไหน
@@ -159,7 +159,7 @@ export function FireGuidePanel({
         {/* Segmented Fire Type Switcher */}
         <div
           role="group"
-          aria-label="เลือกประเภทไฟ"
+          aria-label="เลือกประเภทไฟไหม้"
           className="grid grid-cols-1 sm:grid-cols-3 gap-1.5 p-1.5 rounded-xl bg-surface-muted border border-border"
         >
           {RESPONSE_TABS.map((tab) => {

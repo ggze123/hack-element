@@ -244,7 +244,7 @@ export default function PlumeMapCanvas({
       L.marker([originLat, originLng], {
         icon: createPinIcon("#B91C1C", "ไฟ"),
       })
-        .bindPopup(incidentPlace?.fullLabelTh ?? "จุดไฟจากดาวเทียม")
+        .bindPopup(incidentPlace?.fullLabelTh ?? "จุดไฟไหม้จากดาวเทียม")
         .addTo(overlayGroup);
       boundsPoints.push([originLat, originLng]);
 
@@ -337,7 +337,7 @@ export default function PlumeMapCanvas({
           dashArray: "3 3",
           weight: 1.5,
         })
-          .bindPopup(`ไฟเมื่อ 6–24 ชม. ก่อน · ความแรง ${hs.frp} MW`)
+          .bindPopup(`จุดไฟไหม้ เมื่อ 6–24 ชม. ก่อน · ความแรง ${hs.frp} MW`)
           .addTo(overlayGroup);
         continue;
       }
@@ -351,7 +351,7 @@ export default function PlumeMapCanvas({
       });
       if (showHistoricalHotspots) {
         marker.bindPopup(
-          `ไฟใหม่ (ใน 6 ชม.) · ความแรง ${hs.frp} MW · ความมั่นใจ ${hs.confidence.toUpperCase()}`
+          `จุดไฟไหม้ เพิ่งพบใน 6 ชม. · ความแรง ${hs.frp} MW · ความมั่นใจ ${hs.confidence.toUpperCase()}`
         );
       }
       marker.addTo(overlayGroup);

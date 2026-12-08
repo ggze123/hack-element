@@ -211,7 +211,7 @@ export function DailyNewsPanel({
       </section>
 
       {/* Compact 2-Column Live Telemetry Strip (PM2.5 + NASA FIRMS) */}
-      <section aria-label="ค่าฝุ่นและไฟตอนนี้" className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+      <section aria-label="ค่าฝุ่นและไฟไหม้ตอนนี้" className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <button
           type="button"
           onClick={onOpenWindTool}
@@ -243,15 +243,15 @@ export function DailyNewsPanel({
           <div className="min-w-0 space-y-1">
             <div className="text-xs font-bold text-primary flex items-center gap-1.5">
               <Satellite className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span>ไฟจากดาวเทียม (24 ชม.)</span>
+              <span>จุดไฟไหม้จากดาวเทียม (24 ชม.)</span>
             </div>
             <div className="text-base font-bold text-ink tabular-nums">
               {firmsLoading
                 ? "กำลังโหลด..."
                 : firmsOk
                   ? firmsAreaCount > 0
-                    ? `เจอไฟใน ${firmsAreaCount} อำเภอทั่วไทย`
-                    : "24 ชม. นี้ยังไม่เจอไฟ"
+                    ? `เจอจุดไฟไหม้ใน ${firmsAreaCount} อำเภอทั่วไทย`
+                    : "24 ชม. นี้ยังไม่เจอจุดไฟไหม้"
                   : "ดูประกาศจากหน่วยงานรัฐ"}
             </div>
           </div>
@@ -262,7 +262,7 @@ export function DailyNewsPanel({
       {/* Live Feed Status Note if RSS unavailable */}
       {!newsLoading && !newsOk && (
         <div className="px-4 py-2.5 rounded-xl bg-caution-bg border border-caution-border text-xs font-medium text-caution">
-          ตอนนี้โหลดข่าวใหม่ไม่ได้ชั่วคราว จึงแสดงข่าวเหตุการณ์สำคัญในอดีตไปก่อน ส่วนค่าฝุ่นและไฟยังเป็นข้อมูลล่าสุด
+          ตอนนี้โหลดข่าวใหม่ไม่ได้ชั่วคราว จึงแสดงข่าวเหตุการณ์สำคัญในอดีตไปก่อน ส่วนค่าฝุ่นและไฟไหม้ยังเป็นข้อมูลล่าสุด
         </div>
       )}
 

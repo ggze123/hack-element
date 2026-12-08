@@ -64,7 +64,7 @@ function previewBadge(item: SituationFeedItem) {
     return { cls: "bg-[#A8231A] text-white border-transparent", label: "ลมพัดควันจากจุดนี้มาทางบ้าน" };
   }
   if (state === "CALM_OR_NEAR_RADIAL_CAUTION") {
-    return { cls: "bg-[#9A560C] text-white border-transparent", label: "ลมนิ่งหรือไฟใกล้บ้าน ระวังไว้" };
+    return { cls: "bg-[#9A560C] text-white border-transparent", label: "ลมนิ่งหรือไฟไหม้ใกล้บ้าน ระวังไว้" };
   }
   if (state === "UPWIND_MONITOR") {
     return { cls: "bg-[#1F6B45] text-white border-transparent", label: "ลมพัดควันไปทางอื่น" };
@@ -127,10 +127,10 @@ export function SituationFeedPanel({
           <div className="space-y-1">
             <h2 className="text-lg font-bold text-ink flex items-center gap-2">
               <Satellite className="w-5 h-5 text-primary shrink-0" aria-hidden="true" />
-              <span>ไฟทั่วไทยจากดาวเทียม</span>
+              <span>จุดไฟไหม้ทั่วไทยจากดาวเทียม</span>
             </h2>
             <p className="text-sm text-ink-muted">
-              จุดที่ดาวเทียมของ NASA เจอไฟใน 24 ชม. ที่ผ่านมา ไม่ระบุชื่อบริษัทหรือเอกชน
+              ที่ดาวเทียมของ NASA จับได้ใน 24 ชม. ที่ผ่านมา ไม่ระบุชื่อบริษัทหรือเอกชน
             </p>
           </div>
           <Button
@@ -169,8 +169,8 @@ export function SituationFeedPanel({
             <AlertTriangle className="w-5 h-5 text-caution" aria-hidden="true" />
             <AlertTitle className="font-bold text-caution">
               {firmsErrorCode === "MISSING_API_KEY"
-                ? "ระบบยังดึงข้อมูลดาวเทียมไม่ได้ อย่าเพิ่งคิดว่าไม่มีไฟ"
-                : "ตอนนี้โหลดข้อมูลไฟจากดาวเทียมไม่ได้ อย่าเพิ่งวางใจ"}
+                ? "ระบบยังดึงข้อมูลดาวเทียมไม่ได้ อย่าเพิ่งคิดว่าไม่มีไฟไหม้"
+                : "ตอนนี้โหลดข้อมูลจุดไฟไหม้จากดาวเทียมไม่ได้ อย่าเพิ่งวางใจ"}
             </AlertTitle>
             <AlertDescription className="text-sm text-ink mt-1">
               ระหว่างนี้ยังเช็กทิศลมรอบบ้าน ตรวจข่าวที่ได้รับทาง LINE หรือดูประกาศจากหน่วยงานรัฐด้านล่างได้
@@ -183,7 +183,7 @@ export function SituationFeedPanel({
       <div className="px-1 flex flex-wrap items-center justify-between gap-2.5">
         <div className="min-w-0 flex items-center gap-2 flex-wrap">
           <h3 className="text-base font-bold text-ink">
-            {viewMode === "map" ? "แผนที่ไฟทั่วไทย" : "อำเภอที่เจอไฟ"}
+            {viewMode === "map" ? "แผนที่จุดไฟไหม้" : "อำเภอที่เจอจุดไฟไหม้"}
           </h3>
           <Badge
             variant="outline"
@@ -236,7 +236,7 @@ export function SituationFeedPanel({
       ) : viewMode === "map" ? (
         <div className="space-y-3">
           {/* Wrappable Time & Proximity Filter Chips */}
-          <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="เลือกดูไฟบนแผนที่">
+          <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="เลือกดูจุดไฟไหม้บนแผนที่">
             <button
               type="button"
               onClick={() => setTimeFilter("all_24h")}
@@ -257,7 +257,7 @@ export function SituationFeedPanel({
                   : "bg-surface text-ink border-border hover:bg-muted"
               }`}
             >
-              ไฟใหม่ (6 ชม.)
+              เพิ่งพบ (6 ชม.)
             </button>
             {homePlace && (
               <button
@@ -302,8 +302,8 @@ export function SituationFeedPanel({
                       }`}
                     >
                       {selectedSpot.hotspot.ageTier === "active_6h"
-                        ? "ไฟใหม่ ใน 6 ชม."
-                        : "ไฟเมื่อ 6–24 ชม. ก่อน"}
+                        ? "เพิ่งพบ ใน 6 ชม."
+                        : "พบเมื่อ 6–24 ชม. ก่อน"}
                     </Badge>
                     {selectedSpot.groupItem && previewBadge(selectedSpot.groupItem) && (
                       <Badge
@@ -317,7 +317,7 @@ export function SituationFeedPanel({
                   </div>
 
                   <h4 className="text-base font-bold text-ink">
-                    {selectedSpot.place?.fullLabelTh ?? "จุดไฟใกล้ชายแดน หรือนอกเขตอำเภอ"}
+                    {selectedSpot.place?.fullLabelTh ?? "จุดไฟไหม้ใกล้ชายแดน หรือนอกเขตอำเภอ"}
                   </h4>
                 </div>
               </div>
@@ -326,17 +326,17 @@ export function SituationFeedPanel({
                 {selectedSpot.groupItem && (
                   <>
                     <span>
-                      ไฟใหม่ในอำเภอ (6 ชม.):{" "}
+                      จุดไฟไหม้ในอำเภอ เพิ่งพบ (6 ชม.):{" "}
                       <strong className="text-ink">{selectedSpot.groupItem.activeCount6h}</strong>
                     </span>
                     <span>
-                      ไฟเมื่อ 6–24 ชม. ก่อน:{" "}
+                      พบเมื่อ 6–24 ชม. ก่อน:{" "}
                       <strong className="text-ink">{selectedSpot.groupItem.historicalCount24h}</strong>
                     </span>
                   </>
                 )}
                 <span>
-                  ความแรงของไฟ:{" "}
+                  ความแรงของไฟไหม้:{" "}
                   <strong className="text-ink">{selectedSpot.hotspot.frp.toFixed(1)} MW</strong>
                 </span>
                 {selectedDistanceKm !== null && (
@@ -373,7 +373,7 @@ export function SituationFeedPanel({
           ) : filteredTotal === 0 ? (
             <Card className="bg-surface border border-border rounded-2xl p-4 text-sm text-ink-muted gap-1.5 ring-0">
               <p className="font-semibold text-ink">
-                ไม่เจอไฟจากดาวเทียมตามที่เลือกดู
+                ไม่เจอจุดไฟไหม้ตามที่เลือกดู
               </p>
               <p className="text-xs leading-relaxed">
                 ดาวเทียมผ่านไทยเป็นช่วง ๆ และมองไม่ทะลุหลังคาหรือเมฆหนา อย่าเพิ่งวางใจ ถ้าได้กลิ่นควันหรือได้ข่าวไฟไหม้ทาง LINE ใช้เครื่องมือ “ตรวจข่าว LINE” เช็กทิศลมได้
@@ -381,7 +381,7 @@ export function SituationFeedPanel({
             </Card>
           ) : (
             <div className="px-4 py-3 rounded-xl bg-surface border border-border text-xs text-ink-muted leading-relaxed">
-              แตะจุดสีแดง (ไฟใหม่ใน 6 ชม.) หรือสีส้ม (6–24 ชม. ก่อน) เพื่อดูว่าอยู่อำเภอไหน ห่างบ้านเท่าไร และควันจะมาทางบ้านไหม
+              แตะจุดสีแดง (เพิ่งพบใน 6 ชม.) หรือสีส้ม (6–24 ชม. ก่อน) เพื่อดูว่าอยู่อำเภอไหน ห่างบ้านเท่าไร และควันจะมาทางบ้านไหม
             </div>
           )}
         </div>
@@ -389,8 +389,8 @@ export function SituationFeedPanel({
         <Card className="bg-surface border border-border rounded-2xl p-5 text-sm text-ink-muted gap-2 ring-0">
           <p className="font-semibold text-ink">
             {firmsOk
-              ? "ใน 24 ชม. ที่ผ่านมา ดาวเทียมยังไม่เจอไฟในไทย"
-              : "ตอนนี้ยังไม่มีรายการไฟให้แสดง"}
+              ? "ใน 24 ชม. ที่ผ่านมา ดาวเทียมยังไม่เจอจุดไฟไหม้ในไทย"
+              : "ตอนนี้ยังไม่มีจุดไฟไหม้ให้แสดง"}
           </p>
           <p>
             ดาวเทียมผ่านไทยเป็นช่วง ๆ และมองไม่ทะลุหลังคาหรือเมฆหนา ถ้าได้ข่าวไฟไหม้ทาง LINE ใช้เครื่องมือ “ตรวจข่าว LINE” เช็กทิศลมได้
@@ -423,12 +423,12 @@ export function SituationFeedPanel({
                       </div>
                       <div className="text-xs text-ink-muted tabular-nums flex flex-wrap gap-x-3 gap-y-1">
                         <span>
-                          ไฟใหม่ (6 ชม.) <strong className="text-ink">{item.activeCount6h}</strong>
+                          เพิ่งพบ (6 ชม.) <strong className="text-ink">{item.activeCount6h}</strong>
                         </span>
                         <span>
                           6–24 ชม. ก่อน <strong className="text-ink">{item.historicalCount24h}</strong>
                         </span>
-                        <span>ไฟแรงสุด {item.maxFrp.toFixed(1)} MW</span>
+                        <span>ความแรงสูงสุด {item.maxFrp.toFixed(1)} MW</span>
                         {item.distanceKm !== null && (
                           <span>ห่างบ้าน ~{item.distanceKm.toFixed(1)} กม.</span>
                         )}

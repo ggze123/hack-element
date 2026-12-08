@@ -120,7 +120,7 @@ export function buildLineShareText(params: {
     fireType === "wildfire_open_burn"
       ? "เตือนไฟป่า"
       : fireType === "chemical_industrial"
-        ? "เตือนไฟสารเคมี"
+        ? "เตือนไฟไหม้สารเคมี"
         : "เตือนควันไฟ";
   const cautionHint =
     fireType === "wildfire_open_burn"

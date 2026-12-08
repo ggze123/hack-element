@@ -13,7 +13,7 @@ export interface SampleLineMessage {
 export const SAMPLE_MESSAGES: readonly SampleLineMessage[] = [
   {
     id: "sample_chem_rumor",
-    labelTh: "ลองเคส 1: ข่าวลือไฟสารเคมี + คำแนะนำผิด",
+    labelTh: "ลองเคส 1: ข่าวลือไฟไหม้สารเคมี + คำแนะนำผิด",
     badgeTh: "ข้อความตัวอย่างสำหรับทดลอง",
     isSyntheticSample: true,
     text: "ด่วน!! แชร์ต่อด่วน ไฟไหม้โกดังสารเคมีแถวบางพลี ควันดำเต็มฟ้า รีบเอาผ้าชุบน้ำปิดจมูกแล้วขับรถหนี!!",

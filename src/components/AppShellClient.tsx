@@ -576,7 +576,7 @@ export function AppShellClient() {
           </div>
           <div className="min-w-0">
             <div className="text-xl font-bold tracking-tight leading-none text-ink">ทันไฟ</div>
-            <div className="text-xs text-ink-muted truncate mt-1">เช็กไฟและควันรอบบ้าน</div>
+            <div className="text-xs text-ink-muted truncate mt-1">เช็กไฟไหม้และควันรอบบ้าน</div>
           </div>
         </div>
 

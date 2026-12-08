@@ -199,9 +199,9 @@ function FirmsSummaryCard({
       <div className="flex items-start justify-between gap-3">
         <div>
           <h2 id="firms-summary-heading" className="text-base font-bold text-ink">
-            ไฟทั่วไทย แยกตามภาค
+            จุดไฟไหม้ทั่วไทย แยกตามภาค
           </h2>
-          <p className="text-sm text-ink-muted">จุดที่ดาวเทียมเจอไฟ ใน 24 ชม. ที่ผ่านมา</p>
+          <p className="text-sm text-ink-muted">ที่ดาวเทียมจับได้ ใน 24 ชม. ที่ผ่านมา</p>
         </div>
         <button
           type="button"
@@ -214,14 +214,14 @@ function FirmsSummaryCard({
       </div>
 
       {firmsLoading ? (
-        <div className="space-y-2" aria-busy="true" aria-label="กำลังโหลดข้อมูลไฟจากดาวเทียม">
+        <div className="space-y-2" aria-busy="true" aria-label="กำลังโหลดข้อมูลจุดไฟไหม้จากดาวเทียม">
           {REGIONS.map((r) => (
             <Skeleton key={r.id} className="h-3 w-full bg-muted" />
           ))}
         </div>
       ) : firmsOk ? (
         hotspots.length > 0 ? (
-          <ul className="space-y-1.5" aria-label="จำนวนจุดไฟแยกตามภาค">
+          <ul className="space-y-1.5" aria-label="จำนวนจุดไฟไหม้แยกตามภาค">
             {REGIONS.map((r) => {
               const count = regionCounts[r.id];
               return (
@@ -239,13 +239,13 @@ function FirmsSummaryCard({
             })}
           </ul>
         ) : (
-          <p className="text-sm text-ink-muted">ดาวเทียมรอบล่าสุดยังไม่เจอไฟในไทย</p>
+          <p className="text-sm text-ink-muted">ดาวเทียมรอบล่าสุดยังไม่เจอจุดไฟไหม้ในไทย</p>
         )
       ) : (
         <p className="text-sm text-caution">โหลดข้อมูลดาวเทียมไม่สำเร็จ ลองใหม่อีกครั้ง</p>
       )}
       <p className="text-xs text-ink-muted">
-        ดาวเทียมผ่านเป็นช่วง ๆ และมองไม่ทะลุเมฆหรือหลังคา ตัวเลขนี้จึงน้อยกว่าไฟที่เกิดขึ้นจริง
+        ดาวเทียมผ่านเป็นช่วง ๆ และมองไม่ทะลุเมฆหรือหลังคา ตัวเลขนี้จึงน้อยกว่าไฟไหม้ที่เกิดขึ้นจริง
       </p>
     </section>
   );
@@ -370,7 +370,7 @@ export function HomeStatusPanel(props: HomeStatusPanelProps) {
           noteClassName={pmBand ? PM25_TEXT[pmBand] : undefined}
         />
         <StatCard
-          label="ไฟใกล้บ้านสุด"
+          label="ไฟไหม้ใกล้สุด"
           loading={firmsLoading}
           value={
             nearestHotspotKm !== null
@@ -381,7 +381,7 @@ export function HomeStatusPanel(props: HomeStatusPanelProps) {
           }
           unit="กม."
         />
-        <StatCard label="ไฟทั่วไทย" loading={firmsLoading} value={nationwide} unit="จุด" note="24 ชม." />
+        <StatCard label="ไฟไหม้ทั่วไทย" loading={firmsLoading} value={nationwide} unit="จุด" note="24 ชม." />
       </dl>
 
       <Pm25TrendChart history={pm25History} loading={pm25HistoryLoading} />

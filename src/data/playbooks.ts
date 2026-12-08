@@ -50,8 +50,8 @@ export const PLAYBOOKS: Readonly<Record<FireType, SafetyPlaybook>> = {
   },
   ambiguous_precautionary: {
     fireType: "ambiguous_precautionary",
-    shortLabelTh: "ยังไม่รู้ว่าไฟอะไร (ระวังสูงสุด)",
-    titleTh: "วิธีรับมือเบื้องต้น 3 ขั้น (ระหว่างยังไม่รู้ว่าไฟอะไร)",
+    shortLabelTh: "ยังไม่รู้ว่าอะไรไหม้ (ระวังสูงสุด)",
+    titleTh: "วิธีรับมือเบื้องต้น 3 ขั้น (ระหว่างยังไม่รู้ว่าอะไรไหม้)",
     cautionNoteTh: "ยังไม่รู้ว่ามีสารเคมีปนไหม จึงให้ระวังแบบสูงสุดไว้ก่อน ถ้ารู้แน่ว่าเป็นไฟป่า กดเปลี่ยนเป็น 'ไฟป่า' ได้",
     stepsTh: [
       "1) ปิดประตู หน้าต่าง และปิดพัดลมดูดอากาศหรือแอร์ที่ดึงอากาศจากข้างนอกทันที",
@@ -104,7 +104,7 @@ export const SIGNAL_MESSAGES: Readonly<Record<MessageSignalCode, SignalDescripti
     code: "URL_ONLY_INPUT",
     severity: "warn",
     labelTh: "มีแค่ลิงก์ข่าว",
-    detailTh: "ระบบไม่เปิดลิงก์ให้ เลือกที่เกิดเหตุและประเภทไฟด้านล่างเอง หรือคัดลอกข้อความข่าวมาวางแทน",
+    detailTh: "ระบบไม่เปิดลิงก์ให้ เลือกที่เกิดเหตุและประเภทไฟไหม้ด้านล่างเอง หรือคัดลอกข้อความข่าวมาวางแทน",
   },
   DANGEROUS_ADVICE_SIGNAL: {
     code: "DANGEROUS_ADVICE_SIGNAL",
@@ -127,7 +127,7 @@ export const SIGNAL_MESSAGES: Readonly<Record<MessageSignalCode, SignalDescripti
 };
 
 export const FIRMS_BLIND_SPOT_NOTICE =
-  "ดาวเทียมผ่านไทยเป็นช่วง ๆ ข้อมูลช้ากว่าจริงราว 1–3 ชม. และมองไม่ทะลุหลังคาหรือเมฆหนา ถ้าดาวเทียมไม่เจอไฟ ไม่ได้แปลว่าไม่มีไฟหรือปลอดภัย";
+  "ดาวเทียมผ่านไทยเป็นช่วง ๆ ข้อมูลช้ากว่าจริงราว 1–3 ชม. และมองไม่ทะลุหลังคาหรือเมฆหนา ถ้าดาวเทียมไม่เจอไฟไหม้ ไม่ได้แปลว่าไม่มีไฟไหม้หรือปลอดภัย";
 
 export interface EmergencyContact {
   readonly number: string;
@@ -164,7 +164,7 @@ export const OFFICIAL_CHANNELS: readonly OfficialChannel[] = [
   {
     id: "gistda_fire",
     nameTh: "GISTDA ระบบติดตามไฟป่าและจุดความร้อน",
-    descriptionTh: "แผนที่ไฟจากดาวเทียมทั่วประเทศ",
+    descriptionTh: "แผนที่จุดไฟไหม้จากดาวเทียมทั่วประเทศ",
     url: "https://fire.gistda.or.th/",
   },
 ];

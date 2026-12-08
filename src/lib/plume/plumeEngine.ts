@@ -207,7 +207,7 @@ export function evaluatePlumeExposure(input: {
       angleDeltaDeg,
       coneHalfAngleDeg,
       isApproximation,
-      reasonTh: `จุดที่เกิดไฟอยู่ห่างบ้านราว ${distanceKm.toFixed(1)} กม. ซึ่งไกลกว่า ${maxRadiusKm} กม. แต่ถ้าลมแรงขึ้น ควันก็มาถึงได้ ติดตามไว้`,
+      reasonTh: `จุดไฟไหม้อยู่ห่างบ้านราว ${distanceKm.toFixed(1)} กม. ซึ่งไกลกว่า ${maxRadiusKm} กม. แต่ถ้าลมแรงขึ้น ควันก็มาถึงได้ ติดตามไว้`,
     };
   }
 
@@ -220,8 +220,8 @@ export function evaluatePlumeExposure(input: {
       wind.windSpeedKmh < PLUME_CONFIG.CALM_WIND_KMH
         ? `ลมแทบไม่พัด (${wind.windSpeedKmh.toFixed(1)} กม./ชม.) ควันจะลอยค้างอยู่รอบ ๆ ได้ทุกทิศ ปิดประตูหน้าต่างไว้ก่อน`
         : sameAmphoeUncertain
-          ? "ไฟกับบ้านคุณอยู่ในอำเภอเดียวกัน จึงบอกทิศแน่ชัดไม่ได้ ควันอาจมาได้ทุกทาง ให้ระวังไว้ก่อน"
-          : `ไฟอยู่ใกล้บ้านมาก (ราว ${distanceKm.toFixed(1)} กม.) ควันอาจกระจายมาได้ทุกทาง แม้ลมจะพัดไปทางอื่น`;
+          ? "ไฟไหม้กับบ้านคุณอยู่ในอำเภอเดียวกัน จึงบอกทิศแน่ชัดไม่ได้ ควันอาจมาได้ทุกทาง ให้ระวังไว้ก่อน"
+          : `ไฟไหม้อยู่ใกล้บ้านมาก (ราว ${distanceKm.toFixed(1)} กม.) ควันอาจกระจายมาได้ทุกทาง แม้ลมจะพัดไปทางอื่น`;
 
     return {
       state: "CALM_OR_NEAR_RADIAL_CAUTION",
@@ -250,7 +250,7 @@ export function evaluatePlumeExposure(input: {
       angleDeltaDeg,
       coneHalfAngleDeg,
       isApproximation,
-      reasonTh: `ลมพัดควันไปทางทิศ${plumeDirectionTh} ซึ่งเป็นทางที่บ้านคุณอยู่ (ไฟห่างราว ${distanceKm.toFixed(1)} กม.) ปิดประตูหน้าต่างและเตรียมหน้ากากไว้`,
+      reasonTh: `ลมพัดควันไปทางทิศ${plumeDirectionTh} ซึ่งเป็นทางที่บ้านคุณอยู่ (ไฟไหม้ห่างราว ${distanceKm.toFixed(1)} กม.) ปิดประตูหน้าต่างและเตรียมหน้ากากไว้`,
     };
   }
 
@@ -309,7 +309,7 @@ export function evaluateHomeAmbient(
       angleDeltaDeg: null,
       coneHalfAngleDeg: null,
       isApproximation: false,
-      reasonTh: `ตอนนี้ลมพัดไปทางทิศ${plumeDirectionTh} (${wind.windSpeedKmh.toFixed(1)} กม./ชม.) แต่ยังโหลดข้อมูลไฟจากดาวเทียมไม่ได้ ติดตามข่าว หรือโทรถามสายด่วน 1784 ร่วมด้วย`,
+      reasonTh: `ตอนนี้ลมพัดไปทางทิศ${plumeDirectionTh} (${wind.windSpeedKmh.toFixed(1)} กม./ชม.) แต่ยังโหลดข้อมูลจุดไฟไหม้จากดาวเทียมไม่ได้ ติดตามข่าว หรือโทรถามสายด่วน 1784 ร่วมด้วย`,
       activeHotspotCountInWatchRadius: 0,
       selectedHotspot: null,
     };
@@ -332,7 +332,7 @@ export function evaluateHomeAmbient(
       angleDeltaDeg: null,
       coneHalfAngleDeg: null,
       isApproximation: false,
-      reasonTh: `ใน 6 ชม. ที่ผ่านมา ดาวเทียมยังไม่เจอไฟในระยะ ${PLUME_CONFIG.HOME_WATCH_RADIUS_KM} กม. รอบบ้าน แต่ดาวเทียมมองไม่เห็นทุกจุด ถ้าเห็นควันหรือได้กลิ่นไหม้ อย่าเพิ่งวางใจ`,
+      reasonTh: `ใน 6 ชม. ที่ผ่านมา ดาวเทียมยังไม่เจอไฟไหม้ในระยะ ${PLUME_CONFIG.HOME_WATCH_RADIUS_KM} กม. รอบบ้าน แต่ดาวเทียมมองไม่เห็นทุกจุด ถ้าเห็นควันหรือได้กลิ่นไหม้ อย่าเพิ่งวางใจ`,
       activeHotspotCountInWatchRadius: 0,
       selectedHotspot: null,
     };

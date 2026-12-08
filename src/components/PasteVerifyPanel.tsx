@@ -110,7 +110,7 @@ export function PasteVerifyPanel({
             <span>ได้ข่าวไฟไหม้มาทาง LINE? วางข้อความตรงนี้</span>
           </h2>
           <p className="text-sm text-ink-muted leading-relaxed">
-            เว็บจะดูแค่ชื่อสถานที่และประเภทไฟ แล้วลบข้อความทิ้งทันที ไม่เก็บไว้ และไม่ส่งไปที่อื่น
+            เว็บจะดูแค่ชื่อสถานที่และประเภทไฟไหม้ แล้วลบข้อความทิ้งทันที ไม่เก็บไว้ และไม่ส่งไปที่อื่น
           </p>
         </div>
 
@@ -224,7 +224,7 @@ export function PasteVerifyPanel({
         {/* 2-Tap Manual Fallback */}
         <div className="pt-3 border-t border-border space-y-3">
           <div className="text-sm font-bold text-ink">
-            เลือกที่เกิดเหตุและประเภทไฟเอง (ถ้าข่าวเป็นลิงก์หรือรูป)
+            เลือกที่เกิดเหตุและประเภทไฟไหม้เอง (ถ้าข่าวเป็นลิงก์หรือรูป)
           </div>
 
           <div className="relative">
@@ -380,7 +380,7 @@ export function PasteVerifyPanel({
               <Satellite className="w-4 h-4 text-primary shrink-0 mt-0.5" aria-hidden="true" />
               <div className="min-w-0 space-y-1">
                 <div className="font-bold text-ink">
-                  ดาวเทียมเจอไฟใกล้ที่เกิดเหตุไหม (ในระยะ 10 กม.):{" "}
+                  ดาวเทียมเจอจุดไฟไหม้ใกล้ที่เกิดเหตุไหม (ในระยะ 10 กม.):{" "}
                   {firmsLoading
                     ? "กำลังเช็ก..."
                     : firmsCorroboration.status === "DETECTED_ACTIVE_HOTSPOT"
@@ -394,7 +394,7 @@ export function PasteVerifyPanel({
                     ? "รอสักครู่ ระหว่างนี้ดูทิศลมและวิธีรับมือด้านล่างได้เลย"
                     : firmsCorroboration.status === "DETECTED_ACTIVE_HOTSPOT" &&
                         firmsCorroboration.nearestActiveKm !== null
-                      ? `จุดที่ใกล้สุดห่างราว ${firmsCorroboration.nearestActiveKm.toFixed(1)} กม. ใช้ประกอบเท่านั้น ยังบอกไม่ได้ว่าเป็นไฟเดียวกับในข่าว`
+                      ? `จุดที่ใกล้สุดห่างราว ${firmsCorroboration.nearestActiveKm.toFixed(1)} กม. ใช้ประกอบเท่านั้น ยังบอกไม่ได้ว่าเป็นไฟไหม้เดียวกับในข่าว`
                       : FIRMS_BLIND_SPOT_NOTICE}
                 </p>
               </div>
