@@ -84,7 +84,7 @@ export function DailyNewsPanel({
         <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
           <div className="min-w-0 space-y-1">
             <h1 className="text-2xl sm:text-3xl font-bold text-ink leading-tight">
-              ข่าวประจำวัน
+              ข่าวสาร
             </h1>
             <p className="text-sm sm:text-base text-ink-muted">
               ข่าวไฟไหม้และฝุ่น PM2.5 ทั้งข่าวใหม่และเหตุการณ์ในอดีต ไม่ระบุชื่อบริษัทหรือเอกชน
@@ -101,7 +101,7 @@ export function DailyNewsPanel({
           </Button>
         </div>
 
-        {/* Dedicated Inline News Search Bar (directly under ข่าวประจำวัน) */}
+        {/* Dedicated Inline News Search Bar (directly under ข่าวสาร) */}
         <div className="relative">
           <label htmlFor="daily-news-search" className="sr-only">
             ค้นหาข่าวไฟไหม้และฝุ่น
