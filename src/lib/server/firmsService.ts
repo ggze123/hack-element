@@ -8,6 +8,9 @@ export interface FirmsApiResponse {
 }
 
 const THAILAND_FIRMS_BBOX = "97.3,5.6,105.7,20.5";
+// FIRMS day range 1 = current UTC date only, which is empty during the Thai
+// morning (00:00–~06:00 UTC). Fetch 2 days; parseViirsCsv keeps only <= 24h.
+const FIRMS_DAY_RANGE = 2;
 const SIX_HOURS_MS = 6 * 3600 * 1000;
 const TWENTY_FOUR_HOURS_MS = 24 * 3600 * 1000;
 const MAX_FUTURE_SKEW_MS = 15 * 60 * 1000;
@@ -159,7 +162,7 @@ export async function fetchThailandFirms(
       FIRMS_VIIRS_SOURCES.map(async (source) => {
         const url = `https://firms.modaps.eosdis.nasa.gov/api/area/csv/${encodeURIComponent(
           trimmedKey
-        )}/${source}/${THAILAND_FIRMS_BBOX}/1`;
+        )}/${source}/${THAILAND_FIRMS_BBOX}/${FIRMS_DAY_RANGE}`;
 
         const res = await fetchImpl(url, {
           method: "GET",
