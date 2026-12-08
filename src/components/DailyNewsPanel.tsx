@@ -13,6 +13,7 @@ import {
   Wind,
   X,
 } from "lucide-react";
+import { BlurFade } from "@/components/ui/blur-fade";
 import { useMemo, useRef, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -278,11 +279,12 @@ export function DailyNewsPanel({
       ) : (
         <div className="space-y-4">
         <ul className="space-y-3" aria-label={`ข่าว หน้า ${currentPage} จาก ${totalPages}`}>
-          {pageItems.map((item) => {
+          {pageItems.map((item, index) => {
             const isLive = item.era === "live";
             const isFire = item.category === "fire";
             return (
               <li key={item.id}>
+                <BlurFade delay={index * 0.06} offset={10} direction="up">
                 <article className="bg-surface border border-border hover:border-ink rounded-2xl p-4 sm:p-5 space-y-3 transition-colors">
                   <div className="flex flex-wrap items-center gap-2 text-xs">
                     <Badge
@@ -338,10 +340,14 @@ export function DailyNewsPanel({
                       className="min-h-[44px] h-auto px-4 py-2 rounded-xl bg-ground hover:bg-primary text-ink hover:text-primary-foreground border border-border hover:border-primary text-sm font-bold gap-1.5 cursor-pointer transition-colors ml-auto"
                     >
                       <span>แตะอ่านต่อ</span>
-                      <ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />
+                      <ArrowRight
+                        className="w-4 h-4 shrink-0 transition-transform duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] group-hover/button:translate-x-1"
+                        aria-hidden="true"
+                      />
                     </Button>
                   </div>
                 </article>
+                </BlurFade>
               </li>
             );
           })}

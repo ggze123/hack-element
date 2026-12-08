@@ -5,6 +5,8 @@ import { useMemo, useState } from "react";
 import { HomeRiskHero } from "@/components/HomeRiskHero";
 import { Pm25TrendChart } from "@/components/Pm25TrendChart";
 import { ShareStatusDialog } from "@/components/ShareStatusDialog";
+import { BlurFade } from "@/components/ui/blur-fade";
+import { NumberTicker } from "@/components/ui/number-ticker";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { NewsItem } from "@/data/fireNewsArchive";
 import type { Pm25HistorySnapshot, RegionalPm25Snapshot } from "@/lib/clients/openMeteo";
@@ -79,13 +81,16 @@ function StatCard({
   label,
   loading,
   value,
+  decimals = 0,
   unit,
   note,
   noteClassName = "text-ink-muted",
 }: {
   label: string;
   loading: boolean;
-  value: string | null;
+  /** Counted up from zero when it appears; null means no data. */
+  value: number | null;
+  decimals?: number;
   unit?: string;
   note?: string;
   noteClassName?: string;
@@ -98,7 +103,11 @@ function StatCard({
           <Skeleton className="h-7 w-12 bg-muted" />
         ) : value !== null ? (
           <>
-            <span className="text-2xl font-bold text-ink tabular-nums tracking-tight">{value}</span>
+            <NumberTicker
+              value={value}
+              decimalPlaces={decimals}
+              className="text-2xl font-bold text-ink tracking-tight"
+            />
             {unit && <span className="ml-1 text-xs text-ink-muted">{unit}</span>}
             {note && <span className={`block text-xs font-semibold truncate ${noteClassName}`}>{note}</span>}
           </>
@@ -143,12 +152,12 @@ function LatestNewsCard({
                 <Skeleton className="h-4 w-full bg-muted" />
               </div>
             ))
-          : items.map((item) => (
+          : items.map((item, index) => (
+              <BlurFade key={item.id} delay={index * 0.08} offset={10} direction="up">
               <button
-                key={item.id}
                 type="button"
                 onClick={() => onSelectArticle(item)}
-                className="w-full text-left px-4 py-3.5 flex items-center gap-3 hover:bg-muted transition-colors duration-150 cursor-pointer"
+                className="group w-full text-left px-4 py-3.5 flex items-center gap-3 hover:bg-muted transition-colors duration-150 cursor-pointer"
               >
                 <span className="min-w-0 flex-1">
                   <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-muted">
@@ -164,8 +173,12 @@ function LatestNewsCard({
                     {item.titleTh}
                   </span>
                 </span>
-                <ChevronRight className="w-4 h-4 shrink-0 text-ink-muted" aria-hidden="true" />
+                <ChevronRight
+                  className="w-4 h-4 shrink-0 text-ink-muted transition-transform duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] group-hover:translate-x-1 group-hover:text-primary group-active:translate-x-1"
+                  aria-hidden="true"
+                />
               </button>
+              </BlurFade>
             ))}
       </div>
     </section>
@@ -301,7 +314,7 @@ export function HomeStatusPanel(props: HomeStatusPanelProps) {
     };
   }, [assessment.state, firmsOk, nearestHotspotKm, pm, pmBand, shareOpenedAtIso]);
 
-  const nationwide = firmsOk ? hotspots.length.toLocaleString("th-TH") : null;
+  const nationwide = firmsOk ? hotspots.length : null;
   const newsPreview = latestNews.slice(0, 2);
 
   if (!homePlace) {
@@ -321,7 +334,8 @@ export function HomeStatusPanel(props: HomeStatusPanelProps) {
             <button
               type="button"
               onClick={onOpenHomePicker}
-              className="min-h-[52px] rounded-2xl bg-primary text-primary-foreground text-base font-semibold inline-flex items-center justify-center gap-2 cursor-pointer hover:bg-primary/90 transition-colors"
+              data-ripple
+              className="relative overflow-hidden min-h-[52px] rounded-2xl bg-primary text-primary-foreground text-base font-semibold inline-flex items-center justify-center gap-2 cursor-pointer hover:bg-primary/90 transition-colors"
             >
               <LocateFixed className="w-5 h-5" aria-hidden="true" />
               เลือกบ้านของฉัน
@@ -364,7 +378,7 @@ export function HomeStatusPanel(props: HomeStatusPanelProps) {
         <StatCard
           label="PM2.5"
           loading={pm25Loading}
-          value={pm !== null ? String(Math.round(pm)) : null}
+          value={pm !== null ? Math.round(pm) : null}
           unit="µg/m³"
           note={pmBand ? PM25_BAND_LABEL[pmBand] : undefined}
           noteClassName={pmBand ? PM25_TEXT[pmBand] : undefined}
@@ -375,10 +389,11 @@ export function HomeStatusPanel(props: HomeStatusPanelProps) {
           value={
             nearestHotspotKm !== null
               ? nearestHotspotKm < 10
-                ? nearestHotspotKm.toFixed(1)
-                : String(Math.round(nearestHotspotKm))
+                ? nearestHotspotKm
+                : Math.round(nearestHotspotKm)
               : null
           }
+          decimals={nearestHotspotKm !== null && nearestHotspotKm < 10 ? 1 : 0}
           unit="กม."
         />
         <StatCard label="สัญญาณไฟไหม้ทั่วไทย" loading={firmsLoading} value={nationwide} unit="จุด" note="24 ชม." />

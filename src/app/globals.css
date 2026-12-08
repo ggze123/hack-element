@@ -272,6 +272,18 @@ a {
   font-variant-numeric: tabular-nums;
 }
 
+/* Theme switch circle reveal (ThemeToggle): drop the default cross-fade so only the clip-path animates. */
+:root[data-theme-reveal="active"]::view-transition-old(root),
+:root[data-theme-reveal="active"]::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+:root[data-theme-reveal="active"]::view-transition-new(root) {
+  z-index: 1;
+  clip-path: var(--theme-reveal-from);
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

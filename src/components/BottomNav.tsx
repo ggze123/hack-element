@@ -1,6 +1,7 @@
 "use client";
 
 import { BookOpen, House, Map, Newspaper, Phone, X } from "lucide-react";
+import { motion } from "motion/react";
 import { useState } from "react";
 
 export type MainTab = "home" | "map" | "news" | "guide";
@@ -30,24 +31,42 @@ export function BottomNav({
       aria-label="เมนูหลัก"
       className="fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-40 mx-auto max-w-md rounded-[24px] bg-shell shadow-[0_12px_32px_-12px_rgba(0,0,0,0.45)] dark:border dark:border-shell-soft"
     >
-      <ul className="grid grid-cols-4 px-1.5">
+      <ul className="grid grid-cols-4 p-1.5">
         {TABS.map(({ id, label, Icon }) => {
           const active = id === activeTab;
           return (
-            <li key={id}>
+            <li key={id} className="relative">
+              {active && (
+                // Shared layoutId: the highlight slides from the old tab to the new one.
+                <motion.span
+                  layoutId="bottom-nav-active"
+                  className="absolute inset-0 rounded-[18px] bg-shell-soft"
+                  transition={{ type: "spring", stiffness: 420, damping: 32 }}
+                  aria-hidden="true"
+                />
+              )}
               <button
                 type="button"
                 onClick={() => onChange(id)}
                 aria-current={active ? "page" : undefined}
-                className={`relative w-full min-h-[64px] flex flex-col items-center justify-center gap-1 text-xs cursor-pointer transition-colors duration-150 ${
+                className={`relative w-full min-h-[60px] flex flex-col items-center justify-center gap-1 text-xs cursor-pointer transition-colors duration-150 ${
                   active ? "text-on-shell font-semibold" : "text-on-shell-muted hover:text-on-shell"
                 }`}
               >
-                <Icon className="w-[22px] h-[22px]" aria-hidden="true" strokeWidth={active ? 2.3 : 1.9} />
+                <motion.span
+                  key={active ? "on" : "off"}
+                  initial={active ? { scale: 0.7, y: 3 } : false}
+                  animate={{ scale: 1, y: 0 }}
+                  transition={{ type: "spring", stiffness: 500, damping: 18 }}
+                  className="inline-flex"
+                >
+                  <Icon
+                    className={`w-[22px] h-[22px] ${active ? "text-[#F0A08A]" : ""}`}
+                    aria-hidden="true"
+                    strokeWidth={active ? 2.3 : 1.9}
+                  />
+                </motion.span>
                 <span>{label}</span>
-                {active && (
-                  <span className="absolute top-1.5 h-1 w-5 rounded-full bg-primary" aria-hidden="true" />
-                )}
               </button>
             </li>
           );
@@ -87,7 +106,7 @@ export function EmergencyCallButton() {
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
         aria-controls="emergency-numbers"
-        className="min-h-[48px] px-4 rounded-full bg-danger-solid text-white font-bold flex items-center gap-1.5 shadow-lg cursor-pointer active:scale-95 transition-transform duration-150"
+        className="min-h-[48px] px-4 rounded-full bg-danger-solid text-white font-bold flex items-center gap-1.5 shadow-lg cursor-pointer"
       >
         {open ? (
           <X className="w-5 h-5" aria-hidden="true" />

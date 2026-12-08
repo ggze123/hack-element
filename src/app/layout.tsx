@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { IBM_Plex_Sans_Thai } from "next/font/google";
 import { MotionProvider } from "@/components/MotionProvider";
+import { PressFeedback } from "@/components/PressFeedback";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import { Toaster } from "@/components/ui/sonner";
 import "./globals.css";
@@ -38,6 +39,7 @@ export default function RootLayout({
         <ThemeProvider>
           <MotionProvider>
             <div className="min-h-screen">{children}</div>
+            <PressFeedback />
             {/* Offset clears the header so a toast never covers the place or theme buttons at the top of the page. */}
             <Toaster position="top-center" offset={{ top: 80 }} mobileOffset={{ top: 76 }} />
           </MotionProvider>

@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useRef, type ComponentPropsWithoutRef } from "react"
-import { useInView, useMotionValue, useSpring } from "motion/react"
+import { useInView, useMotionValue, useReducedMotion, useSpring } from "motion/react"
 
 import { cn } from "@/lib/utils"
 
@@ -29,6 +29,7 @@ export function NumberTicker({
     stiffness: 100,
   })
   const isInView = useInView(ref, { once: true, margin: "0px" })
+  const reduceMotion = useReducedMotion()
 
   const formatNum = (n: number) =>
     Intl.NumberFormat("en-US", {
@@ -42,6 +43,13 @@ export function NumberTicker({
     if (isInView) {
       const target = direction === "down" ? startValue : value
       timer = setTimeout(() => {
+        // Reduced motion: show the final number at once instead of counting.
+        if (reduceMotion) {
+          motionValue.jump(target)
+          springValue.jump(target)
+          if (ref.current) ref.current.textContent = formatNum(target)
+          return
+        }
         if (motionValue.get() === target && ref.current) {
           ref.current.textContent = formatNum(target)
         }
@@ -55,7 +63,7 @@ export function NumberTicker({
       }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [motionValue, isInView, delay, value, direction, startValue, decimalPlaces])
+  }, [motionValue, springValue, isInView, delay, value, direction, startValue, decimalPlaces, reduceMotion])
 
   useEffect(
     () =>

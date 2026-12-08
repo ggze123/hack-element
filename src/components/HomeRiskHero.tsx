@@ -1,6 +1,8 @@
 "use client";
 
 import { ArrowRight, Navigation2, Share2 } from "lucide-react";
+import { motion } from "motion/react";
+import { NumberTicker } from "@/components/ui/number-ticker";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { PlumeAssessment } from "@/lib/plume/plumeEngine";
 import {
@@ -105,7 +107,12 @@ export function HomeRiskHero({
       : summary.label;
 
   return (
-    <section
+    <motion.section
+      // Re-keyed per risk level so the card rises in again whenever the verdict changes.
+      key={`${summary.tone}-${summary.level ?? "none"}`}
+      initial={{ opacity: 0, y: 14, scale: 0.98 }}
+      animate={{ opacity: 1, y: 0, scale: 1 }}
+      transition={{ type: "spring", stiffness: 260, damping: 26 }}
       aria-labelledby="home-risk-heading"
       aria-live="polite"
       className={`bg-surface border rounded-[28px] p-5 sm:p-6 ${tone.card}`}
@@ -144,7 +151,15 @@ export function HomeRiskHero({
               {assessment.plumeDirectionTh ? `ทิศ${assessment.plumeDirectionTh}` : "ไม่ทราบ"}
             </strong>
             {assessment.windSpeedKmh !== null && (
-              <span className="tabular-nums"> · ลม {assessment.windSpeedKmh.toFixed(1)} กม./ชม.</span>
+              <span className="tabular-nums">
+                {" "}· ลม{" "}
+                <NumberTicker
+                  value={assessment.windSpeedKmh}
+                  decimalPlaces={1}
+                  className="tracking-normal"
+                />{" "}
+                กม./ชม.
+              </span>
             )}
             {updatedAt && (
               <span className="block text-xs text-ink-muted tabular-nums">ข้อมูลลมเมื่อ {updatedAt}</span>
@@ -190,7 +205,8 @@ export function HomeRiskHero({
         <button
           type="button"
           onClick={onOpenWindTool}
-          className="min-h-[52px] rounded-2xl bg-primary text-primary-foreground font-semibold text-base inline-flex items-center justify-center gap-2 cursor-pointer hover:bg-primary/90 active:scale-[0.99] transition duration-150"
+          data-ripple
+          className="relative overflow-hidden min-h-[52px] rounded-2xl bg-primary text-primary-foreground font-semibold text-base inline-flex items-center justify-center gap-2 cursor-pointer hover:bg-primary/90 transition-colors duration-150"
         >
           ดูวิธีรับมือ
           <ArrowRight className="w-5 h-5" aria-hidden="true" />
@@ -205,6 +221,6 @@ export function HomeRiskHero({
           <span className="hidden sm:inline">แชร์</span>
         </button>
       </div>
-    </section>
+    </motion.section>
   );
 }
