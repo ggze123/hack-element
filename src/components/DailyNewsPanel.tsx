@@ -27,7 +27,7 @@ import {
   type CategoryFilter,
   type EraFilter,
 } from "@/lib/news/newsFilter";
-import { buildPageList, NEWS_PAGE_SIZE } from "@/lib/news/newsPaging";
+import { NEWS_PAGE_SIZE } from "@/lib/news/newsPaging";
 
 interface DailyNewsPanelProps {
   items: readonly NewsItem[];
@@ -348,60 +348,33 @@ export function DailyNewsPanel({
         </ul>
 
         {totalPages > 1 && (
-          <nav aria-label="เลือกหน้าข่าว" className="space-y-2">
-            <div className="flex items-center justify-between gap-2">
-              <Button
+          <nav aria-label="เลือกหน้าข่าว" className="flex justify-center">
+            <div className="inline-flex items-stretch rounded-xl border border-border bg-surface overflow-hidden">
+              <button
                 type="button"
-                variant="outline"
                 onClick={() => goToPage(currentPage - 1)}
                 disabled={currentPage === 1}
-                className="min-h-[44px] h-auto px-3 py-2 rounded-xl border-border bg-surface hover:bg-muted text-sm font-bold text-ink gap-1 cursor-pointer disabled:opacity-40"
+                aria-label="หน้าก่อนหน้า"
+                className="min-h-[44px] min-w-[52px] inline-flex items-center justify-center text-ink hover:bg-muted transition-colors cursor-pointer disabled:cursor-default disabled:opacity-35 disabled:hover:bg-transparent"
               >
-                <ChevronLeft className="w-4 h-4 shrink-0" aria-hidden="true" />
-                <span>ก่อนหน้า</span>
-              </Button>
-
-              <ol className="flex items-center gap-1">
-                {buildPageList(currentPage, totalPages).map((p, i) =>
-                  p === "gap" ? (
-                    <li key={`gap-${i}`} className="px-1 text-sm text-ink-muted" aria-hidden="true">
-                      …
-                    </li>
-                  ) : (
-                    <li key={p}>
-                      <button
-                        type="button"
-                        onClick={() => goToPage(p)}
-                        aria-label={`หน้า ${p}`}
-                        aria-current={p === currentPage ? "page" : undefined}
-                        className={`min-h-[44px] min-w-[44px] rounded-xl text-sm font-bold tabular-nums border transition-colors cursor-pointer ${
-                          p === currentPage
-                            ? "bg-primary text-primary-foreground border-primary"
-                            : "bg-surface text-ink border-border hover:bg-muted"
-                        }`}
-                      >
-                        {p}
-                      </button>
-                    </li>
-                  )
-                )}
-              </ol>
-
-              <Button
+                <ChevronLeft className="w-5 h-5" aria-hidden="true" />
+              </button>
+              <span
+                className="px-5 inline-flex items-center border-x border-border text-sm font-bold text-ink tabular-nums"
+                aria-live="polite"
+              >
+                หน้า {currentPage} จาก {totalPages}
+              </span>
+              <button
                 type="button"
-                variant="outline"
                 onClick={() => goToPage(currentPage + 1)}
                 disabled={currentPage === totalPages}
-                className="min-h-[44px] h-auto px-3 py-2 rounded-xl border-border bg-surface hover:bg-muted text-sm font-bold text-ink gap-1 cursor-pointer disabled:opacity-40"
+                aria-label="หน้าถัดไป"
+                className="min-h-[44px] min-w-[52px] inline-flex items-center justify-center text-ink hover:bg-muted transition-colors cursor-pointer disabled:cursor-default disabled:opacity-35 disabled:hover:bg-transparent"
               >
-                <span>ถัดไป</span>
-                <ChevronRight className="w-4 h-4 shrink-0" aria-hidden="true" />
-              </Button>
+                <ChevronRight className="w-5 h-5" aria-hidden="true" />
+              </button>
             </div>
-            <p className="text-center text-xs text-ink-muted tabular-nums">
-              ข่าวที่ {(currentPage - 1) * NEWS_PAGE_SIZE + 1}–
-              {Math.min(currentPage * NEWS_PAGE_SIZE, filteredItems.length)} จาก {filteredItems.length} ข่าว
-            </p>
           </nav>
         )}
         </div>
