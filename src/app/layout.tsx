@@ -13,10 +13,27 @@ const plexSansThai = IBM_Plex_Sans_Thai({
   variable: "--font-plex-thai",
 });
 
+const SITE_TITLE = "ทันไฟ (thunfire) — เช็กไฟไหม้และควันรอบบ้าน";
+const SITE_DESCRIPTION =
+  "ดูว่าลมจะพัดควันไฟมาทางบ้านคุณไหม ดูสัญญาณไฟไหม้ทั่วไทยจากดาวเทียม อ่านข่าวไฟไหม้และฝุ่น PM2.5 พร้อมวิธีรับมือ 3 ขั้น ไม่ต้องสมัคร";
+
 export const metadata: Metadata = {
-  title: "ทันไฟ (thunfire) — เช็กไฟไหม้และควันรอบบ้าน",
-  description:
-    "ดูว่าลมจะพัดควันไฟมาทางบ้านคุณไหม ดูสัญญาณไฟไหม้ทั่วไทยจากดาวเทียม อ่านข่าวไฟไหม้และฝุ่น PM2.5 พร้อมวิธีรับมือ 3 ขั้น ไม่ต้องสมัคร",
+  // Share previews need absolute image URLs; the production domain is the one people share.
+  metadataBase: new URL("https://thunfire.vercel.app"),
+  title: SITE_TITLE,
+  description: SITE_DESCRIPTION,
+  openGraph: {
+    type: "website",
+    locale: "th_TH",
+    siteName: "ทันไฟ",
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
+  },
 };
 
 export const viewport: Viewport = {
