@@ -3,6 +3,7 @@
 import { Skeleton } from "@/components/ui/skeleton";
 import type { Pm25HistorySnapshot } from "@/lib/clients/openMeteo";
 import { PM25_BAND_LABEL, PM25_STANDARD_UGM3, pm25Band, type Pm25Band } from "@/lib/plume/riskLevel";
+import { spokenThaiHour, thaiDayWord } from "@/lib/time/thaiTime";
 
 const BAND_FILL: Record<Pm25Band, string> = {
   good: "fill-monitor-solid",
@@ -18,18 +19,26 @@ const BAND_SWATCH: Record<Pm25Band, string> = {
   unhealthy: "bg-danger-solid",
 };
 
-function hourLabel(iso: string): string {
-  return new Intl.DateTimeFormat("th-TH", {
-    timeZone: "Asia/Bangkok",
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-  }).format(new Date(iso));
+/** Hour labels every 6 bars between the first point and "now"; the day word shows where it changes. */
+function axisLabels(points: readonly { iso: string }[]) {
+  const nowIso = points[points.length - 1].iso;
+  const indices = [0];
+  for (let i = 6; i < points.length - 3; i += 6) indices.push(i);
+  let lastDay: string | null = null;
+  return indices.map((i) => {
+    const day = thaiDayWord(points[i].iso, nowIso);
+    const showDay = day !== lastDay;
+    lastDay = day;
+    return { i, text: spokenThaiHour(points[i].iso), day: showDay ? day : "" };
+  });
+}
+
+function whenLabel(iso: string, nowIso: string): string {
+  return `${spokenThaiHour(iso)} ${thaiDayWord(iso, nowIso)}`.trim();
 }
 
 const W = 320;
-const H = 132;
-const AXIS_H = 18;
+const H = 114;
 
 export function Pm25TrendChart({
   history,
@@ -69,13 +78,14 @@ export function Pm25TrendChart({
   const trendText =
     Math.abs(delta) < 3 ? "ค่อนข้างคงที่" : delta > 0 ? "กำลังเพิ่มขึ้น" : "กำลังลดลง";
   const scaleMax = Math.max(50, Math.ceil(Math.max(...values) * 1.15));
-  const plotH = H - AXIS_H;
+  const plotH = H;
   const barW = W / points.length;
   const thresholdY = plotH - (PM25_STANDARD_UGM3 / scaleMax) * plotH;
   const bandsPresent = Array.from(new Set(values.map(pm25Band)));
-  const midIndex = Math.floor(points.length / 2);
+  const labels = axisLabels(points);
+  const peakWhen = whenLabel(peak.iso, latest.iso);
 
-  const summary = `ฝุ่น PM2.5 ตอนนี้ ${Math.round(latest.pm25)} ไมโครกรัมต่อลูกบาศก์เมตร (${PM25_BAND_LABEL[pm25Band(latest.pm25)]}) สูงสุดใน 24 ชั่วโมง ${Math.round(peak.pm25)} เวลา ${hourLabel(peak.iso)} แนวโน้ม${trendText}`;
+  const summary = `ฝุ่น PM2.5 ตอนนี้ ${Math.round(latest.pm25)} ไมโครกรัมต่อลูกบาศก์เมตร (${PM25_BAND_LABEL[pm25Band(latest.pm25)]}) สูงสุดใน 24 ชั่วโมง ${Math.round(peak.pm25)} ตอน ${peakWhen} แนวโน้ม${trendText}`;
 
   return (
     <section aria-labelledby="pm25-trend-heading" className="bg-surface border border-border rounded-3xl p-4 sm:p-5">
@@ -92,14 +102,15 @@ export function Pm25TrendChart({
         </div>
         <div className="text-right text-xs text-ink-muted tabular-nums shrink-0">
           สูงสุด <strong className="text-sm text-ink">{Math.round(peak.pm25)}</strong>
-          <div>{hourLabel(peak.iso)}</div>
+          <div>{peakWhen}</div>
         </div>
       </div>
 
       <p className="sr-only">{summary}</p>
+      <div className="relative mt-5">
       <svg
         viewBox={`0 0 ${W} ${H}`}
-        className="mt-3 w-full h-auto"
+        className="block w-full h-auto"
         role="img"
         aria-label={summary}
       >
@@ -115,7 +126,7 @@ export function Pm25TrendChart({
               rx={2.5}
               className={BAND_FILL[pm25Band(p.pm25)]}
             >
-              <title>{`${hourLabel(p.iso)} · ${Math.round(p.pm25)} µg/m³`}</title>
+              <title>{`${whenLabel(p.iso, latest.iso)} · ${Math.round(p.pm25)} µg/m³`}</title>
             </rect>
           );
         })}
@@ -128,19 +139,38 @@ export function Pm25TrendChart({
           strokeWidth={1.25}
           strokeDasharray="5 4"
         />
-        <text x={2} y={thresholdY - 4} fontSize={10} className="fill-danger">
-          ค่ามาตรฐาน {PM25_STANDARD_UGM3}
-        </text>
-        <text x={0} y={H - 4} fontSize={10} className="fill-ink-muted">
-          {hourLabel(first.iso)}
-        </text>
-        <text x={midIndex * barW} y={H - 4} fontSize={10} textAnchor="middle" className="fill-ink-muted">
-          {hourLabel(points[midIndex].iso)}
-        </text>
-        <text x={W} y={H - 4} fontSize={10} textAnchor="end" className="fill-ink-muted">
-          ตอนนี้
-        </text>
       </svg>
+        {thresholdY > 0 && (
+          <span
+            className="absolute left-0 -translate-y-full pb-0.5 text-[11px] leading-none text-danger"
+            style={{ top: `${(thresholdY / H) * 100}%` }}
+          >
+            ค่ามาตรฐาน {PM25_STANDARD_UGM3}
+          </span>
+        )}
+      </div>
+
+      <div className="relative mt-1.5 h-8 text-xs text-ink-muted tabular-nums" aria-hidden="true">
+        {labels.map(({ i, text, day }) => {
+          const center = ((i + 0.5) / points.length) * 100;
+          return i === 0 ? (
+            <div key={i} className="absolute left-0 top-0 leading-tight whitespace-nowrap">
+              {text}
+              {day && <div className="text-[11px] opacity-80">{day}</div>}
+            </div>
+          ) : (
+            <div
+              key={i}
+              className="absolute top-0 -translate-x-1/2 text-center leading-tight whitespace-nowrap"
+              style={{ left: `${center}%` }}
+            >
+              {text}
+              {day && <div className="text-[11px] opacity-80">{day}</div>}
+            </div>
+          );
+        })}
+        <div className="absolute right-0 top-0 leading-tight font-semibold text-ink">ตอนนี้</div>
+      </div>
 
       <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-muted">
         {bandsPresent.map((band) => (
