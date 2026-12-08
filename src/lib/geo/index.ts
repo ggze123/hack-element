@@ -1,5 +1,5 @@
 import { THAI_GEO_DATA } from "@/data/thaiGeo";
-import type { GeoIndex, GeoPlace, HomeCoordSource } from "./types";
+import type { GeoIndex, GeoPlace, HomeCoordSource, ThaiTambonRow } from "./types";
 
 const EARTH_RADIUS_KM = 6371;
 const THAILAND_BBOX = {
@@ -152,14 +152,110 @@ export function getGeoIndex(): GeoIndex {
   return cachedGeoIndex;
 }
 
-export function resolveByCode(code: string, geoIndex: GeoIndex = getGeoIndex()): GeoPlace | null {
-  return geoIndex.byCode.get(code) ?? null;
+/* ------------------------------------------------------------------ */
+/* Subdistricts (ตำบล / แขวง)                                           */
+/* ------------------------------------------------------------------ */
+
+/**
+ * The 7,000+ subdistricts live in their own module (src/data/thaiTambons.ts) and are
+ * loaded on demand: until loadTambons() resolves, search and lookup cover districts
+ * and zones only, exactly as before.
+ */
+export interface TambonIndex {
+  readonly places: readonly GeoPlace[];
+  readonly byCode: ReadonlyMap<string, GeoPlace>;
+}
+
+let loadedTambons: TambonIndex | null = null;
+let tambonLoadPromise: Promise<TambonIndex> | null = null;
+const tambonListeners = new Set<() => void>();
+
+export function isTambonCode(code: string): boolean {
+  return /^\d{6}$/.test(code);
+}
+
+export function buildTambonIndex(
+  rows: readonly ThaiTambonRow[],
+  geoIndex: GeoIndex = getGeoIndex()
+): TambonIndex {
+  const places: GeoPlace[] = [];
+  const byCode = new Map<string, GeoPlace>();
+  for (const [code, nameTh, lat, lng, zip] of rows) {
+    const amphoeCode = code.slice(0, 4);
+    const parent = geoIndex.byCode.get(amphoeCode);
+    if (!parent || parent.level !== "amphoe") continue;
+    const isKhwaeng = parent.prefixTh === "เขต";
+    const place: GeoPlace = {
+      code,
+      level: "tambon",
+      nameTh,
+      amphoeCode,
+      provinceCode: parent.provinceCode,
+      provinceTh: parent.provinceTh,
+      prefixTh: isKhwaeng ? "แขวง" : "ตำบล",
+      zip,
+      zips: [zip],
+      lat,
+      lng,
+      fullLabelTh: isKhwaeng
+        ? `แขวง${nameTh} เขต${parent.nameTh} ${parent.provinceTh}`
+        : `ต.${nameTh} อ.${parent.nameTh} จ.${parent.provinceTh}`,
+    };
+    places.push(place);
+    byCode.set(code, place);
+  }
+  return { places, byCode };
+}
+
+/** Makes subdistricts searchable and resolvable; returns the index now in use. */
+export function registerTambons(index: TambonIndex | null): void {
+  loadedTambons = index;
+  for (const listener of tambonListeners) listener();
+}
+
+export function getLoadedTambons(): TambonIndex | null {
+  return loadedTambons;
+}
+
+export function subscribeTambons(listener: () => void): () => void {
+  tambonListeners.add(listener);
+  return () => {
+    tambonListeners.delete(listener);
+  };
+}
+
+/** Loads the subdistrict module once; later calls share the same promise. */
+export function loadTambons(): Promise<TambonIndex> {
+  if (loadedTambons) return Promise.resolve(loadedTambons);
+  if (!tambonLoadPromise) {
+    tambonLoadPromise = import("@/data/thaiTambons")
+      .then(({ THAI_TAMBON_ROWS }) => {
+        const index = buildTambonIndex(THAI_TAMBON_ROWS);
+        registerTambons(index);
+        return index;
+      })
+      .catch((err: unknown) => {
+        // Let a later call try again (e.g. after the connection comes back).
+        tambonLoadPromise = null;
+        throw err;
+      });
+  }
+  return tambonLoadPromise;
+}
+
+export function resolveByCode(
+  code: string,
+  geoIndex: GeoIndex = getGeoIndex(),
+  tambons: TambonIndex | null = loadedTambons
+): GeoPlace | null {
+  return geoIndex.byCode.get(code) ?? tambons?.byCode.get(code) ?? null;
 }
 
 export function searchPlaces(
   query: string,
   limit = 8,
-  geoIndex: GeoIndex = getGeoIndex()
+  geoIndex: GeoIndex = getGeoIndex(),
+  tambons: TambonIndex | null = loadedTambons
 ): GeoPlace[] {
   const trimmed = query.trim();
   if (!trimmed) {
@@ -225,12 +321,53 @@ export function searchPlaces(
     }
   }
 
+  if (tambons) {
+    // A zone that shares its subdistrict's name already covers it (e.g. บางปู).
+    const zoneKeys = new Set(
+      scored.filter((s) => s.place.level === "alias").map((s) => `${s.place.amphoeCode}|${s.place.nameTh}`)
+    );
+    for (const place of tambons.places) {
+      const score = scoreTambon(place, trimmed, normalized, tokens, isZipQuery);
+      if (score > 0 && !zoneKeys.has(`${place.amphoeCode}|${place.nameTh}`)) {
+        scored.push({ place, score });
+      }
+    }
+  }
+
   scored.sort((a, b) => {
     if (b.score !== a.score) return b.score - a.score;
     return a.place.fullLabelTh.localeCompare(b.place.fullLabelTh, "th");
   });
 
   return scored.slice(0, limit).map((item) => item.place);
+}
+
+/**
+ * Subdistricts rank just below the district and zone of the same name, so typing a district
+ * still puts that district first, while a subdistrict's own name finds it directly.
+ */
+function scoreTambon(
+  place: GeoPlace,
+  trimmed: string,
+  normalized: string,
+  tokens: readonly string[],
+  isZipQuery: boolean
+): number {
+  if (isZipQuery) {
+    if (place.zip === trimmed) return 90;
+    if (place.zip.startsWith(trimmed)) return 55;
+    return 0;
+  }
+  const nameLower = place.nameTh.toLowerCase();
+  if (nameLower === normalized) return 125;
+  if (nameLower.startsWith(normalized)) return 105;
+  // Every word must appear somewhere in the label, and at least one in the subdistrict's own
+  // name: otherwise typing a district would list every subdistrict inside it.
+  const labelLower = place.fullLabelTh.toLowerCase();
+  if (!tokens.every((tok) => labelLower.includes(tok))) return 0;
+  if (tokens.some((tok) => nameLower.startsWith(tok))) return 90;
+  if (tokens.some((tok) => nameLower.includes(tok))) return 70;
+  return 0;
 }
 
 export function findNearestPlace(

@@ -346,7 +346,7 @@ export function HomeStatusPanel(props: HomeStatusPanelProps) {
               className="min-h-[48px] rounded-2xl border border-border bg-surface text-base font-semibold text-ink inline-flex items-center justify-center gap-2 cursor-pointer hover:bg-muted transition-colors"
             >
               <Search className="w-5 h-5" aria-hidden="true" />
-              พิมพ์ชื่ออำเภอ
+              พิมพ์ชื่อตำบลหรืออำเภอ
             </button>
           </div>
         </section>

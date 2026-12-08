@@ -1,6 +1,6 @@
 import type { FireType } from "@/data/playbooks";
 import { assertNoForbiddenEntities } from "@/lib/compliance/forbiddenGuard";
-import { getGeoIndex, resolveByCode } from "@/lib/geo";
+import { getGeoIndex, getLoadedTambons, resolveByCode, type TambonIndex } from "@/lib/geo";
 import type { GeoIndex, GeoPlace } from "@/lib/geo/types";
 import type { PlumeAssessment } from "@/lib/plume/plumeEngine";
 
@@ -46,7 +46,8 @@ export function buildIncidentDeepLink(
 export function parseIncidentDeepLink(
   searchParams: Pick<URLSearchParams, "get">,
   geoIndex: GeoIndex = getGeoIndex(),
-  nowMs: number = Date.now()
+  nowMs: number = Date.now(),
+  tambons: TambonIndex | null = getLoadedTambons()
 ): DeepLinkIncident | null {
   const tParam = searchParams.get("t");
   const lParam = searchParams.get("l");
@@ -61,7 +62,7 @@ export function parseIncidentDeepLink(
     return null;
   }
 
-  const place = resolveByCode(lParam, geoIndex);
+  const place = resolveByCode(lParam, geoIndex, tambons);
   if (!place) {
     return null;
   }

@@ -27,6 +27,7 @@ import {
 import { SAMPLE_MESSAGES } from "@/data/sampleMessages";
 import { extractIncidentFromText, type ExtractedIncident } from "@/lib/extractor/extractIncident";
 import { getGeoIndex, searchPlaces } from "@/lib/geo";
+import { useTambons } from "@/lib/geo/useTambons";
 import type { GeoPlace } from "@/lib/geo/types";
 import type { FirmsCorroboration } from "@/lib/plume/plumeEngine";
 
@@ -61,12 +62,13 @@ export function PasteVerifyPanel({
   const [wasClearedEchoNotice, setWasClearedEchoNotice] = useState(false);
   const [usedSampleLabel, setUsedSampleLabel] = useState<string | null>(null);
   const [manualQuery, setManualQuery] = useState("");
+  const tambons = useTambons(manualQuery.trim().length > 0);
 
   const manualResults = useMemo(() => {
     const trimmed = manualQuery.trim();
     if (!trimmed) return [];
-    return searchPlaces(trimmed, 6, geo);
-  }, [manualQuery, geo]);
+    return searchPlaces(trimmed, 6, geo, tambons);
+  }, [manualQuery, geo, tambons]);
 
   const runExtractionAndClear = (textToParse: string, sampleLabel: string | null) => {
     if (!textToParse.trim()) return;
@@ -242,7 +244,7 @@ export function PasteVerifyPanel({
                 placeholder={
                   selectedPlace
                     ? `เลือกแล้ว: ${selectedPlace.nameTh} (พิมพ์เพื่อเปลี่ยน)`
-                    : "พิมพ์ชื่ออำเภอ หรือรหัสไปรษณีย์"
+                    : "พิมพ์ชื่อตำบล อำเภอ หรือรหัสไปรษณีย์"
                 }
                 className="w-full min-h-[44px] pl-10 pr-3.5 py-2 rounded-xl bg-surface border border-border text-base text-ink placeholder:text-ink-muted outline-none! focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/25"
               />

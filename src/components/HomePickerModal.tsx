@@ -32,6 +32,7 @@ import {
 } from "@/components/ui/drawer";
 import { createExactHomePlace, findNearestPlace, getGeoIndex, resolveByCode, searchPlaces } from "@/lib/geo";
 import type { GeoPlace } from "@/lib/geo/types";
+import { useTambons } from "@/lib/geo/useTambons";
 import {
   clearRecentPlaces,
   readRecentPlaces,
@@ -57,9 +58,15 @@ function Highlighted({ text, query }: { text: string; query: string }) {
 
 function PlaceRowText({ place, query }: { place: GeoPlace; query: string }) {
   const isZipQuery = /^\d{3,5}$/.test(query.trim());
-  const prefix = place.level === "alias" ? "" : place.prefixTh === "เขต" ? "เขต" : "อ.";
-  const parent = place.level === "alias" ? resolveByCode(place.amphoeCode) : null;
-  const parentLabel = parent ? `${parent.prefixTh === "เขต" ? "เขต" : "อ."}${parent.nameTh}` : null;
+  const isBangkok = place.provinceCode === "10";
+  const prefix =
+    place.level === "alias"
+      ? ""
+      : place.level === "tambon"
+        ? isBangkok ? "แขวง" : "ต."
+        : isBangkok ? "เขต" : "อ.";
+  const parent = place.level === "amphoe" ? null : resolveByCode(place.amphoeCode);
+  const parentLabel = parent ? `${isBangkok ? "เขต" : "อ."}${parent.nameTh}` : null;
   return (
     <div className="min-w-0 flex-1">
       <div className="text-[0.95rem] font-semibold text-ink truncate">
@@ -67,8 +74,8 @@ function PlaceRowText({ place, query }: { place: GeoPlace; query: string }) {
         <Highlighted text={place.nameTh} query={isZipQuery ? "" : query} />
       </div>
       <div className="text-xs text-ink-muted tabular-nums truncate">
-        {parentLabel ? `ย่านใน ${parentLabel} · ` : ""}
-        {place.prefixTh === "เขต" ? "" : "จ."}
+        {parentLabel ? `${place.level === "alias" ? "ย่านใน " : ""}${parentLabel} · ` : ""}
+        {isBangkok ? "" : "จ."}
         {place.provinceTh} · <Highlighted text={place.zip} query={isZipQuery ? query : ""} />
       </div>
     </div>
@@ -114,15 +121,17 @@ export function HomePickerModal({
   const [gpsStatus, setGpsStatus] = useState<string | null>(null);
   const [gpsBusy, setGpsBusy] = useState(false);
   const [recentPlaces, setRecentPlaces] = useState<GeoPlace[]>([]);
+  const tambons = useTambons(open);
 
   useEffect(() => {
     if (!open) {
       setQuery("");
       setGpsStatus(null);
     } else {
+      // Re-read once subdistricts arrive so a recently picked ตำบล shows up too.
       setRecentPlaces(readRecentPlaces(geo));
     }
-  }, [open, geo]);
+  }, [open, geo, tambons]);
 
   const selectPlace = (place: GeoPlace) => {
     rememberRecentPlace(place.code);
@@ -140,13 +149,13 @@ export function HomePickerModal({
   const results = useMemo(() => {
     const trimmed = query.trim();
     if (!trimmed) return [];
-    return searchPlaces(trimmed, 8, geo);
-  }, [query, geo]);
+    return searchPlaces(trimmed, 8, geo, tambons);
+  }, [query, geo, tambons]);
 
   const handleUseGps = () => {
     setGpsStatus(null);
     if (typeof navigator === "undefined" || !navigator.geolocation) {
-      setGpsStatus("เครื่องนี้หาตำแหน่งไม่ได้ พิมพ์ชื่ออำเภอหรือรหัสไปรษณีย์แทนได้เลย");
+      setGpsStatus("เครื่องนี้หาตำแหน่งไม่ได้ พิมพ์ชื่อตำบล อำเภอ หรือรหัสไปรษณีย์แทนได้เลย");
       return;
     }
 
@@ -171,7 +180,7 @@ export function HomePickerModal({
       },
       () => {
         setGpsBusy(false);
-        setGpsStatus("ยังไม่ได้อนุญาตให้ใช้ตำแหน่ง พิมพ์ชื่ออำเภอหรือรหัสไปรษณีย์ด้านล่างแทนได้");
+        setGpsStatus("ยังไม่ได้อนุญาตให้ใช้ตำแหน่ง พิมพ์ชื่อตำบล อำเภอ หรือรหัสไปรษณีย์ด้านล่างแทนได้");
       },
       { enableHighAccuracy: true, timeout: 10000, maximumAge: 15000 }
     );
@@ -205,7 +214,7 @@ export function HomePickerModal({
           <div className="min-w-0 space-y-1.5">
             <div className="flex items-end justify-between gap-2">
               <label htmlFor="home-place-command" className="block text-sm font-semibold text-ink">
-                หรือพิมพ์ชื่ออำเภอ เขต หรือรหัสไปรษณีย์
+                หรือพิมพ์ชื่อตำบล อำเภอ หรือรหัสไปรษณีย์
               </label>
               {query.trim().length === 0 && recentPlaces.length > 0 && (
                 <button
@@ -227,13 +236,13 @@ export function HomePickerModal({
                 onValueChange={setQuery}
                 showClear={query.length > 0}
                 onClear={() => setQuery("")}
-                placeholder="เช่น แม่ริม หรือ 10540"
+                placeholder="เช่น สุเทพ แม่ริม หรือ 10540"
                 className="text-base"
               />
               {query.trim().length > 0 ? (
                 <CommandList className="max-h-64">
                   <CommandEmpty className="px-4 py-3 text-sm text-ink-muted text-left">
-                    ไม่เจอชื่อนี้ ลองพิมพ์แค่ชื่ออำเภอ หรือรหัสไปรษณีย์ 5 หลัก
+                    ไม่เจอชื่อนี้ ลองพิมพ์แค่ชื่อตำบลหรืออำเภอ หรือรหัสไปรษณีย์ 5 หลัก
                   </CommandEmpty>
                   {results.length > 0 && (
                     <CommandGroup heading="ผลการค้นหา" className="p-1.5">
@@ -287,7 +296,7 @@ export function HomePickerModal({
         ) : (
           <div className="relative min-w-0">
             <label htmlFor="home-place-search" className="block text-sm font-semibold text-ink mb-1.5">
-              หรือพิมพ์ชื่ออำเภอ เขต หรือรหัสไปรษณีย์
+              หรือพิมพ์ชื่อตำบล อำเภอ หรือรหัสไปรษณีย์
             </label>
             <div className="relative flex items-center">
               <Search className="w-4 h-4 text-ink-muted absolute left-3.5 pointer-events-none" aria-hidden="true" />
@@ -297,7 +306,7 @@ export function HomePickerModal({
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 autoComplete="off"
-                placeholder="เช่น แม่ริม หรือ 10540"
+                placeholder="เช่น สุเทพ แม่ริม หรือ 10540"
                 className="w-full min-h-[46px] pl-10 pr-10 py-2.5 rounded-xl bg-surface border border-border text-base text-ink placeholder:text-ink-muted outline-none! focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/25"
               />
               {query && (
@@ -316,7 +325,7 @@ export function HomePickerModal({
               <div className="mt-2 rounded-xl border border-border bg-surface overflow-hidden">
                 {results.length === 0 ? (
                   <div className="px-4 py-3 text-sm text-ink-muted">
-                    ไม่เจอชื่อนี้ ลองพิมพ์แค่ชื่ออำเภอ หรือรหัสไปรษณีย์ 5 หลัก
+                    ไม่เจอชื่อนี้ ลองพิมพ์แค่ชื่อตำบลหรืออำเภอ หรือรหัสไปรษณีย์ 5 หลัก
                   </div>
                 ) : (
                   <ul className="divide-y divide-border" aria-label="ผลค้นหาพื้นที่">
@@ -335,7 +344,11 @@ export function HomePickerModal({
                               </div>
                               <div className="text-xs text-ink-muted tabular-nums">
                                 รหัสไปรษณีย์ {place.zip} ·{" "}
-                                {place.level === "alias" ? "ย่านในอำเภอ" : "กลางอำเภอ"}
+                                {place.level === "alias"
+                                  ? "ย่านในอำเภอ"
+                                  : place.level === "tambon"
+                                    ? place.provinceCode === "10" ? "กลางแขวง" : "กลางตำบล"
+                                    : "กลางอำเภอ"}
                               </div>
                             </div>
                             <Badge

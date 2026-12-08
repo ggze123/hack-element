@@ -35,7 +35,8 @@ import {
 import type { ExtractedIncident } from "@/lib/extractor/extractIncident";
 import { buildSituationFeed } from "@/lib/feed/situationFeed";
 import { buildDemoData, getDemoDefaultHome, type DemoScenarioId } from "@/lib/demo/demoScenarios";
-import { createExactHomePlace, findNearestPlace, getGeoIndex } from "@/lib/geo";
+import { createExactHomePlace, findNearestPlace, getGeoIndex, isTambonCode } from "@/lib/geo";
+import { useTambons } from "@/lib/geo/useTambons";
 import type { GeoPlace } from "@/lib/geo/types";
 import { mergeAndSortNews } from "@/lib/news/newsFilter";
 import {
@@ -89,9 +90,11 @@ export function AppShellClient({ demo }: AppShellClientProps = {}) {
   const demoScenarioId = demo?.scenarioId ?? null;
   const [demoEpochMs] = useState(() => Date.now());
 
+  // A shared link can point at a subdistrict; fetch that list first so the link still resolves.
+  const tambons = useTambons(isTambonCode(searchParams.get("l") ?? ""));
   const deepLinkIncident = useMemo(
-    () => parseIncidentDeepLink(searchParams, geo),
-    [searchParams, geo]
+    () => parseIncidentDeepLink(searchParams, geo, Date.now(), tambons),
+    [searchParams, geo, tambons]
   );
 
   const [homePlace, setHomePlace] = useState<GeoPlace | null>(null);
@@ -571,7 +574,7 @@ export function AppShellClient({ demo }: AppShellClientProps = {}) {
       windFromDeg: normalizedWindFrom,
       windSpeedKmh: incidentWind.windSpeedKmh,
       angleDeltaDeg: null,
-      coneHalfAngleDeg: fireLevel === "alias" ? 35 : 45,
+      coneHalfAngleDeg: PLUME_CONFIG.CONE_HALF_ANGLE_DEG[fireLevel],
       isApproximation: fireLevel === "amphoe",
       reasonTh: isCalm
         ? `ที่เกิดเหตุ ${incidentPlace.nameTh}: ลมแทบไม่พัด (${incidentWind.windSpeedKmh.toFixed(1)} กม./ชม.) ควันจะลอยค้างรอบ ๆ จุดนั้น เลือกบ้านของคุณด้านบนเพื่อดูว่าห่างแค่ไหน`

@@ -1,4 +1,4 @@
-export type GeoLevel = "amphoe" | "alias";
+export type GeoLevel = "amphoe" | "alias" | "tambon";
 export type HomeCoordSource = "catalog" | "gps" | "pin";
 
 /**
@@ -24,6 +24,9 @@ export interface ThaiGeoBundle {
     lng: number,
   ])[];
 }
+
+/** One subdistrict as emitted into src/data/thaiTambons.ts; amphoe code = first four digits of code. */
+export type ThaiTambonRow = readonly [code: string, nameTh: string, lat: number, lng: number, zip: string];
 
 export interface GeoPlace {
   readonly code: string;

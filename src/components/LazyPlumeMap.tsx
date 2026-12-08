@@ -52,8 +52,10 @@ function getCoordSourceBadge(homePlace: GeoPlace): { label: string; className: s
       className: "bg-monitor-bg text-monitor border-monitor-border",
     };
   }
+  const centreOf =
+    homePlace.level === "tambon" ? (homePlace.provinceCode === "10" ? "แขวง" : "ตำบล") : "อำเภอ";
   return {
-    label: "จุดกลางอำเภอ (ลากหมุดไปที่บ้านจริงได้)",
+    label: `จุดกลาง${centreOf} (ลากหมุดไปที่บ้านจริงได้)`,
     className: "bg-caution-bg text-caution border-caution-border",
   };
 }
