@@ -45,6 +45,7 @@ Thai family LINE groups, LINE In-App WebView (iOS/Android), high-stress outdoor 
 - Technical architecture and revised 5-stage review specification: `docs/designs/fire_plume_risk_check_design.md`
 - Everyday plain-Thai project brief: `docs/designs/fire_plume_risk_check.md`
 - Geographic source data: OpenGISData-Thailand (928 districts WGS84 centroids) + `kongvut/thai-province-data` (77 provinces, 928 districts, 5-digit postal codes)
+- Subdistrict search: 7,352 ตำบล/แขวง — names & postal codes from `kongvut/thai-province-data` (MIT), centroids from OpenGISData-Thailand `subdistricts.geojson` (CC BY 4.0); loaded on demand from `src/data/thaiTambons.ts`. Left out: 75 with no coordinate in either source (mostly recently redrawn Bangkok แขวง) and 9 whose names trip the compliance guard (e.g. ศาลเจ้าพ่อเสือ)
 - **Not yet run:** Real-user unguided 60-second testing (`>= 3` non-team users) is scheduled for Dec 8–9, 2026 after Phase 3 deploy; never fabricate test results or user quotes.
 
 ## Product Principles

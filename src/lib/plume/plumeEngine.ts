@@ -3,12 +3,16 @@ import type { GeoLevel } from "@/lib/geo/types";
 
 export const PLUME_CONFIG = {
   CALM_WIND_KMH: 5.0,
+  // A subdistrict centroid sits between a named zone and a district centroid in precision:
+  // the typical subdistrict spans a few kilometres, so the near-fire ring and cone widen a little.
   MIN_RADIAL_DISTANCE_KM: {
     alias: 3.0,
+    tambon: 4.0,
     amphoe: 8.0,
   },
   CONE_HALF_ANGLE_DEG: {
     alias: 35,
+    tambon: 40,
     amphoe: 45,
   },
   MAX_RADIUS_KM: {

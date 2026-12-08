@@ -111,7 +111,7 @@ export function ShareStatusDialog({ open, onClose, data, placeName }: ShareStatu
 
         {placeName && (
           <label className="flex items-center justify-between gap-3 min-h-[44px] cursor-pointer">
-            <span className="text-sm text-ink">แสดงชื่ออำเภอในรูป</span>
+            <span className="text-sm text-ink">แสดงชื่อพื้นที่ในรูป</span>
             <input
               type="checkbox"
               checked={showPlace}
