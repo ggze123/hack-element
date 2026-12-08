@@ -1,3 +1,4 @@
+import type { NewsItem } from "@/data/fireNewsArchive";
 import type { NewsApiResponse } from "@/lib/server/newsService";
 
 export async function fetchLiveFireNews(): Promise<NewsApiResponse> {
@@ -30,5 +31,21 @@ export async function fetchLiveFireNews(): Promise<NewsApiResponse> {
       items: [],
       errorCode: "CLIENT_FETCH_FAILED",
     };
+  }
+}
+
+/** News the partner volunteer group posted through /submit. Empty on any failure. */
+export async function fetchCommunityNews(): Promise<readonly NewsItem[]> {
+  try {
+    const res = await fetch("/api/community", { method: "GET" });
+    if (!res.ok) return [];
+    const json = (await res.json()) as { items?: unknown };
+    return Array.isArray(json.items)
+      ? (json.items as NewsItem[]).filter(
+          (i) => i && typeof i.id === "string" && typeof i.titleTh === "string" && i.community === true
+        )
+      : [];
+  } catch {
+    return [];
   }
 }

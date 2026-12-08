@@ -20,6 +20,8 @@ export interface NewsItem {
   readonly sourceNameTh: string;
   readonly sourceUrl: string | null;
   readonly aiEnriched?: boolean;
+  /** Posted by a partner volunteer group's admin, not taken from a news outlet. */
+  readonly community?: boolean;
 }
 
 export const NEWS_SEARCH_SUGGESTIONS: readonly string[] = [

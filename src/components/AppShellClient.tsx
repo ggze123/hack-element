@@ -24,7 +24,7 @@ import type { ActiveTool } from "@/components/ToolsMenu";
 import { CURATED_FIRE_NEWS, type NewsItem } from "@/data/fireNewsArchive";
 import type { FireType } from "@/data/playbooks";
 import { fetchThailandHotspots } from "@/lib/clients/firmsClient";
-import { fetchLiveFireNews } from "@/lib/clients/newsClient";
+import { fetchCommunityNews, fetchLiveFireNews } from "@/lib/clients/newsClient";
 import {
   fetchLiveWind,
   fetchPm25History,
@@ -159,6 +159,7 @@ export function AppShellClient({ demo }: AppShellClientProps = {}) {
 
   // Hybrid Live + Curated Fire & Dust News
   const [liveNewsItems, setLiveNewsItems] = useState<readonly NewsItem[]>([]);
+  const [communityNewsItems, setCommunityNewsItems] = useState<readonly NewsItem[]>([]);
   const [newsOk, setNewsOk] = useState(true);
   const [newsLoading, setNewsLoading] = useState(true);
   const [newsMeta, setNewsMeta] = useState<{ aiMode?: string; fetchedAtIso: string | null }>({
@@ -227,8 +228,9 @@ export function AppShellClient({ demo }: AppShellClientProps = {}) {
   const loadNews = useCallback(async () => {
     const seq = ++newsRequestSeqRef.current;
     setNewsLoading(true);
-    const res = await fetchLiveFireNews();
+    const [res, community] = await Promise.all([fetchLiveFireNews(), fetchCommunityNews()]);
     if (!mountedRef.current || seq !== newsRequestSeqRef.current) return;
+    setCommunityNewsItems(community);
     setNewsOk(res.newsOk);
     setLiveNewsItems(res.items);
     setNewsMeta({ aiMode: res.aiMode, fetchedAtIso: res.newsOk ? res.fetchedAtIso : null });
@@ -254,8 +256,8 @@ export function AppShellClient({ demo }: AppShellClientProps = {}) {
   }, [online, loadFirms, loadNews]);
 
   const allNewsItems = useMemo(
-    () => mergeAndSortNews(liveNewsItems, CURATED_FIRE_NEWS),
-    [liveNewsItems]
+    () => mergeAndSortNews([...communityNewsItems, ...liveNewsItems], CURATED_FIRE_NEWS),
+    [communityNewsItems, liveNewsItems]
   );
 
   const homeCoordKey = homePlace ? coordCacheKey(homePlace.lat, homePlace.lng) : null;

@@ -10,6 +10,7 @@ import {
   RefreshCw,
   Search,
   Sparkles,
+  Users,
   Wind,
   X,
 } from "lucide-react";
@@ -311,6 +312,15 @@ export function DailyNewsPanel({
                       )}
                       <span>{isFire ? "ไฟไหม้" : "ฝุ่น PM2.5"}</span>
                     </Badge>
+                    {item.community && (
+                      <Badge
+                        variant="outline"
+                        className="h-auto px-2 py-0.5 font-semibold gap-1 bg-ground text-ink border-border"
+                      >
+                        <Users className="w-3 h-3 text-primary shrink-0" aria-hidden="true" />
+                        <span>ข่าวจากอาสาในพื้นที่</span>
+                      </Badge>
+                    )}
                     {item.aiEnriched && (
                       <Badge
                         variant="outline"
