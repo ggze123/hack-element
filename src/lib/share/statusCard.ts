@@ -171,15 +171,22 @@ export async function renderStatusCardPng(data: StatusCardData): Promise<Blob> {
     ctx.globalAlpha = 1;
   });
 
+  // Footer: disclaimer on its own line(s), site address on the line below, so they never overlap.
   ctx.fillStyle = "rgba(255,255,255,0.18)";
-  ctx.fillRect(pad, 950, size - pad * 2, 2);
+  ctx.fillRect(pad, 932, size - pad * 2, 2);
   ctx.fillStyle = "#FFFFFF";
-  ctx.font = font(400, 30);
+  ctx.font = font(400, 28);
   ctx.globalAlpha = 0.85;
-  ctx.fillText("ข้อมูลจากดาวเทียมและค่าคาดการณ์ ใช้เตือนเบื้องต้น ไม่ได้รับรองว่าปลอดภัย", pad, 1004);
-  const host = data.siteUrl.replace(/^https?:\/\//, "").replace(/\/$/, "");
-  ctx.fillText(host, size - pad - ctx.measureText(host).width, 1004);
+  let footY = 978;
+  const disclaimer = "ข้อมูลจากดาวเทียมและค่าคาดการณ์ ใช้เตือนเบื้องต้น ไม่ได้รับรองว่าปลอดภัย";
+  for (const line of wrapText(disclaimer, size - pad * 2, (t) => ctx.measureText(t).width).slice(0, 2)) {
+    ctx.fillText(line, pad, footY);
+    footY += 38;
+  }
   ctx.globalAlpha = 1;
+  ctx.font = font(700, 28);
+  const host = data.siteUrl.replace(/^https?:\/\//, "").replace(/\/$/, "");
+  ctx.fillText(host, pad, footY + 2);
 
   return new Promise<Blob>((resolve, reject) => {
     canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("toBlob failed"))), "image/png");
