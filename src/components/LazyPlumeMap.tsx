@@ -84,7 +84,7 @@ export function LazyPlumeMap({
   const coordBadge = homePlace ? getCoordSourceBadge(homePlace) : null;
 
   return (
-    <Card className="bg-white border border-border rounded-2xl p-4 sm:p-5 gap-3 ring-0">
+    <Card className="bg-surface border border-border rounded-2xl p-4 sm:p-5 gap-3 ring-0">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-base font-bold text-ink flex items-center gap-2">
           <MapIcon className="w-4 h-4 text-primary shrink-0" aria-hidden="true" />
@@ -109,7 +109,7 @@ export function LazyPlumeMap({
               type="button"
               variant="outline"
               onClick={() => setTileFailed(false)}
-              className="min-h-[44px] h-auto px-3.5 py-2 rounded-xl bg-white border-border text-xs font-bold text-ink gap-1.5 hover:bg-muted cursor-pointer"
+              className="min-h-[44px] h-auto px-3.5 py-2 rounded-xl bg-surface border-border text-xs font-bold text-ink gap-1.5 hover:bg-muted cursor-pointer"
             >
               <RefreshCw className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
               <span>ลองโหลดแผนที่อีกครั้ง</span>

@@ -64,7 +64,7 @@ export function LazyHotspotMap({
               type="button"
               variant="outline"
               onClick={() => setTileFailed(false)}
-              className="min-h-[42px] h-auto px-3.5 py-2 rounded-xl bg-white border-border text-xs font-bold text-ink gap-1.5 hover:bg-muted cursor-pointer"
+              className="min-h-[42px] h-auto px-3.5 py-2 rounded-xl bg-surface border-border text-xs font-bold text-ink gap-1.5 hover:bg-muted cursor-pointer"
             >
               <RefreshCw className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
               <span>ลองโหลดแผนที่อีกครั้ง</span>
@@ -73,7 +73,7 @@ export function LazyHotspotMap({
           <Button
             type="button"
             onClick={onSwitchToList}
-            className="min-h-[42px] h-auto px-3.5 py-2 rounded-xl bg-primary hover:bg-[#9A3412] text-white text-xs font-bold gap-1.5 cursor-pointer"
+            className="min-h-[42px] h-auto px-3.5 py-2 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-bold gap-1.5 cursor-pointer"
           >
             <List className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
             <span>ดูรายชื่ออำเภอ</span>

@@ -1,25 +1,33 @@
 "use client";
 
-import { Flame, MapPin, Newspaper } from "lucide-react";
+import { Flame, MapPin, Sparkles } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
+import { BottomNav, EmergencyCallButton, type MainTab } from "@/components/BottomNav";
 import { DailyNewsPanel } from "@/components/DailyNewsPanel";
+import {
+  computeFreshness,
+  DataFreshnessBanner,
+  useOnlineStatus,
+} from "@/components/DataFreshnessBanner";
 import { FireGuidePanel } from "@/components/FireGuidePanel";
 import { HomePickerModal } from "@/components/HomePickerModal";
+import { HomeStatusPanel } from "@/components/HomeStatusPanel";
 import { NewsDetailSheet } from "@/components/NewsDetailSheet";
+import { SituationFeedPanel } from "@/components/SituationFeedPanel";
+import { ThemeToggle } from "@/components/ThemeToggle";
 import { ToolOverlaySheet } from "@/components/ToolOverlaySheet";
-import { ToolsMenu, type ActiveTool } from "@/components/ToolsMenu";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import type { ActiveTool } from "@/components/ToolsMenu";
 import { CURATED_FIRE_NEWS, type NewsItem } from "@/data/fireNewsArchive";
 import type { FireType } from "@/data/playbooks";
 import { fetchThailandHotspots } from "@/lib/clients/firmsClient";
 import { fetchLiveFireNews } from "@/lib/clients/newsClient";
 import {
   fetchLiveWind,
+  fetchPm25History,
   fetchRegionalPm25,
+  type Pm25HistorySnapshot,
   type RegionalPm25Snapshot,
 } from "@/lib/clients/openMeteo";
 import type { ExtractedIncident } from "@/lib/extractor/extractIncident";
@@ -41,7 +49,15 @@ import {
 import { parseIncidentDeepLink } from "@/lib/share/lineShare";
 import { clearHomeState, readHomeState, saveHomeState } from "@/lib/storage/homeStore";
 
-type MainTab = "guide" | "news";
+function formatMinutesAgo(iso: string | null, nowMs: number): string | null {
+  if (!iso) return null;
+  const t = Date.parse(iso);
+  if (Number.isNaN(t)) return null;
+  const minutes = Math.max(0, Math.round((nowMs - t) / 60000));
+  if (minutes < 1) return "อัปเดตเมื่อสักครู่";
+  if (minutes < 60) return `อัปเดต ${minutes} นาทีที่แล้ว`;
+  return `อัปเดต ${Math.floor(minutes / 60)} ชม. ที่แล้ว`;
+}
 
 const DEFAULT_UNAVAILABLE_WIND: WindSnapshot = {
   windOk: false,
@@ -70,7 +86,7 @@ export function AppShellClient() {
   const [homePlace, setHomePlace] = useState<GeoPlace | null>(null);
   const [homeModalOpen, setHomeModalOpen] = useState(false);
 
-  const [activeTab, setActiveTab] = useState<MainTab>("guide");
+  const [activeTab, setActiveTab] = useState<MainTab>("home");
   const [activeTool, setActiveTool] = useState<ActiveTool>(
     deepLinkIncident ? "wind" : null
   );
@@ -118,6 +134,10 @@ export function AppShellClient() {
   } | null>(null);
   const [incidentWindLoading, setIncidentWindLoading] = useState(false);
   const [pm25, setPm25] = useState<RegionalPm25Snapshot | null>(null);
+  const [pm25History, setPm25History] = useState<Pm25HistorySnapshot | null>(null);
+  const [pm25HistoryLoading, setPm25HistoryLoading] = useState(false);
+  const [lastLoadedAtMs, setLastLoadedAtMs] = useState<number | null>(null);
+  const online = useOnlineStatus();
 
   // NASA FIRMS hotspots
   const [hotspots, setHotspots] = useState<readonly FirmsHotspot[]>([]);
@@ -130,6 +150,15 @@ export function AppShellClient() {
   const [liveNewsItems, setLiveNewsItems] = useState<readonly NewsItem[]>([]);
   const [newsOk, setNewsOk] = useState(true);
   const [newsLoading, setNewsLoading] = useState(true);
+  const [newsMeta, setNewsMeta] = useState<{ aiMode?: string; fetchedAtIso: string | null }>({
+    fetchedAtIso: null,
+  });
+  const [nowMs, setNowMs] = useState(() => Date.now());
+
+  useEffect(() => {
+    const timer = setInterval(() => setNowMs(Date.now()), 60_000);
+    return () => clearInterval(timer);
+  }, []);
 
   const mountedRef = useRef(true);
   const firmsRequestSeqRef = useRef(0);
@@ -162,6 +191,7 @@ export function AppShellClient() {
     setFirmsCachedAtIso(res.cachedAtIso);
     setHotspots(res.hotspots);
     setFirmsLoading(false);
+    if (res.firmsOk) setLastLoadedAtMs(Date.now());
   }, []);
 
   const loadNews = useCallback(async () => {
@@ -171,6 +201,8 @@ export function AppShellClient() {
     if (!mountedRef.current || seq !== newsRequestSeqRef.current) return;
     setNewsOk(res.newsOk);
     setLiveNewsItems(res.items);
+    setNewsMeta({ aiMode: res.aiMode, fetchedAtIso: res.newsOk ? res.fetchedAtIso : null });
+    setNowMs(Date.now());
     setNewsLoading(false);
   }, []);
 
@@ -178,6 +210,15 @@ export function AppShellClient() {
     void loadFirms();
     void loadNews();
   }, [loadFirms, loadNews]);
+
+  const wasOnlineRef = useRef(true);
+  useEffect(() => {
+    if (online && !wasOnlineRef.current) {
+      void loadFirms();
+      void loadNews();
+    }
+    wasOnlineRef.current = online;
+  }, [online, loadFirms, loadNews]);
 
   const allNewsItems = useMemo(
     () => mergeAndSortNews(liveNewsItems, CURATED_FIRE_NEWS),
@@ -197,11 +238,21 @@ export function AppShellClient() {
       setHomeWindState(null);
       setHomeWindLoading(false);
       setPm25(null);
+      setPm25History(null);
+      setPm25HistoryLoading(false);
       return;
     }
     let cancelled = false;
     setHomeWindLoading(true);
     setPm25(null);
+    setPm25HistoryLoading(true);
+
+    void fetchPm25History(homePlace.lat, homePlace.lng).then((history) => {
+      if (!cancelled) {
+        setPm25History(history);
+        setPm25HistoryLoading(false);
+      }
+    });
 
     void fetchLiveWind(homePlace.lat, homePlace.lng).then((w) => {
       if (!cancelled) {
@@ -506,116 +557,111 @@ export function AppShellClient() {
     [geo, homePlace, homeWind, hotspots]
   );
 
-  const windSummaryText = homePlace
-    ? homeAmbientAssessment.plumeDirectionTh
-      ? `${homePlace.nameTh}: พัดไปทิศ${homeAmbientAssessment.plumeDirectionTh} (${homeAmbientAssessment.windSpeedKmh?.toFixed(1) ?? "-"} กม./ชม.)`
-      : `เช็กทิศลมรอบ ${homePlace.nameTh}`
-    : null;
+  const changeTab = (tab: MainTab) => {
+    setActiveTab(tab);
+    if (typeof window !== "undefined") {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  };
+
+  const newsUpdatedText = formatMinutesAgo(newsMeta.fetchedAtIso, nowMs);
+  const newsIsAi = newsMeta.aiMode === "gemini" || newsMeta.aiMode === "gemini_cached";
 
   return (
-    <div className="min-h-screen bg-ground pb-16">
-      {/* Charcoal Masthead */}
-      <header className="bg-shell text-white border-b border-shell-soft">
-        <div className="max-w-3xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-9 h-9 rounded-xl bg-primary text-white flex items-center justify-center shrink-0">
-              <Flame className="w-5 h-5" aria-hidden="true" />
-            </div>
-            <div className="min-w-0">
-              <div className="flex items-center gap-2 flex-wrap">
-                <span className="text-lg font-bold tracking-tight leading-none text-white">
-                  ทันไฟ
-                </span>
-                <Badge className="h-auto px-2 py-0.5 text-xs font-bold bg-white/15 text-white border border-white/20 leading-none">
-                  thunfire
-                </Badge>
-              </div>
-              <div className="text-xs text-slate-300 truncate mt-0.5">
-                <span className="sm:hidden">คู่มืออัคคีภัย · ข่าว · ทิศลม</span>
-                <span className="hidden sm:inline">คู่มืออัคคีภัย · ข่าวไฟ-ฝุ่น · เช็กทิศลม</span>
-              </div>
-            </div>
+    <div className="min-h-screen bg-ground pb-[calc(168px+env(safe-area-inset-bottom))]">
+      <header className="max-w-3xl mx-auto px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-1 flex items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="w-10 h-10 rounded-[13px] bg-shell flex items-center justify-center shrink-0">
+            <Flame className="w-5 h-5 text-[#F08A5D]" aria-hidden="true" />
           </div>
+          <div className="min-w-0">
+            <div className="text-xl font-bold tracking-tight leading-none text-ink">ทันไฟ</div>
+            <div className="text-xs text-ink-muted truncate mt-1">เฝ้าระวังไฟและควันรอบบ้าน</div>
+          </div>
+        </div>
 
-          <Button
+        <div className="flex items-center gap-2 shrink-0">
+          <button
             type="button"
-            variant="outline"
             onClick={() => setHomeModalOpen(true)}
-            className="min-h-[44px] h-auto max-w-[175px] sm:max-w-[210px] px-3 py-1.5 rounded-xl bg-shell-soft hover:bg-[#3A4454] border-white/20 text-white text-left justify-start gap-2 cursor-pointer"
+            aria-label={homePlace ? `พื้นที่บ้าน ${homePlace.nameTh} แตะเพื่อเปลี่ยน` : "ตั้งค่าพื้นที่บ้าน"}
+            className="min-h-[44px] max-w-[150px] sm:max-w-[220px] pl-3 pr-3.5 rounded-full border border-border bg-surface text-ink inline-flex items-center gap-1.5 hover:bg-muted transition-colors duration-150 cursor-pointer"
           >
-            <MapPin className="w-4 h-4 text-[#FDBA74] shrink-0" aria-hidden="true" />
-            <div className="min-w-0">
-              <div className="text-xs font-bold text-white truncate">
-                {homePlace ? homePlace.nameTh : "ตั้งค่าพื้นที่บ้าน"}
-              </div>
-              <div className="text-xs text-slate-300 leading-none mt-0.5">
-                {homePlace ? "แตะเพื่อเปลี่ยน" : "ไม่ต้องสมัคร"}
-              </div>
-            </div>
-          </Button>
+            <MapPin className="w-4 h-4 text-primary shrink-0" aria-hidden="true" />
+            <span className="text-sm font-semibold truncate">
+              {homePlace ? homePlace.nameTh : "ตั้งพื้นที่บ้าน"}
+            </span>
+          </button>
+          <ThemeToggle />
         </div>
       </header>
 
-      {/* Sticky 2-Tab + Top-Right Tools Menu Rail (matching user sketch) */}
-      <Tabs
-        value={activeTab}
-        onValueChange={(value) => {
-          setActiveTab(value as MainTab);
-          if (typeof window !== "undefined") {
-            window.scrollTo({ top: 0, behavior: "smooth" });
-          }
-        }}
-        className="gap-0"
-      >
-        <nav
-          aria-label="แถบเมนูหลัก"
-          className="sticky top-0 z-40 bg-white border-b border-border"
-        >
-          <div className="max-w-3xl mx-auto px-4 py-2 flex items-center justify-between gap-2">
-            <TabsList
-              aria-label="หมวดเนื้อหาหลัก"
-              className="h-auto! group-data-horizontal/tabs:h-auto! flex items-center gap-1.5 bg-ground border border-border p-1 rounded-xl"
-            >
-              <TabsTrigger
-                value="guide"
-                className="min-h-[42px] h-auto! px-3 sm:px-4 py-2 rounded-lg text-sm font-bold gap-1.5 cursor-pointer data-active:bg-primary data-active:text-white data-active:shadow-none text-ink hover:text-ink"
-              >
-                <Flame className="w-4 h-4 shrink-0" aria-hidden="true" />
-                <span>อัคคีภัย</span>
-              </TabsTrigger>
+      <main className="max-w-3xl mx-auto w-full px-4 pt-3 sm:pt-4">
+        <DataFreshnessBanner
+          state={computeFreshness({
+            online,
+            lastLoadedAtMs,
+            dataLoading: firmsLoading,
+            dataFailed: !firmsOk,
+            nowMs,
+          })}
+          onRetry={() => {
+            void loadFirms();
+            void loadNews();
+          }}
+        />
 
-              <TabsTrigger
-                value="news"
-                className="min-h-[42px] h-auto! px-3 sm:px-4 py-2 rounded-lg text-sm font-bold gap-1.5 cursor-pointer data-active:bg-primary data-active:text-white data-active:shadow-none text-ink hover:text-ink"
-              >
-                <Newspaper className="w-4 h-4 shrink-0" aria-hidden="true" />
-                <span>ข่าวประจำวัน</span>
-              </TabsTrigger>
-            </TabsList>
+        {activeTab === "home" && (
+          <HomeStatusPanel
+            homePlace={homePlace}
+            assessment={homeAmbientAssessment}
+            windLoading={effectiveHomeWindLoading}
+            windObservedAtIso={homeWind.observedAtIso}
+            pm25={pm25}
+            pm25History={pm25History}
+            pm25HistoryLoading={pm25HistoryLoading}
+            hotspots={hotspots}
+            firmsOk={firmsOk}
+            firmsLoading={firmsLoading}
+            situationFeed={situationFeed}
+            geo={geo}
+            latestNews={allNewsItems}
+            newsLoading={newsLoading}
+            onOpenHomePicker={() => setHomeModalOpen(true)}
+            onOpenWindTool={() => setActiveTool("wind")}
+            onOpenMapTab={() => changeTab("map")}
+            onOpenNewsTab={() => changeTab("news")}
+            onSelectArticle={(article) => setSelectedArticle(article)}
+          />
+        )}
 
-            <ToolsMenu
-              homePlace={homePlace}
-              windSummaryText={windSummaryText}
-              activeHotspotAreas={situationFeed.length}
-              firmsOk={firmsOk}
-              onOpenTool={(tool) => setActiveTool(tool)}
-              onOpenHomePicker={() => setHomeModalOpen(true)}
-            />
-          </div>
-        </nav>
+        {activeTab === "map" && (
+          <SituationFeedPanel
+            items={situationFeed}
+            hotspots={hotspots}
+            firmsOk={firmsOk}
+            firmsErrorCode={firmsErrorCode}
+            firmsCachedAtIso={firmsCachedAtIso}
+            firmsLoading={firmsLoading}
+            homePlace={homePlace}
+            onRefreshFirms={() => void loadFirms()}
+            onSelectSituationItem={handleSelectSituationItem}
+          />
+        )}
 
-        <main className="max-w-3xl mx-auto w-full px-4 pt-5 sm:pt-6">
-          <TabsContent value="guide" className="mt-0">
-            <FireGuidePanel
-              homePlace={homePlace}
-              homeAmbientAssessment={homeAmbientAssessment}
-              windLoading={effectiveHomeWindLoading}
-              onOpenWindTool={() => setActiveTool("wind")}
-              onOpenHomePicker={() => setHomeModalOpen(true)}
-            />
-          </TabsContent>
-
-          <TabsContent value="news" className="mt-0">
+        {activeTab === "news" && (
+          <div className="space-y-3">
+            {(newsUpdatedText || newsIsAi) && (
+              <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-muted">
+                {newsIsAi && (
+                  <span className="inline-flex items-center gap-1 font-semibold text-ink">
+                    <Sparkles className="w-3.5 h-3.5 text-primary" aria-hidden="true" />
+                    ข่าวล่าสุดสรุปโดย AI ทุก 30 นาที
+                  </span>
+                )}
+                {newsUpdatedText && <span className="tabular-nums">{newsUpdatedText}</span>}
+              </p>
+            )}
             <DailyNewsPanel
               items={allNewsItems}
               newsLoading={newsLoading}
@@ -628,12 +674,25 @@ export function AppShellClient() {
               firmsLoading={firmsLoading}
               firmsAreaCount={situationFeed.length}
               onOpenWindTool={() => setActiveTool("wind")}
-              onOpenFirmsTool={() => setActiveTool("firms")}
+              onOpenFirmsTool={() => changeTab("map")}
               onOpenLineVerifyTool={() => setActiveTool("line_verify")}
             />
-          </TabsContent>
-        </main>
-      </Tabs>
+          </div>
+        )}
+
+        {activeTab === "guide" && (
+          <FireGuidePanel
+            homePlace={homePlace}
+            homeAmbientAssessment={homeAmbientAssessment}
+            windLoading={effectiveHomeWindLoading}
+            onOpenWindTool={() => setActiveTool("wind")}
+            onOpenHomePicker={() => setHomeModalOpen(true)}
+          />
+        )}
+      </main>
+
+      <EmergencyCallButton />
+      <BottomNav activeTab={activeTab} onChange={changeTab} />
 
       {/* Responsive News Detail Sheet */}
       <NewsDetailSheet

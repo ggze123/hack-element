@@ -196,7 +196,8 @@ export function searchPlaces(
       if (searchAliases.some((a) => a === normalized)) {
         score = place.level === "alias" ? 140 : 130;
       } else if (searchAliases.some((a) => a.startsWith(normalized))) {
-        score = place.level === "alias" ? 115 : 110;
+        // On a partial name, districts come before the smaller named zones inside them.
+        score = place.level === "amphoe" ? 115 : 110;
       } else if (
         tokens.every(
           (tok) =>

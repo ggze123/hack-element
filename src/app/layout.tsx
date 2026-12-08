@@ -1,14 +1,15 @@
 import type { Metadata, Viewport } from "next";
-import { Noto_Sans_Thai } from "next/font/google";
+import { IBM_Plex_Sans_Thai } from "next/font/google";
 import { MotionProvider } from "@/components/MotionProvider";
+import { ThemeProvider } from "@/components/ThemeProvider";
 import { Toaster } from "@/components/ui/sonner";
 import "./globals.css";
 
-const notoSansThai = Noto_Sans_Thai({
+const plexSansThai = IBM_Plex_Sans_Thai({
   subsets: ["thai", "latin"],
   weight: ["400", "500", "600", "700"],
   display: "swap",
-  variable: "--font-noto-sans-thai",
+  variable: "--font-plex-thai",
 });
 
 export const metadata: Metadata = {
@@ -20,7 +21,10 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: "#1C2026",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#F6EFE6" },
+    { media: "(prefers-color-scheme: dark)", color: "#17110E" },
+  ],
 };
 
 export default function RootLayout({
@@ -29,12 +33,15 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="th" className={notoSansThai.variable}>
+    <html lang="th" className={plexSansThai.variable} suppressHydrationWarning>
       <body className="min-h-screen bg-ground font-sans text-base text-ink antialiased">
-        <MotionProvider>
-          <div className="min-h-screen">{children}</div>
-          <Toaster position="bottom-center" />
-        </MotionProvider>
+        <ThemeProvider>
+          <MotionProvider>
+            <div className="min-h-screen">{children}</div>
+            {/* Offset clears the header so a toast never covers the place or theme buttons at the top of the page. */}
+            <Toaster position="top-center" offset={{ top: 80 }} mobileOffset={{ top: 76 }} />
+          </MotionProvider>
+        </ThemeProvider>
       </body>
     </html>
   );

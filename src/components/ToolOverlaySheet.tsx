@@ -158,7 +158,7 @@ export function ToolOverlaySheet({
           type="button"
           variant="outline"
           onClick={() => setMapExpanded((prev) => !prev)}
-          className="w-full min-h-[44px] h-auto px-4 py-2 rounded-xl border-border bg-white hover:bg-muted text-ink font-bold text-sm justify-between cursor-pointer"
+          className="w-full min-h-[44px] h-auto px-4 py-2 rounded-xl border-border bg-surface hover:bg-muted text-ink font-bold text-sm justify-between cursor-pointer"
         >
           <span className="inline-flex items-center gap-2">
             <MapIcon className="w-4 h-4 text-primary shrink-0" aria-hidden="true" />
@@ -221,7 +221,7 @@ export function ToolOverlaySheet({
                     type="button"
                     variant="outline"
                     onClick={onResetIncident}
-                    className="min-h-[38px] h-auto px-3 py-1.5 rounded-lg border-border bg-white hover:bg-muted text-xs font-semibold text-ink gap-1.5 cursor-pointer"
+                    className="min-h-[38px] h-auto px-3 py-1.5 rounded-lg border-border bg-surface hover:bg-muted text-xs font-semibold text-ink gap-1.5 cursor-pointer"
                   >
                     <RotateCcw className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                     <span>กลับไปดูลมรอบบ้านฉัน</span>
@@ -332,7 +332,7 @@ export function ToolOverlaySheet({
         }}
       >
         <DrawerContent className="bg-ground border-t border-border text-ink max-h-[90dvh] overflow-hidden *:min-w-0">
-          <DrawerHeader className="shrink-0 px-4 pt-3 pb-2.5 flex-row items-start justify-between gap-3 text-left! min-w-0 bg-white border-b border-border">
+          <DrawerHeader className="shrink-0 px-4 pt-3 pb-2.5 flex-row items-start justify-between gap-3 text-left! min-w-0 bg-surface border-b border-border">
             <div className="min-w-0 flex-1 space-y-0.5">
               <DrawerTitle className="text-lg font-bold text-ink">{meta.title}</DrawerTitle>
               <DrawerDescription className="text-xs text-ink-muted">{meta.subtitle}</DrawerDescription>
@@ -343,7 +343,7 @@ export function ToolOverlaySheet({
                 variant="outline"
                 onClick={onClose}
                 aria-label="ปิดหน้าต่างเครื่องมือ"
-                className="min-h-[44px] min-w-[44px] shrink-0 rounded-xl border-border bg-white text-ink hover:bg-muted cursor-pointer"
+                className="min-h-[44px] min-w-[44px] shrink-0 rounded-xl border-border bg-surface text-ink hover:bg-muted cursor-pointer"
               >
                 <X className="w-5 h-5" aria-hidden="true" />
               </Button>
@@ -379,7 +379,7 @@ export function ToolOverlaySheet({
               variant="outline"
               onClick={onClose}
               aria-label="ปิดหน้าต่างเครื่องมือ"
-              className="min-h-[44px] min-w-[44px] shrink-0 rounded-xl border-border bg-white text-ink hover:bg-muted cursor-pointer"
+              className="min-h-[44px] min-w-[44px] shrink-0 rounded-xl border-border bg-surface text-ink hover:bg-muted cursor-pointer"
             >
               <X className="w-5 h-5" aria-hidden="true" />
             </Button>

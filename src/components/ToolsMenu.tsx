@@ -47,7 +47,7 @@ export function ToolsMenu({
           type="button"
           variant="outline"
           aria-label="เปิดเมนูเครื่องมือและฟีเจอร์"
-          className="min-h-[44px] h-auto px-3 py-2 rounded-xl border-border bg-white hover:bg-muted text-ink font-bold text-sm gap-1.5 cursor-pointer shrink-0"
+          className="min-h-[44px] h-auto px-3 py-2 rounded-xl border-border bg-surface hover:bg-muted text-ink font-bold text-sm gap-1.5 cursor-pointer shrink-0"
         >
           <MoreVertical className="w-4 h-4 text-primary shrink-0" aria-hidden="true" />
           <span>เมนู</span>

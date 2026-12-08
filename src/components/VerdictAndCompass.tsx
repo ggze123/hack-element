@@ -39,7 +39,7 @@ function getStateVisual(state: PlumeExposureState, mode: "home_ambient" | "incid
     case "DOWNWIND_HIGH_RISK":
       return {
         containerClass: "bg-danger-bg border-danger-border",
-        badgeClass: "bg-[#B91C1C] text-white border-transparent",
+        badgeClass: "bg-[#A8231A] text-white border-transparent",
         badgeText: "ความเสี่ยงสูง · อยู่ใต้ลม",
         headline: "บ้านคุณอยู่ใต้ลม — ควันพัดเข้าหา",
         compassStroke: "#F87171",
@@ -49,7 +49,7 @@ function getStateVisual(state: PlumeExposureState, mode: "home_ambient" | "incid
     case "CALM_OR_NEAR_RADIAL_CAUTION":
       return {
         containerClass: "bg-caution-bg border-caution-border",
-        badgeClass: "bg-[#B45309] text-white border-transparent",
+        badgeClass: "bg-[#9A560C] text-white border-transparent",
         badgeText: "เฝ้าระวังพิเศษ · ลมอ่อน/ระยะใกล้",
         headline: "ควันมีโอกาสลอยขังรอบทิศ",
         compassStroke: "#FBBF24",
@@ -59,7 +59,7 @@ function getStateVisual(state: PlumeExposureState, mode: "home_ambient" | "incid
     case "DATA_UNAVAILABLE":
       return {
         containerClass: "bg-caution-bg border-caution-border",
-        badgeClass: "bg-[#B45309] text-white border-transparent",
+        badgeClass: "bg-[#9A560C] text-white border-transparent",
         badgeText: "ข้อมูลลมขัดข้อง",
         headline: "โหลดทิศลมไม่สำเร็จ — ห้ามถือว่าปลอดภัย",
         compassStroke: "#FBBF24",
@@ -69,7 +69,7 @@ function getStateVisual(state: PlumeExposureState, mode: "home_ambient" | "incid
     case "UPWIND_MONITOR":
       return {
         containerClass: "bg-monitor-bg border-monitor-border",
-        badgeClass: "bg-[#0F766E] text-white border-transparent",
+        badgeClass: "bg-[#1F6B45] text-white border-transparent",
         badgeText: "คนละฝั่งแนวลมหลัก",
         headline: "ขณะนี้อยู่เหนือลม — ยังต้องเฝ้าระวัง",
         compassStroke: "#2DD4BF",
@@ -78,8 +78,8 @@ function getStateVisual(state: PlumeExposureState, mode: "home_ambient" | "incid
       };
     case "OUT_OF_RANGE_MONITOR":
       return {
-        containerClass: "bg-white border-border",
-        badgeClass: "bg-shell text-white border-transparent",
+        containerClass: "bg-surface border-border",
+        badgeClass: "bg-ink text-ground border-transparent",
         badgeText: "อยู่นอกรัศมีเฝ้าระวังหลัก",
         headline: "จุดเกิดเหตุอยู่ไกล — ติดตามแนวโน้มทิศลม",
         compassStroke: "#94A3B8",
@@ -89,7 +89,7 @@ function getStateVisual(state: PlumeExposureState, mode: "home_ambient" | "incid
     case "NO_NEARBY_HOTSPOT_DETECTED":
       return {
         containerClass: "bg-monitor-bg border-monitor-border",
-        badgeClass: "bg-[#0F766E] text-white border-transparent",
+        badgeClass: "bg-[#1F6B45] text-white border-transparent",
         badgeText: mode === "home_ambient" ? "เฝ้าระวังรอบบ้าน" : "รอจุดอ้างอิง",
         headline: "ยังไม่พบจุดความร้อนดาวเทียม 6 ชม. รอบบ้าน",
         compassStroke: "#2DD4BF",
@@ -99,7 +99,7 @@ function getStateVisual(state: PlumeExposureState, mode: "home_ambient" | "incid
     case "UNLOCATED_INCIDENT_WIND":
       return {
         containerClass: "bg-caution-bg border-caution-border",
-        badgeClass: "bg-[#B45309] text-white border-transparent",
+        badgeClass: "bg-[#9A560C] text-white border-transparent",
         badgeText: "ยังไม่ทราบระยะจากบ้านคุณ",
         headline: "แสดงทิศควันจุดเกิดเหตุ — กรุณาเลือกพื้นที่บ้านด้านบน",
         compassStroke: "#FBBF24",
@@ -153,7 +153,7 @@ export function VerdictAndCompass({
       <Card
         aria-busy="true"
         aria-label="กำลังโหลดข้อมูลทิศลม"
-        className="bg-white border border-border rounded-2xl p-4 sm:p-5 gap-3 ring-0"
+        className="bg-surface border border-border rounded-2xl p-4 sm:p-5 gap-3 ring-0"
       >
         <div className="flex items-start justify-between gap-4">
           <div className="space-y-2.5 flex-1">
@@ -187,7 +187,7 @@ export function VerdictAndCompass({
         {assessment.isApproximation && (
           <Badge
             variant="outline"
-            className="h-auto px-2.5 py-0.5 text-xs font-medium bg-white/80 border-border text-ink-muted gap-1 whitespace-normal text-left"
+            className="h-auto px-2.5 py-0.5 text-xs font-medium bg-surface/80 border-border text-ink-muted gap-1 whitespace-normal text-left"
           >
             <MapPin className="w-3 h-3 shrink-0" aria-hidden="true" />
             <span>พิกัดกลางอำเภอโดยประมาณ</span>
@@ -207,7 +207,7 @@ export function VerdictAndCompass({
         {/* Calibrated Smoke-Plume Tactical Compass Dial */}
         <div className="relative shrink-0 flex items-center justify-center">
           <div
-            className="w-24 h-24 sm:w-28 sm:h-28 rounded-full bg-[#1C2026] border border-[#2D3542] flex items-center justify-center"
+            className="w-24 h-24 sm:w-28 sm:h-28 rounded-full bg-shell border border-shell-soft flex items-center justify-center"
             aria-label={
               hasBearing && assessment.plumeDirectionTh
                 ? `เข็มทิศชี้ทิศควันพัดไปทางทิศ${assessment.plumeDirectionTh}`

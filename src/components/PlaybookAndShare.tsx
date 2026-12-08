@@ -102,7 +102,7 @@ export function PlaybookAndShare({
 
   return (
     <div className="space-y-4">
-      <Card className="bg-white border border-border rounded-2xl p-4 sm:p-5 gap-4 ring-0">
+      <Card className="bg-surface border border-border rounded-2xl p-4 sm:p-5 gap-4 ring-0">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-base font-bold text-ink flex items-center gap-2">
             <ShieldCheck className="w-5 h-5 text-primary shrink-0" aria-hidden="true" />
@@ -128,13 +128,13 @@ export function PlaybookAndShare({
                 id: "chemical_industrial",
                 label: "ไฟไหม้โรงงาน / สารเคมี",
                 active: fireType === "chemical_industrial",
-                activeCls: "bg-[#B91C1C] text-white",
+                activeCls: "bg-[#A8231A] text-white",
               },
               {
                 id: "wildfire_open_burn",
                 label: "ไฟป่า / เผาโล่ง",
                 active: fireType === "wildfire_open_burn",
-                activeCls: "bg-[#0F766E] text-white",
+                activeCls: "bg-[#1F6B45] text-white",
               },
             ] as const
           ).map((item) => (
@@ -146,7 +146,7 @@ export function PlaybookAndShare({
               className={`min-h-[44px] h-auto px-3 py-2 rounded-lg text-xs sm:text-sm font-bold whitespace-normal cursor-pointer transition-colors ${
                 item.active
                   ? `${item.activeCls} hover:opacity-95`
-                  : "text-ink hover:bg-white"
+                  : "text-ink hover:bg-surface"
               }`}
             >
               <span className="inline-flex items-center justify-center gap-1.5">
@@ -197,7 +197,7 @@ export function PlaybookAndShare({
               <a
                 key={contact.number}
                 href={`tel:${contact.number}`}
-                className="min-h-[46px] px-3 py-2 rounded-xl border border-danger-border bg-danger-bg hover:bg-red-100 text-danger font-bold text-sm flex items-center justify-center gap-2 transition-colors"
+                className="min-h-[46px] px-3 py-2 rounded-xl border border-danger-border bg-danger-bg hover:bg-danger-bg text-danger font-bold text-sm flex items-center justify-center gap-2 transition-colors"
               >
                 <Phone className="w-4 h-4 shrink-0" aria-hidden="true" />
                 <span className="tabular-nums">{contact.labelTh}</span>
@@ -209,7 +209,7 @@ export function PlaybookAndShare({
 
       {/* LINE Share + Deep Link Block */}
       {incidentPlace && windLoading ? (
-        <Card className="bg-white border border-border rounded-2xl p-4 sm:p-5 gap-2 ring-0">
+        <Card className="bg-surface border border-border rounded-2xl p-4 sm:p-5 gap-2 ring-0">
           <h3 className="text-base font-bold text-ink">
             แชร์สรุปเข้ากลุ่ม LINE ครอบครัว
           </h3>
@@ -219,7 +219,7 @@ export function PlaybookAndShare({
         </Card>
       ) : (
         shareData && (
-          <Card className="bg-white border border-border rounded-2xl p-4 sm:p-5 gap-3 ring-0">
+          <Card className="bg-surface border border-border rounded-2xl p-4 sm:p-5 gap-3 ring-0">
             <div>
               <h3 className="text-base font-bold text-ink">
                 แชร์สรุปเข้ากลุ่ม LINE ครอบครัว (ญาติเปิดลิงก์เช็กบ้านตัวเองได้ทันที)
@@ -244,7 +244,7 @@ export function PlaybookAndShare({
                 type="button"
                 variant="outline"
                 onClick={handleCopy}
-                className="min-h-[48px] h-auto px-4 py-2.5 rounded-xl border-border bg-white hover:bg-muted text-ink font-bold text-sm gap-2 cursor-pointer"
+                className="min-h-[48px] h-auto px-4 py-2.5 rounded-xl border-border bg-surface hover:bg-muted text-ink font-bold text-sm gap-2 cursor-pointer"
               >
                 {copied ? (
                   <>

@@ -103,7 +103,7 @@ export function PasteVerifyPanel({
 
   return (
     <div className="space-y-4">
-      <Card className="bg-white border border-border rounded-2xl p-4 sm:p-5 gap-4 ring-0">
+      <Card className="bg-surface border border-border rounded-2xl p-4 sm:p-5 gap-4 ring-0">
         <div className="space-y-1">
           <h2 className="text-lg font-bold text-ink flex items-center gap-2">
             <ClipboardPaste className="w-5 h-5 text-primary shrink-0" aria-hidden="true" />
@@ -147,14 +147,14 @@ export function PasteVerifyPanel({
             autoComplete="off"
             spellCheck={false}
             placeholder="วางข้อความข่าวที่นี่ เช่น ไฟไหม้โกดังสารเคมีแถวบางพลี ควันดำมาก..."
-            className="w-full p-3.5 rounded-xl bg-white border-border text-base text-ink placeholder:text-ink-muted resize-y"
+            className="w-full p-3.5 rounded-xl bg-surface border-border text-base text-ink placeholder:text-ink-muted resize-y"
           />
 
           <div className="flex flex-wrap items-center gap-2">
             <Button
               type="submit"
               disabled={!draftText.trim()}
-              className="flex-1 min-w-[190px] min-h-[46px] h-auto px-4 py-2.5 rounded-xl bg-primary hover:bg-[#9A3412] text-sm font-bold text-white cursor-pointer disabled:opacity-40"
+              className="flex-1 min-w-[190px] min-h-[46px] h-auto px-4 py-2.5 rounded-xl bg-primary hover:bg-primary/90 text-sm font-bold text-primary-foreground cursor-pointer disabled:opacity-40"
             >
               ตรวจข่าวและเช็กทิศลม
             </Button>
@@ -163,7 +163,7 @@ export function PasteVerifyPanel({
                 type="button"
                 variant="outline"
                 onClick={handleClearResult}
-                className="min-h-[46px] h-auto px-3.5 py-2.5 rounded-xl border-border bg-white text-ink font-semibold text-sm gap-1.5 hover:bg-muted cursor-pointer"
+                className="min-h-[46px] h-auto px-3.5 py-2.5 rounded-xl border-border bg-surface text-ink font-semibold text-sm gap-1.5 hover:bg-muted cursor-pointer"
               >
                 <RotateCcw className="w-4 h-4 shrink-0" aria-hidden="true" />
                 <span>วางข้อความใหม่</span>
@@ -184,7 +184,7 @@ export function PasteVerifyPanel({
                 ตรวจข้อความแล้ว — ล้างข้อความต้นฉบับออกจากหน้าจอเรียบร้อย
               </span>
               {usedSampleLabel && (
-                <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-white border border-monitor-border text-monitor">
+                <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-surface border border-monitor-border text-monitor">
                   {usedSampleLabel}
                 </span>
               )}
@@ -210,8 +210,8 @@ export function PasteVerifyPanel({
                   onClick={() => (onSelectCandidatePlace ?? onSelectIncidentPlace)(cand)}
                   className={`w-full min-h-[44px] h-auto px-3 py-2 rounded-xl justify-start text-left text-sm font-semibold whitespace-normal cursor-pointer ${
                     selectedPlace?.code === cand.code
-                      ? "bg-primary text-white border-primary hover:bg-[#9A3412]"
-                      : "bg-white text-ink border-border hover:bg-muted"
+                      ? "bg-primary text-primary-foreground border-primary hover:bg-primary/90"
+                      : "bg-surface text-ink border-border hover:bg-muted"
                   }`}
                 >
                   {cand.fullLabelTh}
@@ -244,12 +244,12 @@ export function PasteVerifyPanel({
                     ? `เลือกอยู่: ${selectedPlace.nameTh} (พิมพ์เพื่อเปลี่ยน)`
                     : "พิมพ์อำเภอ โซนนิคม หรือรหัสไปรษณีย์"
                 }
-                className="w-full min-h-[44px] pl-10 pr-3.5 py-2 rounded-xl bg-white border border-border text-base text-ink placeholder:text-ink-muted outline-none! focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/25"
+                className="w-full min-h-[44px] pl-10 pr-3.5 py-2 rounded-xl bg-surface border border-border text-base text-ink placeholder:text-ink-muted outline-none! focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/25"
               />
             </div>
 
             {manualQuery.trim().length > 0 && (
-              <div className="mt-1.5 rounded-xl border border-border bg-white overflow-hidden">
+              <div className="mt-1.5 rounded-xl border border-border bg-surface overflow-hidden">
                 {manualResults.length === 0 ? (
                   <div className="px-3.5 py-2.5 text-sm text-ink-muted">
                     ไม่พบชื่อพื้นที่ที่ตรงกัน
@@ -296,7 +296,7 @@ export function PasteVerifyPanel({
                   onClick={() => onSelectFireType(ft)}
                   className={`w-full min-h-[44px] h-auto px-3 py-2 rounded-xl text-xs font-bold justify-center gap-1.5 cursor-pointer ${
                     active
-                      ? "bg-primary hover:bg-[#9A3412] text-white border-primary"
+                      ? "bg-primary hover:bg-primary/90 text-primary-foreground border-primary"
                       : "bg-ground text-ink border-border hover:bg-muted"
                   }`}
                 >
@@ -320,7 +320,7 @@ export function PasteVerifyPanel({
 
       {/* Axis 1 Card: Rumor Signals & Asymmetric FIRMS Evidence */}
       {(lastExtraction || firmsCorroboration) && (
-        <Card className="bg-white border border-border rounded-2xl p-4 sm:p-5 gap-3.5 ring-0">
+        <Card className="bg-surface border border-border rounded-2xl p-4 sm:p-5 gap-3.5 ring-0">
           <h3 className="text-base font-bold text-ink">
             สัญญาณความครบถ้วนของข้อความและหลักฐานดาวเทียม
           </h3>

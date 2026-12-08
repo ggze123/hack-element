@@ -77,7 +77,7 @@ export function NewsDetailSheet({
         <Badge
           className={`h-auto px-2.5 py-0.5 font-bold tabular-nums ${
             isLive
-              ? "bg-primary text-white border-transparent"
+              ? "bg-primary text-primary-foreground border-transparent"
               : "bg-muted text-ink-muted border border-border"
           }`}
         >
@@ -143,7 +143,7 @@ export function NewsDetailSheet({
             onClick={() => {
               onCheckWindForPlace(resolvedPlace, article.fireType);
             }}
-            className="flex-1 min-h-[48px] h-auto px-4 py-2.5 rounded-xl bg-primary hover:bg-[#9A3412] text-white text-sm font-bold gap-2 cursor-pointer"
+            className="flex-1 min-h-[48px] h-auto px-4 py-2.5 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground text-sm font-bold gap-2 cursor-pointer"
           >
             <Compass className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span>เช็กทิศทางลมพื้นที่นี้เทียบกับบ้าน</span>
@@ -173,7 +173,7 @@ export function NewsDetailSheet({
           if (!open) onClose();
         }}
       >
-        <DrawerContent className="bg-white border-t border-border text-ink max-h-[90dvh] overflow-hidden *:min-w-0">
+        <DrawerContent className="bg-surface border-t border-border text-ink max-h-[90dvh] overflow-hidden *:min-w-0">
           <DrawerHeader className="shrink-0 px-4 pt-3 pb-2 flex-row items-start justify-between gap-3 text-left! min-w-0 border-b border-border">
             <div className="min-w-0 flex-1 space-y-1">
               <DrawerTitle className="text-lg font-bold text-ink leading-snug">
@@ -189,7 +189,7 @@ export function NewsDetailSheet({
                 variant="outline"
                 onClick={onClose}
                 aria-label="ปิดรายละเอียดข่าว"
-                className="min-h-[44px] min-w-[44px] shrink-0 rounded-xl border-border bg-white text-ink hover:bg-muted cursor-pointer"
+                className="min-h-[44px] min-w-[44px] shrink-0 rounded-xl border-border bg-surface text-ink hover:bg-muted cursor-pointer"
               >
                 <X className="w-5 h-5" aria-hidden="true" />
               </Button>
@@ -212,7 +212,7 @@ export function NewsDetailSheet({
     >
       <DialogContent
         showCloseButton={false}
-        className="w-[calc(100vw-2rem)] max-w-2xl sm:max-w-2xl min-w-0 bg-white border-border text-ink max-h-[88dvh] overflow-y-auto p-5 sm:p-6 rounded-2xl *:min-w-0"
+        className="w-[calc(100vw-2rem)] max-w-2xl sm:max-w-2xl min-w-0 bg-surface border-border text-ink max-h-[88dvh] overflow-y-auto p-5 sm:p-6 rounded-2xl *:min-w-0"
       >
         <DialogHeader className="flex-row items-start justify-between gap-3 text-left min-w-0 pb-3 border-b border-border">
           <div className="min-w-0 flex-1 space-y-1">
@@ -229,7 +229,7 @@ export function NewsDetailSheet({
               variant="outline"
               onClick={onClose}
               aria-label="ปิดรายละเอียดข่าว"
-              className="min-h-[44px] min-w-[44px] shrink-0 rounded-xl border-border bg-white text-ink hover:bg-muted cursor-pointer"
+              className="min-h-[44px] min-w-[44px] shrink-0 rounded-xl border-border bg-surface text-ink hover:bg-muted cursor-pointer"
             >
               <X className="w-5 h-5" aria-hidden="true" />
             </Button>

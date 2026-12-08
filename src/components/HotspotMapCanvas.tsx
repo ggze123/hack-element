@@ -261,7 +261,7 @@ export default function HotspotMapCanvas({
         <button
           type="button"
           onClick={fitThailand}
-          className="min-h-[40px] px-3 py-1.5 rounded-xl bg-white hover:bg-muted border border-border text-xs font-bold text-ink inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+          className="min-h-[40px] px-3 py-1.5 rounded-xl bg-surface hover:bg-muted border border-border text-xs font-bold text-ink inline-flex items-center gap-1.5 cursor-pointer transition-colors"
         >
           <Globe className="w-3.5 h-3.5 text-primary shrink-0" aria-hidden="true" />
           <span>ทั้งประเทศไทย</span>
@@ -271,7 +271,7 @@ export default function HotspotMapCanvas({
           <button
             type="button"
             onClick={zoomNearHome}
-            className="min-h-[40px] px-3 py-1.5 rounded-xl bg-white hover:bg-muted border border-border text-xs font-bold text-ink inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+            className="min-h-[40px] px-3 py-1.5 rounded-xl bg-surface hover:bg-muted border border-border text-xs font-bold text-ink inline-flex items-center gap-1.5 cursor-pointer transition-colors"
           >
             <Compass className="w-3.5 h-3.5 text-monitor shrink-0" aria-hidden="true" />
             <span>ซูมรอบบ้าน</span>
@@ -284,7 +284,7 @@ export default function HotspotMapCanvas({
           className={`min-h-[40px] px-3 py-1.5 rounded-xl border text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors ml-auto ${
             unlocked
               ? "bg-accent border-primary/40 text-accent-foreground hover:bg-primary/15"
-              : "bg-white hover:bg-muted border-border text-ink"
+              : "bg-surface hover:bg-muted border-border text-ink"
           }`}
         >
           {unlocked ? (
@@ -303,7 +303,7 @@ export default function HotspotMapCanvas({
 
       {/* Isolated Map Canvas with Vaul Drag Guard */}
       <div data-vaul-no-drag="" className="isolate relative z-0 rounded-xl overflow-hidden border border-border">
-        <div ref={containerRef} className="w-full h-[340px] sm:h-[380px] bg-[#F4F2EC]" />
+        <div ref={containerRef} className="w-full h-[340px] sm:h-[380px] bg-surface-muted" />
       </div>
 
       {/* Legend Strip */}
@@ -319,7 +319,7 @@ export default function HotspotMapCanvas({
           </span>
           {homePlace && (
             <span className="inline-flex items-center gap-1.5 font-medium text-ink">
-              <span className="w-2.5 h-2.5 rounded-full bg-[#1C2026] inline-block shrink-0" />
+              <span className="w-2.5 h-2.5 rounded-full bg-shell inline-block shrink-0" />
               ตำแหน่งบ้าน
             </span>
           )}

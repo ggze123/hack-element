@@ -444,7 +444,7 @@ export default function PlumeMapCanvas({
               <button
                 type="button"
                 onClick={savePinEdit}
-                className="min-h-[44px] px-3 py-2 rounded-xl bg-primary hover:bg-[#9A3412] border border-primary text-xs sm:text-sm font-bold text-white inline-flex items-center justify-center gap-1.5 cursor-pointer transition-all duration-150 active:scale-[0.97]"
+                className="min-h-[44px] px-3 py-2 rounded-xl bg-primary hover:bg-primary/90 border border-primary text-xs sm:text-sm font-bold text-primary-foreground inline-flex items-center justify-center gap-1.5 cursor-pointer transition-all duration-150 active:scale-[0.97]"
               >
                 <Check className="w-4 h-4 shrink-0" aria-hidden="true" />
                 <span>บันทึกจุดบ้านนี้</span>
@@ -452,7 +452,7 @@ export default function PlumeMapCanvas({
               <button
                 type="button"
                 onClick={cancelPinEdit}
-                className="min-h-[44px] px-3 py-2 rounded-xl bg-white hover:bg-muted border border-border text-xs sm:text-sm font-bold text-ink inline-flex items-center justify-center gap-1.5 cursor-pointer transition-all duration-150 active:scale-[0.97]"
+                className="min-h-[44px] px-3 py-2 rounded-xl bg-surface hover:bg-muted border border-border text-xs sm:text-sm font-bold text-ink inline-flex items-center justify-center gap-1.5 cursor-pointer transition-all duration-150 active:scale-[0.97]"
               >
                 <X className="w-4 h-4 shrink-0" aria-hidden="true" />
                 <span>ยกเลิก</span>
@@ -469,7 +469,7 @@ export default function PlumeMapCanvas({
               <button
                 type="button"
                 onClick={startPinEdit}
-                className="min-h-[44px] px-3 py-2 rounded-xl bg-white hover:bg-muted border border-border text-xs sm:text-sm font-bold text-ink inline-flex items-center justify-center gap-1.5 cursor-pointer transition-all duration-150 active:scale-[0.97]"
+                className="min-h-[44px] px-3 py-2 rounded-xl bg-surface hover:bg-muted border border-border text-xs sm:text-sm font-bold text-ink inline-flex items-center justify-center gap-1.5 cursor-pointer transition-all duration-150 active:scale-[0.97]"
               >
                 <MapPin className="w-4 h-4 text-primary shrink-0" aria-hidden="true" />
                 <span>ย้ายหมุดบ้าน</span>
@@ -481,7 +481,7 @@ export default function PlumeMapCanvas({
               className={`min-h-[44px] px-3 py-2 rounded-xl border text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-all duration-150 active:scale-[0.97] ${
                 unlocked
                   ? "bg-accent border-primary/40 text-accent-foreground hover:bg-primary/15"
-                  : "bg-white hover:bg-muted border-border text-ink"
+                  : "bg-surface hover:bg-muted border-border text-ink"
               }`}
             >
               {unlocked ? (
@@ -511,7 +511,7 @@ export default function PlumeMapCanvas({
       <div data-vaul-no-drag="" className="isolate relative z-0 rounded-xl overflow-hidden border border-border">
         <div
           ref={containerRef}
-          className={`w-full h-[320px] bg-[#F4F2EC] ${firePickMode && !pinEditMode ? "cursor-crosshair" : ""}`}
+          className={`w-full h-[320px] bg-surface-muted ${firePickMode && !pinEditMode ? "cursor-crosshair" : ""}`}
         />
       </div>
     </div>

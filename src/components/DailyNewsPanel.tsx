@@ -80,7 +80,7 @@ export function DailyNewsPanel({
   return (
     <div className="space-y-5">
       {/* Header + Dedicated Inline News Search Bar */}
-      <section className="bg-white border border-border rounded-2xl p-5 sm:p-6 space-y-4">
+      <section className="bg-surface border border-border rounded-2xl p-5 sm:p-6 space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
           <div className="min-w-0 space-y-1">
             <h1 className="text-2xl sm:text-3xl font-bold text-ink leading-tight">
@@ -120,7 +120,7 @@ export function DailyNewsPanel({
               onChange={(e) => setQuery(e.target.value)}
               autoComplete="off"
               placeholder="ค้นหาข่าวอัคคีภัย ฝุ่น PM2.5 จังหวัด หรือปี พ.ศ. (เช่น บางพลี, เชียงใหม่, 2564)"
-              className="w-full min-h-[48px] pl-11 pr-11 py-2.5 rounded-xl bg-ground border border-border text-base text-ink placeholder:text-ink-muted outline-none! focus-visible:bg-white focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/25"
+              className="w-full min-h-[48px] pl-11 pr-11 py-2.5 rounded-xl bg-ground border border-border text-base text-ink placeholder:text-ink-muted outline-none! focus-visible:bg-surface focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/25"
             />
             {query.length > 0 && (
               <button
@@ -153,8 +153,8 @@ export function DailyNewsPanel({
                   onClick={() => setCategory(cat.id)}
                   className={`min-h-[38px] px-3 py-1.5 rounded-full text-xs sm:text-sm font-bold border transition-colors cursor-pointer ${
                     active
-                      ? "bg-primary text-white border-primary"
-                      : "bg-white text-ink border-border hover:bg-muted"
+                      ? "bg-primary text-primary-foreground border-primary"
+                      : "bg-surface text-ink border-border hover:bg-muted"
                   }`}
                 >
                   {cat.label}
@@ -179,7 +179,7 @@ export function DailyNewsPanel({
                   onClick={() => setEra(er.id)}
                   className={`min-h-[38px] px-3 py-1.5 rounded-full text-xs sm:text-sm font-semibold border transition-colors cursor-pointer ${
                     active
-                      ? "bg-shell text-white border-shell"
+                      ? "bg-ink text-ground border-ink"
                       : "bg-ground text-ink-muted border-border hover:bg-muted hover:text-ink"
                   }`}
                 >
@@ -198,7 +198,7 @@ export function DailyNewsPanel({
               variant="outline"
               onClick={onRefreshNews}
               disabled={newsLoading}
-              className="min-h-[38px] h-auto px-3 py-1.5 rounded-lg border-border bg-white hover:bg-muted text-xs font-semibold text-ink gap-1.5 cursor-pointer"
+              className="min-h-[38px] h-auto px-3 py-1.5 rounded-lg border-border bg-surface hover:bg-muted text-xs font-semibold text-ink gap-1.5 cursor-pointer"
             >
               <RefreshCw
                 className={`w-3.5 h-3.5 shrink-0 ${newsLoading ? "animate-spin" : ""}`}
@@ -215,7 +215,7 @@ export function DailyNewsPanel({
         <button
           type="button"
           onClick={onOpenWindTool}
-          className="text-left bg-white border border-border hover:border-ink rounded-2xl p-4 flex items-center justify-between gap-3 cursor-pointer transition-colors"
+          className="text-left bg-surface border border-border hover:border-ink rounded-2xl p-4 flex items-center justify-between gap-3 cursor-pointer transition-colors"
         >
           <div className="min-w-0 space-y-1">
             <div className="text-xs font-bold text-monitor flex items-center gap-1.5">
@@ -238,7 +238,7 @@ export function DailyNewsPanel({
         <button
           type="button"
           onClick={onOpenFirmsTool}
-          className="text-left bg-white border border-border hover:border-ink rounded-2xl p-4 flex items-center justify-between gap-3 cursor-pointer transition-colors"
+          className="text-left bg-surface border border-border hover:border-ink rounded-2xl p-4 flex items-center justify-between gap-3 cursor-pointer transition-colors"
         >
           <div className="min-w-0 space-y-1">
             <div className="text-xs font-bold text-primary flex items-center gap-1.5">
@@ -273,7 +273,7 @@ export function DailyNewsPanel({
           <Skeleton className="h-36 rounded-2xl bg-muted border border-border" />
         </div>
       ) : filteredItems.length === 0 ? (
-        <div className="bg-white border border-border rounded-2xl p-6 space-y-4">
+        <div className="bg-surface border border-border rounded-2xl p-6 space-y-4">
           <div className="space-y-1">
             <h2 className="text-lg font-bold text-ink">ไม่พบข่าวที่ตรงกับคำค้นหาหรือตัวกรอง</h2>
             <p className="text-sm text-ink-muted">
@@ -300,7 +300,7 @@ export function DailyNewsPanel({
               <Button
                 type="button"
                 onClick={resetFilters}
-                className="min-h-[44px] h-auto px-4 py-2 rounded-xl bg-primary hover:bg-[#9A3412] text-white text-sm font-bold cursor-pointer"
+                className="min-h-[44px] h-auto px-4 py-2 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground text-sm font-bold cursor-pointer"
               >
                 ล้างคำค้นหาและตัวกรอง
               </Button>
@@ -314,12 +314,12 @@ export function DailyNewsPanel({
             const isFire = item.category === "fire";
             return (
               <li key={item.id}>
-                <article className="bg-white border border-border hover:border-ink rounded-2xl p-4 sm:p-5 space-y-3 transition-colors">
+                <article className="bg-surface border border-border hover:border-ink rounded-2xl p-4 sm:p-5 space-y-3 transition-colors">
                   <div className="flex flex-wrap items-center gap-2 text-xs">
                     <Badge
                       className={`h-auto px-2.5 py-0.5 font-bold tabular-nums ${
                         isLive
-                          ? "bg-primary text-white border-transparent"
+                          ? "bg-primary text-primary-foreground border-transparent"
                           : "bg-muted text-ink-muted border border-border"
                       }`}
                     >
@@ -366,7 +366,7 @@ export function DailyNewsPanel({
                     <Button
                       type="button"
                       onClick={() => onSelectArticle(item)}
-                      className="min-h-[44px] h-auto px-4 py-2 rounded-xl bg-ground hover:bg-primary text-ink hover:text-white border border-border hover:border-primary text-sm font-bold gap-1.5 cursor-pointer transition-colors ml-auto"
+                      className="min-h-[44px] h-auto px-4 py-2 rounded-xl bg-ground hover:bg-primary text-ink hover:text-primary-foreground border border-border hover:border-primary text-sm font-bold gap-1.5 cursor-pointer transition-colors ml-auto"
                     >
                       <span>คลิกอ่านรายละเอียด</span>
                       <ArrowRight className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -380,7 +380,7 @@ export function DailyNewsPanel({
       )}
 
       {/* Official Channels Directory */}
-      <section className="bg-white border border-border rounded-2xl overflow-hidden">
+      <section className="bg-surface border border-border rounded-2xl overflow-hidden">
         <div className="px-4 py-3 border-b border-border bg-ground">
           <h3 className="text-sm font-bold text-ink">แหล่งประกาศทางการ (ตรวจสอบซ้ำได้โดยตรง)</h3>
         </div>

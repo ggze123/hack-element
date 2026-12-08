@@ -5,34 +5,37 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-  --font-sans: var(--font-noto-sans-thai), system-ui, -apple-system, sans-serif;
-  --font-heading: var(--font-noto-sans-thai), system-ui, -apple-system, sans-serif;
+  --font-sans: var(--font-plex-thai), system-ui, -apple-system, sans-serif;
+  --font-heading: var(--font-plex-thai), system-ui, -apple-system, sans-serif;
 
-  /* Indexed Pocket Emergency Compendium tokens */
-  --color-ground: #F7F5F0;
-  --color-surface: #FFFFFF;
-  --color-surface-solid: #FFFFFF;
-  --color-surface-muted: #EFECE4;
-  --color-border: #D6D1C4;
-  --color-shell: #1C2026;
-  --color-shell-soft: #2D3542;
-  --color-shell-accent: #C2410C;
-  --color-ink: #1C2026;
-  --color-ink-muted: #4B5563;
+  /* Terracotta palette (design direction A + color set 3). Values live in :root / .dark. */
+  --color-ground: var(--ground);
+  --color-surface: var(--surface);
+  --color-surface-solid: var(--surface);
+  --color-surface-muted: var(--surface-muted);
+  --color-border: var(--border);
+  --color-shell: var(--shell);
+  --color-shell-soft: var(--shell-soft);
+  --color-shell-accent: var(--primary);
+  --color-on-shell: var(--on-shell);
+  --color-on-shell-muted: var(--on-shell-muted);
+  --color-ink: var(--ink);
+  --color-ink-muted: var(--ink-muted);
+  --color-olive: var(--olive);
 
-  /* Semantic Risk Signals (High-Contrast Daylight Paper Calibration) */
-  --color-danger: #B91C1C;
-  --color-danger-solid: #DC2626;
-  --color-danger-bg: #FEF2F2;
-  --color-danger-border: #FCA5A5;
-  --color-caution: #92400E;
-  --color-caution-solid: #D97706;
-  --color-caution-bg: #FFFBEB;
-  --color-caution-border: #FCD34D;
-  --color-monitor: #115E59;
-  --color-monitor-solid: #0F766E;
-  --color-monitor-bg: #F0FDFA;
-  --color-monitor-border: #99F6E4;
+  /* Semantic risk signals */
+  --color-danger: var(--danger);
+  --color-danger-solid: var(--danger-solid);
+  --color-danger-bg: var(--danger-bg);
+  --color-danger-border: var(--danger-border);
+  --color-caution: var(--caution);
+  --color-caution-solid: var(--caution-solid);
+  --color-caution-bg: var(--caution-bg);
+  --color-caution-border: var(--caution-border);
+  --color-monitor: var(--monitor);
+  --color-monitor-solid: var(--monitor-solid);
+  --color-monitor-bg: var(--monitor-bg);
+  --color-monitor-border: var(--monitor-border);
 
   /* shadcn semantic variable bindings */
   --color-ring: var(--ring);
@@ -87,27 +90,95 @@
   }
 }
 
+/* Light: warm sand + terracotta. All text pairs meet WCAG AA (4.5:1). */
 :root {
-  --radius: 0.75rem;
-  --background: #F7F5F0;
-  --foreground: #1C2026;
-  --card: #FFFFFF;
-  --card-foreground: #1C2026;
-  --popover: #FFFFFF;
-  --popover-foreground: #1C2026;
-  --primary: #C2410C;
+  color-scheme: light;
+  --radius: 0.875rem;
+
+  --ground: #F6EFE6;
+  --surface: #FFFBF6;
+  --surface-muted: #EFE4D6;
+  --border: #E2D3C0;
+  --shell: #2A1F1A;
+  --shell-soft: #3D2F27;
+  --on-shell: #FFF6EE;
+  --on-shell-muted: #CDBBAC;
+  --ink: #2A1F1A;
+  --ink-muted: #6A5A4E;
+  --olive: #5F6E2F;
+
+  --danger: #A8231A;
+  --danger-solid: #C8281E;
+  --danger-bg: #FCEBE8;
+  --danger-border: #F1B4AB;
+  --caution: #8A4B08;
+  --caution-solid: #D9860F;
+  --caution-bg: #FCF1DF;
+  --caution-border: #EDCB8C;
+  --monitor: #1C6440;
+  --monitor-solid: #2A8656;
+  --monitor-bg: #E6F2EA;
+  --monitor-border: #A7D2B7;
+
+  --background: var(--ground);
+  --foreground: var(--ink);
+  --card: var(--surface);
+  --card-foreground: var(--ink);
+  --popover: var(--surface);
+  --popover-foreground: var(--ink);
+  --primary: #A9422A;
   --primary-foreground: #FFFFFF;
-  --secondary: #EFECE4;
-  --secondary-foreground: #1C2026;
-  --muted: #EFECE4;
-  --muted-foreground: #4B5563;
-  --accent: #FFF7ED;
-  --accent-foreground: #9A3412;
-  --destructive: #DC2626;
+  --secondary: var(--surface-muted);
+  --secondary-foreground: var(--ink);
+  --muted: var(--surface-muted);
+  --muted-foreground: var(--ink-muted);
+  --accent: #F8E3D9;
+  --accent-foreground: #7E2F1C;
+  --destructive: var(--danger-solid);
   --destructive-foreground: #FFFFFF;
-  --border: #D6D1C4;
-  --input: #D6D1C4;
-  --ring: #C2410C;
+  --input: var(--border);
+  --ring: #A9422A;
+  --selection: #F2C1AE;
+  --scrollbar: #C9B7A3;
+}
+
+/* Dark: warm charcoal, lighter terracotta so text-primary stays readable. */
+.dark {
+  color-scheme: dark;
+
+  --ground: #17110E;
+  --surface: #221A16;
+  --surface-muted: #2F2520;
+  --border: #43352D;
+  --shell: #2E231D;
+  --shell-soft: #43352D;
+  --on-shell: #F6ECE3;
+  --on-shell-muted: #BFAE9F;
+  --ink: #F3E9DF;
+  --ink-muted: #C2B1A2;
+  --olive: #B5C27A;
+
+  --danger: #FF9585;
+  --danger-solid: #D9382C;
+  --danger-bg: #3A1A16;
+  --danger-border: #7A2E25;
+  --caution: #F4BC5E;
+  --caution-solid: #D48A1C;
+  --caution-bg: #33250F;
+  --caution-border: #6E4E19;
+  --monitor: #86D4A6;
+  --monitor-solid: #277A4D;
+  --monitor-bg: #142A1E;
+  --monitor-border: #2E5C40;
+
+  --primary: #E8866C;
+  --primary-foreground: #23120B;
+  --accent: #3B241B;
+  --accent-foreground: #F5C2AF;
+  --destructive-foreground: #FFFFFF;
+  --ring: #E8866C;
+  --selection: #7A3A27;
+  --scrollbar: #5A4A40;
 }
 
 @layer base {
@@ -116,38 +187,38 @@
   }
 
   html {
-    background-color: #F7F5F0;
-    color: #1C2026;
+    background-color: var(--ground);
+    color: var(--ink);
     font-size: 16px;
     overscroll-behavior-y: contain;
-    scrollbar-color: #B8B2A4 #F7F5F0;
+    scrollbar-color: var(--scrollbar) var(--ground);
     scrollbar-width: thin;
     @apply font-sans;
   }
 
   body {
-    background-color: #F7F5F0;
-    color: #1C2026;
+    background-color: var(--ground);
+    color: var(--ink);
     font-size: 16px;
     overscroll-behavior-y: contain;
-    caret-color: #C2410C;
+    caret-color: var(--primary);
   }
 
   ::selection {
-    background-color: #FDBA74;
-    color: #1C2026;
+    background-color: var(--selection);
+    color: var(--ink);
   }
 }
 
 /* Crisp 1px reading sheet surface (keeps /dev compatibility without dark glass) */
 .ember-glass {
-  background: #FFFFFF;
-  border: 1px solid #D6D1C4;
+  background: var(--surface);
+  border: 1px solid var(--border);
 }
 
 .compendium-sheet {
-  background: #FFFFFF;
-  border: 1px solid #D6D1C4;
+  background: var(--surface);
+  border: 1px solid var(--border);
 }
 
 .ember-interactive {
@@ -158,30 +229,39 @@
 
 @media (hover: hover) {
   .ember-interactive:hover {
-    border-color: #1C2026;
+    border-color: var(--ink);
   }
 }
 
 @keyframes pin-beacon {
   0% {
-    box-shadow: 0 0 0 0 rgba(194, 65, 12, 0.55), 0 2px 8px rgba(0, 0, 0, 0.25);
+    box-shadow: 0 0 0 0 rgba(169, 66, 42, 0.55), 0 2px 8px rgba(0, 0, 0, 0.25);
   }
   70% {
-    box-shadow: 0 0 0 12px rgba(194, 65, 12, 0), 0 2px 8px rgba(0, 0, 0, 0.25);
+    box-shadow: 0 0 0 12px rgba(169, 66, 42, 0), 0 2px 8px rgba(0, 0, 0, 0.25);
   }
   100% {
-    box-shadow: 0 0 0 0 rgba(194, 65, 12, 0), 0 2px 8px rgba(0, 0, 0, 0.25);
+    box-shadow: 0 0 0 0 rgba(169, 66, 42, 0), 0 2px 8px rgba(0, 0, 0, 0.25);
   }
 }
 
 /* Browser surface polish: visible high-contrast focus & link underlines */
 :where(a, button, input, textarea, select, [tabindex]):not([data-slot]):focus-visible {
-  outline: 2px solid #C2410C;
+  outline: 2px solid var(--primary);
   outline-offset: 2px;
 }
 
 .leaflet-bottom.leaflet-left {
   bottom: 22px;
+}
+
+/* Dark mode: dim the light basemap tiles instead of loading a second tile set. */
+.dark .leaflet-tile-pane {
+  filter: invert(1) hue-rotate(180deg) brightness(0.82) contrast(0.92) saturate(0.6);
+}
+
+.dark .leaflet-container {
+  background: #1d1d1d;
 }
 
 a {

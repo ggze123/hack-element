@@ -1,0 +1,101 @@
+import type { PlumeExposureState } from "@/lib/plume/plumeEngine";
+
+export type RiskLevel = 1 | 2 | 3 | 4;
+export type RiskTone = "monitor" | "caution" | "danger" | "neutral";
+
+/** Labels for the four steps of the home risk meter, lowest first. */
+export const RISK_STEP_LABELS = ["ต่ำ", "เฝ้าระวัง", "ระวังพิเศษ", "สูง"] as const;
+
+export interface HomeRiskSummary {
+  /** null when the risk cannot be assessed (for example wind data failed to load). */
+  readonly level: RiskLevel | null;
+  readonly tone: RiskTone;
+  /** Short label for the chip, e.g. "ความเสี่ยงต่ำ". */
+  readonly label: string;
+  /** One-line verdict shown as the hero heading. Never claims the area is safe. */
+  readonly headline: string;
+}
+
+/**
+ * Maps a home plume assessment state to the four-step risk meter used on the home screen.
+ * "ต่ำ" means no hotspot was detected nearby, not that the area is safe; the reason text
+ * from the plume engine keeps the satellite caveat.
+ */
+export function summarizeHomeRisk(
+  state: PlumeExposureState,
+  options: { readonly hotspotDataOk?: boolean } = {}
+): HomeRiskSummary {
+  // When the satellite feed failed, "no hotspot nearby" only means nothing was checked.
+  if (options.hotspotDataOk === false && state === "NO_NEARBY_HOTSPOT_DETECTED") {
+    return {
+      level: null,
+      tone: "neutral",
+      label: "ยังประเมินไม่ได้",
+      headline: "ยังเช็กจุดความร้อนรอบบ้านไม่ได้ ห้ามถือว่าปลอดภัย",
+    };
+  }
+  switch (state) {
+    case "NO_NEARBY_HOTSPOT_DETECTED":
+      return {
+        level: 1,
+        tone: "monitor",
+        label: "ความเสี่ยงต่ำ",
+        headline: "ยังไม่พบจุดความร้อนรอบบ้าน",
+      };
+    case "OUT_OF_RANGE_MONITOR":
+      return {
+        level: 1,
+        tone: "monitor",
+        label: "ความเสี่ยงต่ำ",
+        headline: "จุดความร้อนอยู่ไกลจากบ้าน",
+      };
+    case "UPWIND_MONITOR":
+      return {
+        level: 2,
+        tone: "caution",
+        label: "เฝ้าระวัง",
+        headline: "มีจุดความร้อนใกล้บ้าน แต่ลมพัดควันออกไป",
+      };
+    case "CALM_OR_NEAR_RADIAL_CAUTION":
+      return {
+        level: 3,
+        tone: "caution",
+        label: "ระวังพิเศษ",
+        headline: "ลมอ่อน ควันอาจลอยขังรอบบ้าน",
+      };
+    case "DOWNWIND_HIGH_RISK":
+      return {
+        level: 4,
+        tone: "danger",
+        label: "ความเสี่ยงสูง",
+        headline: "บ้านคุณอยู่ใต้ลม ควันกำลังพัดเข้าหา",
+      };
+    case "UNLOCATED_INCIDENT_WIND":
+    case "DATA_UNAVAILABLE":
+      return {
+        level: null,
+        tone: "neutral",
+        label: "ยังประเมินไม่ได้",
+        headline: "โหลดทิศลมไม่สำเร็จ ห้ามถือว่าปลอดภัย",
+      };
+  }
+}
+
+export type Pm25Band = "good" | "moderate" | "sensitive" | "unhealthy";
+
+/** Thai PM2.5 bands (µg/m³, 24-hour standard 37.5). */
+export function pm25Band(value: number): Pm25Band {
+  if (value <= 25) return "good";
+  if (value <= 37.5) return "moderate";
+  if (value <= 75) return "sensitive";
+  return "unhealthy";
+}
+
+export const PM25_BAND_LABEL: Record<Pm25Band, string> = {
+  good: "ดี",
+  moderate: "ปานกลาง",
+  sensitive: "เริ่มมีผลต่อสุขภาพ",
+  unhealthy: "มีผลต่อสุขภาพ",
+};
+
+export const PM25_STANDARD_UGM3 = 37.5;

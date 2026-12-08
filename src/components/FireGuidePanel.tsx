@@ -57,7 +57,7 @@ export function FireGuidePanel({
   return (
     <div className="space-y-6">
       {/* SECTION 1: อัคคีภัยคืออะไร */}
-      <article className="bg-white border border-border rounded-2xl p-5 sm:p-6 space-y-5">
+      <article className="bg-surface border border-border rounded-2xl p-5 sm:p-6 space-y-5">
         <div className="space-y-3">
           <h1 className="text-2xl sm:text-3xl font-bold text-ink leading-tight">
             {FIRE_GUIDE_INTRO.titleTh}
@@ -144,7 +144,7 @@ export function FireGuidePanel({
       {/* SECTION 2: วิธีรับมือหากอยู่ในสถานการณ์ */}
       <article
         id="fire-response-section"
-        className="bg-white border border-border rounded-2xl p-5 sm:p-6 space-y-5 scroll-mt-20"
+        className="bg-surface border border-border rounded-2xl p-5 sm:p-6 space-y-5 scroll-mt-20"
       >
         <div className="space-y-2">
           <h2 className="text-xl sm:text-2xl font-bold text-ink flex items-center gap-2">
@@ -172,8 +172,8 @@ export function FireGuidePanel({
                 onClick={() => setSelectedFireType(tab.id)}
                 className={`min-h-[44px] h-auto px-3 py-2 rounded-lg text-sm font-bold whitespace-normal cursor-pointer transition-colors ${
                   active
-                    ? "bg-primary text-white hover:bg-[#9A3412]"
-                    : "text-ink hover:bg-white"
+                    ? "bg-primary text-primary-foreground hover:bg-primary/90"
+                    : "text-ink hover:bg-surface"
                 }`}
               >
                 <Flame className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -222,7 +222,7 @@ export function FireGuidePanel({
               <a
                 key={contact.number}
                 href={`tel:${contact.number}`}
-                className="min-h-[46px] px-3 py-2 rounded-xl border border-danger-border bg-danger-bg hover:bg-red-100 text-danger font-bold text-sm flex items-center justify-center gap-2 transition-colors"
+                className="min-h-[46px] px-3 py-2 rounded-xl border border-danger-border bg-danger-bg hover:bg-danger-bg text-danger font-bold text-sm flex items-center justify-center gap-2 transition-colors"
               >
                 <Phone className="w-4 h-4 shrink-0" aria-hidden="true" />
                 <span className="tabular-nums">{contact.labelTh}</span>
@@ -235,7 +235,7 @@ export function FireGuidePanel({
       {/* Compact 1-Row Live Wind Micro-Bar */}
       <section
         aria-label="สรุปทิศลมรอบบ้านโดยย่อ"
-        className="bg-white border border-border rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+        className="bg-surface border border-border rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
       >
         <div className="flex items-start gap-3 min-w-0">
           <div className="w-10 h-10 rounded-xl bg-monitor-bg border border-monitor-border text-monitor flex items-center justify-center shrink-0">
@@ -269,7 +269,7 @@ export function FireGuidePanel({
               type="button"
               variant="outline"
               onClick={onOpenHomePicker}
-              className="min-h-[44px] h-auto px-3.5 py-2 rounded-xl border-border bg-white hover:bg-muted text-sm font-semibold text-ink cursor-pointer"
+              className="min-h-[44px] h-auto px-3.5 py-2 rounded-xl border-border bg-surface hover:bg-muted text-sm font-semibold text-ink cursor-pointer"
             >
               ตั้งพื้นที่บ้าน
             </Button>
@@ -277,7 +277,7 @@ export function FireGuidePanel({
           <Button
             type="button"
             onClick={onOpenWindTool}
-            className="w-full sm:w-auto min-h-[44px] h-auto px-4 py-2 rounded-xl bg-primary hover:bg-[#9A3412] text-white text-sm font-bold gap-1.5 cursor-pointer"
+            className="w-full sm:w-auto min-h-[44px] h-auto px-4 py-2 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground text-sm font-bold gap-1.5 cursor-pointer"
           >
             <Compass className="w-4 h-4 shrink-0" aria-hidden="true" />
             <span>เปิดวิดเจ็ตเช็กทิศทางลม</span>

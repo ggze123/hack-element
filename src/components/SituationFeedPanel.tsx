@@ -61,13 +61,13 @@ function formatThaiTime(iso: string | null): string {
 function previewBadge(item: SituationFeedItem) {
   const state = item.exposurePreview?.state;
   if (state === "DOWNWIND_HIGH_RISK") {
-    return { cls: "bg-[#B91C1C] text-white border-transparent", label: "อยู่ใต้ลมจากจุดนี้" };
+    return { cls: "bg-[#A8231A] text-white border-transparent", label: "อยู่ใต้ลมจากจุดนี้" };
   }
   if (state === "CALM_OR_NEAR_RADIAL_CAUTION") {
-    return { cls: "bg-[#B45309] text-white border-transparent", label: "ลมอ่อน/ระยะใกล้ ควรเฝ้าระวัง" };
+    return { cls: "bg-[#9A560C] text-white border-transparent", label: "ลมอ่อน/ระยะใกล้ ควรเฝ้าระวัง" };
   }
   if (state === "UPWIND_MONITOR") {
-    return { cls: "bg-[#0F766E] text-white border-transparent", label: "อยู่คนละฝั่งแนวลม" };
+    return { cls: "bg-[#1F6B45] text-white border-transparent", label: "อยู่คนละฝั่งแนวลม" };
   }
   return null;
 }
@@ -122,7 +122,7 @@ export function SituationFeedPanel({
   return (
     <div className="space-y-4">
       {/* Satellite Situation Header Card */}
-      <Card className="bg-white border border-border rounded-2xl p-4 sm:p-5 gap-3 ring-0">
+      <Card className="bg-surface border border-border rounded-2xl p-4 sm:p-5 gap-3 ring-0">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="space-y-1">
             <h2 className="text-lg font-bold text-ink flex items-center gap-2">
@@ -138,7 +138,7 @@ export function SituationFeedPanel({
             variant="outline"
             onClick={onRefreshFirms}
             disabled={firmsLoading}
-            className="w-full sm:w-auto min-h-[44px] h-auto px-3.5 py-2 rounded-xl border-border bg-white hover:bg-muted text-sm font-semibold text-ink gap-2 cursor-pointer"
+            className="w-full sm:w-auto min-h-[44px] h-auto px-3.5 py-2 rounded-xl border-border bg-surface hover:bg-muted text-sm font-semibold text-ink gap-2 cursor-pointer"
           >
             <RefreshCw
               className={`w-4 h-4 shrink-0 ${firmsLoading ? "animate-spin" : ""}`}
@@ -187,7 +187,7 @@ export function SituationFeedPanel({
           </h3>
           <Badge
             variant="outline"
-            className="h-auto px-2.5 py-0.5 text-xs font-semibold text-ink-muted border-border bg-white tabular-nums"
+            className="h-auto px-2.5 py-0.5 text-xs font-semibold text-ink-muted border-border bg-surface tabular-nums"
           >
             {hotspots.length} จุด · {items.length} พื้นที่
           </Badge>
@@ -196,7 +196,7 @@ export function SituationFeedPanel({
         <div
           role="group"
           aria-label="สลับมุมมองจุดความร้อน"
-          className="inline-flex items-center gap-1 p-1 rounded-xl bg-white border border-border"
+          className="inline-flex items-center gap-1 p-1 rounded-xl bg-surface border border-border"
         >
           <button
             type="button"
@@ -204,8 +204,8 @@ export function SituationFeedPanel({
             aria-pressed={viewMode === "map"}
             className={`min-h-[36px] px-3 py-1 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
               viewMode === "map"
-                ? "bg-primary text-white"
-                : "bg-white text-ink hover:bg-muted"
+                ? "bg-primary text-primary-foreground"
+                : "bg-surface text-ink hover:bg-muted"
             }`}
           >
             <MapIcon className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
@@ -217,8 +217,8 @@ export function SituationFeedPanel({
             aria-pressed={viewMode === "list"}
             className={`min-h-[36px] px-3 py-1 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
               viewMode === "list"
-                ? "bg-primary text-white"
-                : "bg-white text-ink hover:bg-muted"
+                ? "bg-primary text-primary-foreground"
+                : "bg-surface text-ink hover:bg-muted"
             }`}
           >
             <List className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
@@ -242,8 +242,8 @@ export function SituationFeedPanel({
               onClick={() => setTimeFilter("all_24h")}
               className={`min-h-[38px] px-3 py-1.5 rounded-full text-xs font-bold border transition-colors cursor-pointer ${
                 timeFilter === "all_24h"
-                  ? "bg-primary text-white border-primary"
-                  : "bg-white text-ink border-border hover:bg-muted"
+                  ? "bg-primary text-primary-foreground border-primary"
+                  : "bg-surface text-ink border-border hover:bg-muted"
               }`}
             >
               ทั้งหมด 24 ชม.
@@ -253,8 +253,8 @@ export function SituationFeedPanel({
               onClick={() => setTimeFilter("active_6h")}
               className={`min-h-[38px] px-3 py-1.5 rounded-full text-xs font-bold border transition-colors cursor-pointer ${
                 timeFilter === "active_6h"
-                  ? "bg-primary text-white border-primary"
-                  : "bg-white text-ink border-border hover:bg-muted"
+                  ? "bg-primary text-primary-foreground border-primary"
+                  : "bg-surface text-ink border-border hover:bg-muted"
               }`}
             >
               ล่าสุด &le; 6 ชม.
@@ -265,8 +265,8 @@ export function SituationFeedPanel({
                 onClick={() => setTimeFilter("near_home_50km")}
                 className={`min-h-[38px] px-3 py-1.5 rounded-full text-xs font-bold border transition-colors cursor-pointer ${
                   timeFilter === "near_home_50km"
-                    ? "bg-monitor text-white border-monitor"
-                    : "bg-white text-ink border-border hover:bg-muted"
+                    ? "bg-monitor-solid text-white border-monitor-solid"
+                    : "bg-surface text-ink border-border hover:bg-muted"
                 }`}
               >
                 ใกล้บ้าน &le; 50 กม.
@@ -274,7 +274,7 @@ export function SituationFeedPanel({
             )}
           </div>
 
-          <Card className="bg-white border border-border rounded-2xl p-3.5 sm:p-4 gap-3 ring-0">
+          <Card className="bg-surface border border-border rounded-2xl p-3.5 sm:p-4 gap-3 ring-0">
             <LazyHotspotMap
               hotspots={hotspots}
               situationItems={items}
@@ -290,14 +290,14 @@ export function SituationFeedPanel({
 
           {/* Below-Map Selection Summary Card or Honest Empty/Hint Notice */}
           {selectedSpot ? (
-            <Card className="bg-white border border-border rounded-2xl p-4 gap-3 ring-0">
+            <Card className="bg-surface border border-border rounded-2xl p-4 gap-3 ring-0">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div className="min-w-0 space-y-1.5">
                   <div className="flex flex-wrap items-center gap-2">
                     <Badge
                       className={`h-auto px-2.5 py-0.5 text-xs font-bold border-transparent ${
                         selectedSpot.hotspot.ageTier === "active_6h"
-                          ? "bg-[#B91C1C] text-white"
+                          ? "bg-[#A8231A] text-white"
                           : "bg-caution-bg text-caution border border-caution-border"
                       }`}
                     >
@@ -358,7 +358,7 @@ export function SituationFeedPanel({
                         selectedSpot.hotspot
                       )
                     }
-                    className="w-full sm:w-auto min-h-[44px] h-auto px-4 py-2 rounded-xl bg-primary hover:bg-[#9A3412] text-white text-sm font-bold gap-1.5 cursor-pointer"
+                    className="w-full sm:w-auto min-h-[44px] h-auto px-4 py-2 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground text-sm font-bold gap-1.5 cursor-pointer"
                   >
                     <Compass className="w-4 h-4 shrink-0" aria-hidden="true" />
                     <span>เช็กทิศลมจุดนี้เทียบกับบ้าน</span>
@@ -371,7 +371,7 @@ export function SituationFeedPanel({
               </div>
             </Card>
           ) : filteredTotal === 0 ? (
-            <Card className="bg-white border border-border rounded-2xl p-4 text-sm text-ink-muted gap-1.5 ring-0">
+            <Card className="bg-surface border border-border rounded-2xl p-4 text-sm text-ink-muted gap-1.5 ring-0">
               <p className="font-semibold text-ink">
                 ยังไม่พบจุดความร้อนจากดาวเทียมในเงื่อนไขที่เลือก
               </p>
@@ -380,13 +380,13 @@ export function SituationFeedPanel({
               </p>
             </Card>
           ) : (
-            <div className="px-4 py-3 rounded-xl bg-white border border-border text-xs text-ink-muted leading-relaxed">
+            <div className="px-4 py-3 rounded-xl bg-surface border border-border text-xs text-ink-muted leading-relaxed">
               แตะที่จุดสีแดง (&le; 6 ชม.) หรือสีส้ม (6–24 ชม.) บนแผนที่ เพื่อดูชื่ออำเภอ ระยะห่าง และเช็กทิศทางลมเทียบกับบ้าน
             </div>
           )}
         </div>
       ) : items.length === 0 ? (
-        <Card className="bg-white border border-border rounded-2xl p-5 text-sm text-ink-muted gap-2 ring-0">
+        <Card className="bg-surface border border-border rounded-2xl p-5 text-sm text-ink-muted gap-2 ring-0">
           <p className="font-semibold text-ink">
             {firmsOk
               ? "ยังไม่พบจุดความร้อนจากดาวเทียม VIIRS ในช่วง 24 ชั่วโมงที่ผ่านมา"
@@ -402,7 +402,7 @@ export function SituationFeedPanel({
             const badge = previewBadge(item);
             return (
               <li key={item.place.amphoeCode}>
-                <Card className="bg-white border border-border hover:border-ink rounded-2xl p-4 gap-3 ring-0 transition-colors">
+                <Card className="bg-surface border border-border hover:border-ink rounded-2xl p-4 gap-3 ring-0 transition-colors">
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div className="min-w-0 space-y-1.5">
                       <div className="flex flex-wrap items-center gap-2">
@@ -451,7 +451,7 @@ export function SituationFeedPanel({
                       onClick={() =>
                         onSelectSituationItem(item.place, "wildfire_open_burn", item.sampleHotspot)
                       }
-                      className="min-h-[44px] h-auto px-3.5 py-2 rounded-xl bg-primary hover:bg-[#9A3412] text-white text-sm font-semibold gap-1.5 cursor-pointer"
+                      className="min-h-[44px] h-auto px-3.5 py-2 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground text-sm font-semibold gap-1.5 cursor-pointer"
                     >
                       <Compass className="w-4 h-4 shrink-0" aria-hidden="true" />
                       <span>เช็กทิศลมเทียบกับบ้าน + คู่มือ 1-2-3</span>
@@ -465,7 +465,7 @@ export function SituationFeedPanel({
       )}
 
       {/* Official Channels Directory */}
-      <Card className="bg-white border border-border rounded-2xl overflow-hidden py-0 gap-0 ring-0">
+      <Card className="bg-surface border border-border rounded-2xl overflow-hidden py-0 gap-0 ring-0">
         <div className="px-4 py-3 border-b border-border bg-ground">
           <h3 className="text-base font-bold text-ink">ช่องทางประกาศทางการ (ตรวจสอบซ้ำได้โดยตรง)</h3>
         </div>
