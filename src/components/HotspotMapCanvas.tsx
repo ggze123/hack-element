@@ -201,12 +201,14 @@ export default function HotspotMapCanvas({
       }
 
       const isActive = hs.ageTier === "active_6h";
+      // New signals: solid red dot. Older signals: hollow amber ring, so they read as
+      // "seen earlier" rather than an ongoing incident, even without relying on colour.
       const marker = L.circleMarker([hs.lat, hs.lng], {
-        radius: isActive ? 6 : 4.5,
-        color: isActive ? "#991B1B" : "#92400E",
-        fillColor: isActive ? "#DC2626" : "#D97706",
-        fillOpacity: isActive ? 0.88 : 0.72,
-        weight: isActive ? 1.5 : 1,
+        radius: isActive ? 6.5 : 4.5,
+        color: isActive ? "#FFFFFF" : "#F59E0B",
+        fillColor: isActive ? "#DC2626" : "#F59E0B",
+        fillOpacity: isActive ? 0.95 : 0.12,
+        weight: isActive ? 1.5 : 1.75,
       });
 
       marker.on("click", () => {
@@ -256,6 +258,53 @@ export default function HotspotMapCanvas({
 
   return (
     <div className="space-y-2.5">
+      {/* Legend: what each mark means, shown before the map so nobody reads a dot as a confirmed fire */}
+      <section
+        aria-label="วิธีอ่านแผนที่"
+        className="rounded-xl border border-border bg-ground p-3 space-y-2.5"
+      >
+        <h4 className="text-sm font-bold text-ink">วิธีอ่านแผนที่</h4>
+        <ul className="grid gap-2 sm:grid-cols-3 text-xs text-ink-muted">
+          <li className="flex items-start gap-2">
+            <span
+              aria-hidden="true"
+              className="mt-0.5 w-3.5 h-3.5 rounded-full bg-[#DC2626] ring-[1.5px] ring-white shrink-0"
+            />
+            <span>
+              <strong className="block text-ink">สัญญาณใหม่</strong>
+              ดาวเทียมจับความร้อนได้ใน 6 ชม. ที่ผ่านมา
+            </span>
+          </li>
+          <li className="flex items-start gap-2">
+            <span
+              aria-hidden="true"
+              className="mt-0.5 w-3.5 h-3.5 rounded-full border-2 border-[#F59E0B] bg-[#F59E0B]/15 shrink-0"
+            />
+            <span>
+              <strong className="block text-ink">สัญญาณเก่า</strong>
+              จับได้เมื่อ 6–24 ชม. ก่อน ตอนนี้อาจดับแล้ว
+            </span>
+          </li>
+          {homePlace && (
+            <li className="flex items-start gap-2">
+              <span
+                aria-hidden="true"
+                className="mt-0.5 w-3.5 h-3.5 rounded-full bg-[#1C2026] ring-2 ring-white shrink-0"
+              />
+              <span>
+                <strong className="block text-ink">บ้านคุณ</strong>
+                ตำแหน่งที่คุณเลือกไว้
+              </span>
+            </li>
+          )}
+        </ul>
+        <p className="text-xs leading-relaxed text-ink-muted border-t border-border pt-2">
+          แต่ละจุดคือ <strong className="text-ink">ความร้อนผิดปกติ</strong> ที่ดาวเทียมจับได้
+          ยังไม่ใช่เหตุไฟไหม้ที่ยืนยันแล้ว อาจเป็นการเผาในไร่ ไฟป่า หรือไฟไหม้อาคาร
+          ถ้าต้องการยืนยัน ดูประกาศจากหน่วยงานรัฐด้านล่าง
+        </p>
+      </section>
+
       {/* Light Compendium Camera & Lock Toolbar */}
       <div className="flex flex-wrap items-center gap-2">
         <button
@@ -306,30 +355,11 @@ export default function HotspotMapCanvas({
         <div ref={containerRef} className="w-full h-[340px] sm:h-[380px] bg-surface-muted" />
       </div>
 
-      {/* Legend Strip */}
-      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-ink-muted">
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <span className="inline-flex items-center gap-1.5 font-medium text-ink">
-            <span className="w-2.5 h-2.5 rounded-full bg-[#DC2626] border border-[#991B1B] inline-block shrink-0" />
-            เพิ่งพบ (6 ชม.)
-          </span>
-          <span className="inline-flex items-center gap-1.5 font-medium text-ink">
-            <span className="w-2.5 h-2.5 rounded-full bg-[#D97706] border border-[#92400E] inline-block shrink-0" />
-            6–24 ชม. ก่อน
-          </span>
-          {homePlace && (
-            <span className="inline-flex items-center gap-1.5 font-medium text-ink">
-              <span className="w-2.5 h-2.5 rounded-full bg-shell inline-block shrink-0" />
-              บ้านคุณ
-            </span>
-          )}
-        </div>
-        <span className="tabular-nums font-semibold">
-          {filteredTotal > rendered.length
-            ? `แสดง ${rendered.length} จาก ${filteredTotal} จุด`
-            : `แสดง ${rendered.length} จุด`}
-        </span>
-      </div>
+      <span className="block text-right text-xs text-ink-muted tabular-nums font-semibold">
+        {filteredTotal > rendered.length
+          ? `แสดง ${rendered.length} จาก ${filteredTotal} สัญญาณ`
+          : `แสดง ${rendered.length} สัญญาณ`}
+      </span>
     </div>
   );
 }

@@ -71,8 +71,8 @@ export function ToolsMenu({
           <DropdownMenuItem onSelect={() => onOpenTool("firms")}>
             <Satellite className="w-4 h-4 text-primary shrink-0" aria-hidden="true" />
             <div className="min-w-0 flex-1">
-              <div className="text-sm font-semibold text-ink">จุดไฟไหม้ทั่วไทยจากดาวเทียม</div>
-              <div className="text-xs text-ink-muted">ดูว่าอำเภอไหนมีไฟไหม้ใน 24 ชม.</div>
+              <div className="text-sm font-semibold text-ink">ตรวจจับสัญญาณไฟไหม้จากดาวเทียม</div>
+              <div className="text-xs text-ink-muted">ดูสัญญาณที่ดาวเทียมจับได้ใน 24 ชม.</div>
             </div>
             {firmsOk && activeHotspotAreas > 0 && (
               <Badge className="h-auto px-2 py-0.5 text-xs font-bold bg-accent text-accent-foreground border border-primary/25 tabular-nums">

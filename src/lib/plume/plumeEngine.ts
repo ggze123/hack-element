@@ -207,7 +207,7 @@ export function evaluatePlumeExposure(input: {
       angleDeltaDeg,
       coneHalfAngleDeg,
       isApproximation,
-      reasonTh: `จุดไฟไหม้อยู่ห่างบ้านราว ${distanceKm.toFixed(1)} กม. ซึ่งไกลกว่า ${maxRadiusKm} กม. แต่ถ้าลมแรงขึ้น ควันก็มาถึงได้ ติดตามไว้`,
+      reasonTh: `ที่เกิดไฟไหม้อยู่ห่างบ้านราว ${distanceKm.toFixed(1)} กม. ซึ่งไกลกว่า ${maxRadiusKm} กม. แต่ถ้าลมแรงขึ้น ควันก็มาถึงได้ ติดตามไว้`,
     };
   }
 
@@ -309,7 +309,7 @@ export function evaluateHomeAmbient(
       angleDeltaDeg: null,
       coneHalfAngleDeg: null,
       isApproximation: false,
-      reasonTh: `ตอนนี้ลมพัดไปทางทิศ${plumeDirectionTh} (${wind.windSpeedKmh.toFixed(1)} กม./ชม.) แต่ยังโหลดข้อมูลจุดไฟไหม้จากดาวเทียมไม่ได้ ติดตามข่าว หรือโทรถามสายด่วน 1784 ร่วมด้วย`,
+      reasonTh: `ตอนนี้ลมพัดไปทางทิศ${plumeDirectionTh} (${wind.windSpeedKmh.toFixed(1)} กม./ชม.) แต่ยังโหลดข้อมูลสัญญาณไฟไหม้จากดาวเทียมไม่ได้ ติดตามข่าว หรือโทรถามสายด่วน 1784 ร่วมด้วย`,
       activeHotspotCountInWatchRadius: 0,
       selectedHotspot: null,
     };
@@ -332,7 +332,7 @@ export function evaluateHomeAmbient(
       angleDeltaDeg: null,
       coneHalfAngleDeg: null,
       isApproximation: false,
-      reasonTh: `ใน 6 ชม. ที่ผ่านมา ดาวเทียมยังไม่เจอไฟไหม้ในระยะ ${PLUME_CONFIG.HOME_WATCH_RADIUS_KM} กม. รอบบ้าน แต่ดาวเทียมมองไม่เห็นทุกจุด ถ้าเห็นควันหรือได้กลิ่นไหม้ อย่าเพิ่งวางใจ`,
+      reasonTh: `ใน 6 ชม. ที่ผ่านมา ดาวเทียมยังไม่พบสัญญาณไฟไหม้ในระยะ ${PLUME_CONFIG.HOME_WATCH_RADIUS_KM} กม. รอบบ้าน แต่ดาวเทียมมองไม่เห็นทุกจุด ถ้าเห็นควันหรือได้กลิ่นไหม้ อย่าเพิ่งวางใจ`,
       activeHotspotCountInWatchRadius: 0,
       selectedHotspot: null,
     };

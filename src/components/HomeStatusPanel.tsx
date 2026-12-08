@@ -92,7 +92,7 @@ function StatCard({
 }) {
   return (
     <div className="bg-surface border border-border rounded-[20px] px-3.5 py-3 min-w-0">
-      <dt className="text-xs text-ink-muted truncate">{label}</dt>
+      <dt className="text-xs leading-snug text-ink-muted min-h-[2lh]">{label}</dt>
       <dd className="mt-1">
         {loading ? (
           <Skeleton className="h-7 w-12 bg-muted" />
@@ -199,9 +199,9 @@ function FirmsSummaryCard({
       <div className="flex items-start justify-between gap-3">
         <div>
           <h2 id="firms-summary-heading" className="text-base font-bold text-ink">
-            จุดไฟไหม้ทั่วไทย แยกตามภาค
+            สัญญาณไฟไหม้ทั่วไทย แยกตามภาค
           </h2>
-          <p className="text-sm text-ink-muted">ที่ดาวเทียมจับได้ ใน 24 ชม. ที่ผ่านมา</p>
+          <p className="text-sm text-ink-muted">ความร้อนผิดปกติที่ดาวเทียมจับได้ ใน 24 ชม. ที่ผ่านมา</p>
         </div>
         <button
           type="button"
@@ -214,14 +214,14 @@ function FirmsSummaryCard({
       </div>
 
       {firmsLoading ? (
-        <div className="space-y-2" aria-busy="true" aria-label="กำลังโหลดข้อมูลจุดไฟไหม้จากดาวเทียม">
+        <div className="space-y-2" aria-busy="true" aria-label="กำลังโหลดข้อมูลสัญญาณไฟไหม้จากดาวเทียม">
           {REGIONS.map((r) => (
             <Skeleton key={r.id} className="h-3 w-full bg-muted" />
           ))}
         </div>
       ) : firmsOk ? (
         hotspots.length > 0 ? (
-          <ul className="space-y-1.5" aria-label="จำนวนจุดไฟไหม้แยกตามภาค">
+          <ul className="space-y-1.5" aria-label="จำนวนสัญญาณไฟไหม้แยกตามภาค">
             {REGIONS.map((r) => {
               const count = regionCounts[r.id];
               return (
@@ -239,7 +239,7 @@ function FirmsSummaryCard({
             })}
           </ul>
         ) : (
-          <p className="text-sm text-ink-muted">ดาวเทียมรอบล่าสุดยังไม่เจอจุดไฟไหม้ในไทย</p>
+          <p className="text-sm text-ink-muted">ดาวเทียมรอบล่าสุดยังไม่พบสัญญาณไฟไหม้ในไทย</p>
         )
       ) : (
         <p className="text-sm text-caution">โหลดข้อมูลดาวเทียมไม่สำเร็จ ลองใหม่อีกครั้ง</p>
@@ -370,7 +370,7 @@ export function HomeStatusPanel(props: HomeStatusPanelProps) {
           noteClassName={pmBand ? PM25_TEXT[pmBand] : undefined}
         />
         <StatCard
-          label="ไฟไหม้ใกล้สุด"
+          label="สัญญาณไฟไหม้ใกล้สุด"
           loading={firmsLoading}
           value={
             nearestHotspotKm !== null
@@ -381,7 +381,7 @@ export function HomeStatusPanel(props: HomeStatusPanelProps) {
           }
           unit="กม."
         />
-        <StatCard label="ไฟไหม้ทั่วไทย" loading={firmsLoading} value={nationwide} unit="จุด" note="24 ชม." />
+        <StatCard label="สัญญาณไฟไหม้ทั่วไทย" loading={firmsLoading} value={nationwide} unit="จุด" note="24 ชม." />
       </dl>
 
       <Pm25TrendChart history={pm25History} loading={pm25HistoryLoading} />

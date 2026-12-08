@@ -44,7 +44,7 @@ export function buildStatusShareText(data: StatusCardData): string {
   ];
   const facts: string[] = [];
   if (data.pm25 !== null) facts.push(`PM2.5 ${Math.round(data.pm25)} µg/m³${data.pm25Label ? ` (${data.pm25Label})` : ""}`);
-  if (data.nearestKm !== null) facts.push(`ไฟไหม้ใกล้บ้านสุด ${Math.round(data.nearestKm)} กม.`);
+  if (data.nearestKm !== null) facts.push(`สัญญาณไฟไหม้ใกล้บ้านสุด ${Math.round(data.nearestKm)} กม.`);
   if (facts.length > 0) lines.push(facts.join(" · "));
   lines.push(`เช็กบ้านคุณได้ที่ ${data.siteUrl}`);
   return lines.join("\n");
@@ -159,7 +159,7 @@ export async function renderStatusCardPng(data: StatusCardData): Promise<Blob> {
     stats.push({ value: String(Math.round(data.pm25)), label: `PM2.5${data.pm25Label ? ` · ${data.pm25Label}` : ""}` });
   }
   if (data.nearestKm !== null) {
-    stats.push({ value: `${Math.round(data.nearestKm)} กม.`, label: "ไฟไหม้ใกล้สุด" });
+    stats.push({ value: `${Math.round(data.nearestKm)} กม.`, label: "สัญญาณไฟไหม้ใกล้สุด" });
   }
   stats.forEach((s, i) => {
     const x = pad + i * 440;

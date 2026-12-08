@@ -380,7 +380,7 @@ export function PasteVerifyPanel({
               <Satellite className="w-4 h-4 text-primary shrink-0 mt-0.5" aria-hidden="true" />
               <div className="min-w-0 space-y-1">
                 <div className="font-bold text-ink">
-                  ดาวเทียมเจอจุดไฟไหม้ใกล้ที่เกิดเหตุไหม (ในระยะ 10 กม.):{" "}
+                  ดาวเทียมพบสัญญาณไฟไหม้ใกล้ที่เกิดเหตุไหม (ในระยะ 10 กม.):{" "}
                   {firmsLoading
                     ? "กำลังเช็ก..."
                     : firmsCorroboration.status === "DETECTED_ACTIVE_HOTSPOT"

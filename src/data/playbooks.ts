@@ -164,7 +164,7 @@ export const OFFICIAL_CHANNELS: readonly OfficialChannel[] = [
   {
     id: "gistda_fire",
     nameTh: "GISTDA ระบบติดตามไฟป่าและจุดความร้อน",
-    descriptionTh: "แผนที่จุดไฟไหม้จากดาวเทียมทั่วประเทศ",
+    descriptionTh: "แผนที่สัญญาณไฟไหม้จากดาวเทียมทั่วประเทศ",
     url: "https://fire.gistda.or.th/",
   },
 ];

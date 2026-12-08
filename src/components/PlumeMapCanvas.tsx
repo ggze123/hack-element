@@ -244,7 +244,7 @@ export default function PlumeMapCanvas({
       L.marker([originLat, originLng], {
         icon: createPinIcon("#B91C1C", "ไฟ"),
       })
-        .bindPopup(incidentPlace?.fullLabelTh ?? "จุดไฟไหม้จากดาวเทียม")
+        .bindPopup(incidentPlace?.fullLabelTh ?? "สัญญาณไฟไหม้จากดาวเทียม")
         .addTo(overlayGroup);
       boundsPoints.push([originLat, originLng]);
 
@@ -337,7 +337,7 @@ export default function PlumeMapCanvas({
           dashArray: "3 3",
           weight: 1.5,
         })
-          .bindPopup(`จุดไฟไหม้ เมื่อ 6–24 ชม. ก่อน · ความแรง ${hs.frp} MW`)
+          .bindPopup(`สัญญาณเก่า (6–24 ชม. ก่อน) · ความร้อน ${hs.frp} MW`)
           .addTo(overlayGroup);
         continue;
       }
@@ -351,7 +351,7 @@ export default function PlumeMapCanvas({
       });
       if (showHistoricalHotspots) {
         marker.bindPopup(
-          `จุดไฟไหม้ เพิ่งพบใน 6 ชม. · ความแรง ${hs.frp} MW · ความมั่นใจ ${hs.confidence.toUpperCase()}`
+          `สัญญาณใหม่ (ใน 6 ชม.) · ความร้อน ${hs.frp} MW · ความมั่นใจ ${hs.confidence.toUpperCase()}`
         );
       }
       marker.addTo(overlayGroup);
@@ -503,7 +503,7 @@ export default function PlumeMapCanvas({
       {/* Dev Fire-Pick Hint Banner */}
       {firePickMode && !pinEditMode && (
         <div className="px-3 py-2 rounded-xl bg-caution-bg border border-caution-border text-xs font-semibold text-caution">
-          โหมด Dev: แตะตำแหน่งใดก็ได้บนแผนที่เพื่อวางจุดไฟไหม้จำลองทันที
+          โหมด Dev: แตะตำแหน่งใดก็ได้บนแผนที่เพื่อวางสัญญาณไฟไหม้จำลองทันที
         </div>
       )}
 

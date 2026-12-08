@@ -243,15 +243,15 @@ export function DailyNewsPanel({
           <div className="min-w-0 space-y-1">
             <div className="text-xs font-bold text-primary flex items-center gap-1.5">
               <Satellite className="w-4 h-4 shrink-0" aria-hidden="true" />
-              <span>จุดไฟไหม้จากดาวเทียม (24 ชม.)</span>
+              <span>สัญญาณไฟไหม้จากดาวเทียม (24 ชม.)</span>
             </div>
             <div className="text-base font-bold text-ink tabular-nums">
               {firmsLoading
                 ? "กำลังโหลด..."
                 : firmsOk
                   ? firmsAreaCount > 0
-                    ? `เจอจุดไฟไหม้ใน ${firmsAreaCount} อำเภอทั่วไทย`
-                    : "24 ชม. นี้ยังไม่เจอจุดไฟไหม้"
+                    ? `พบสัญญาณไฟไหม้ใน ${firmsAreaCount} อำเภอทั่วไทย`
+                    : "24 ชม. นี้ยังไม่พบสัญญาณไฟไหม้"
                   : "ดูประกาศจากหน่วยงานรัฐ"}
             </div>
           </div>
