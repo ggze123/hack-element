@@ -165,7 +165,7 @@ export function HomePickerModal({
         setGpsBusy(false);
         const nearest = findNearestPlace(pos.coords.latitude, pos.coords.longitude, 50, geo);
         if (!nearest) {
-          setGpsStatus("ตำแหน่งของคุณอยู่นอกประเทศไทย เลือกอำเภอเองด้านล่างได้เลย");
+          setGpsStatus("ตำแหน่งของคุณอยู่นอกประเทศไทย พิมพ์ชื่อตำบลหรืออำเภอด้านล่างแทนได้เลย");
           return;
         }
         const exactHome =
