@@ -1,0 +1,537 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>ทันไฟ — ตัวอย่างดีไซน์ใหม่ 3 แนว</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=Anuphan:wght@400;500;600;700&family=Chakra+Petch:wght@500;600;700&family=Sarabun:wght@400;500;600&display=swap" rel="stylesheet" />
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #E9E7E2; font-family: "IBM Plex Sans Thai", system-ui, sans-serif; color: #1A1A1A; padding: 40px 24px 64px; }
+  .page-head { max-width: 1240px; margin: 0 auto 32px; }
+  .page-head h1 { font-size: 28px; font-weight: 700; letter-spacing: -0.01em; }
+  .page-head p { color: #55524C; margin-top: 6px; font-size: 15px; }
+  .grid { max-width: 1240px; margin: 0 auto; display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 32px; align-items: start; }
+  .col-label { margin-bottom: 14px; }
+  .col-label .tag { font-size: 13px; font-weight: 600; color: #55524C; letter-spacing: .04em; }
+  .col-label h2 { font-size: 21px; font-weight: 700; margin-top: 2px; }
+  .col-label p { font-size: 14px; color: #55524C; margin-top: 4px; line-height: 1.55; }
+  .swatches { display: flex; gap: 6px; margin-top: 10px; }
+  .swatches span { width: 22px; height: 22px; border-radius: 6px; border: 1px solid rgba(0,0,0,.12); }
+  .phone { width: 375px; height: 812px; margin: 0 auto; border-radius: 44px; overflow: hidden; position: relative; border: 10px solid #111; box-shadow: 0 30px 60px -20px rgba(0,0,0,.35); }
+  .scroll { position: absolute; inset: 0; overflow: hidden; }
+  .status { height: 44px; display: flex; align-items: center; justify-content: space-between; padding: 0 22px; font-size: 13px; font-weight: 600; }
+  svg { display: block; }
+  .tabular { font-variant-numeric: tabular-nums; }
+
+  /* ---------- A: calm civic ---------- */
+  .a { background: #F5F3EE; color: #16181B; font-family: "IBM Plex Sans Thai", sans-serif; }
+  .a .top { display: flex; align-items: center; justify-content: space-between; padding: 6px 20px 14px; }
+  .a .brand { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 18px; }
+  .a .brand i { width: 28px; height: 28px; border-radius: 9px; background: #16181B; display: grid; place-items: center; }
+  .a .loc { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 500; background: #fff; border: 1px solid #E2DED5; padding: 7px 12px; border-radius: 999px; }
+  .a .hero { margin: 0 16px; background: #fff; border-radius: 28px; padding: 22px 20px 20px; border: 1px solid #E8E4DB; }
+  .a .lvl { display: inline-flex; align-items: center; gap: 6px; background: #E3F4EA; color: #145A35; font-size: 13px; font-weight: 600; padding: 5px 11px; border-radius: 999px; }
+  .a .lvl b { width: 8px; height: 8px; border-radius: 50%; background: #1F8A52; }
+  .a .hero h3 { font-size: 30px; line-height: 1.2; font-weight: 700; margin: 14px 0 8px; letter-spacing: -.01em; }
+  .a .hero p { font-size: 15px; line-height: 1.6; color: #4A4D52; }
+  .a .meter { margin-top: 18px; }
+  .a .bar { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+  .a .bar span { height: 8px; border-radius: 4px; background: #ECE9E2; }
+  .a .bar span:first-child { background: #1F8A52; }
+  .a .bar-l { display: flex; justify-content: space-between; font-size: 12px; color: #6B6E73; margin-top: 6px; }
+  .a .cta { margin-top: 18px; height: 52px; border-radius: 16px; background: #16181B; color: #fff; display: flex; align-items: center; justify-content: center; gap: 8px; font-weight: 600; font-size: 16px; }
+  .a .stats { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin: 12px 16px 0; }
+  .a .stat { background: #fff; border: 1px solid #E8E4DB; border-radius: 20px; padding: 14px 12px; }
+  .a .stat small { font-size: 12px; color: #6B6E73; display: block; }
+  .a .stat strong { font-size: 24px; font-weight: 700; display: block; margin-top: 4px; letter-spacing: -.01em; }
+  .a .stat em { font-style: normal; font-size: 12px; color: #6B6E73; }
+  .a .sec { margin: 22px 20px 10px; display: flex; justify-content: space-between; align-items: baseline; }
+  .a .sec h4 { font-size: 17px; font-weight: 700; }
+  .a .sec a { font-size: 13px; color: #16181B; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+  .a .news { margin: 0 16px; background: #fff; border: 1px solid #E8E4DB; border-radius: 20px; }
+  .a .news div { padding: 14px 16px; border-top: 1px solid #F0EDE6; }
+  .a .news div:first-child { border-top: 0; }
+  .a .news small { font-size: 12px; color: #6B6E73; display: flex; gap: 6px; align-items: center; }
+  .a .news small b { background: #EEF0FF; color: #3A45A8; font-weight: 600; padding: 1px 7px; border-radius: 6px; }
+  .a .news p { font-size: 15px; font-weight: 500; line-height: 1.45; margin-top: 4px; }
+  .a .tabbar { position: absolute; left: 12px; right: 12px; bottom: 14px; height: 66px; background: #16181B; border-radius: 24px; display: grid; grid-template-columns: repeat(4, 1fr); color: #9EA2A8; }
+  .a .tabbar div { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 11px; font-weight: 500; }
+  .a .tabbar .on { color: #fff; }
+  .a .sos { position: absolute; right: 18px; bottom: 94px; height: 48px; padding: 0 18px; border-radius: 999px; background: #C8281E; color: #fff; display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 15px; }
+
+  /* ---------- B: night watch ---------- */
+  .b { background: #0C0F14; color: #ECEFF3; font-family: "Anuphan", sans-serif; }
+  .b .map { position: absolute; inset: 0 0 auto 0; height: 400px; background: #111620; }
+  .b .top { position: absolute; top: 44px; left: 16px; right: 16px; display: flex; justify-content: space-between; align-items: center; }
+  .b .pill { background: rgba(12,15,20,.82); border: 1px solid #232A36; border-radius: 999px; padding: 8px 14px; font-size: 13px; font-weight: 500; display: flex; align-items: center; gap: 7px; }
+  .b .brand { font-weight: 700; font-size: 16px; }
+  .b .brand span { color: #FF8A3D; }
+  .b .legend { position: absolute; top: 96px; left: 16px; display: flex; gap: 6px; }
+  .b .legend .pill { font-size: 12px; padding: 6px 11px; }
+  .b .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+  .b .sheet { position: absolute; left: 0; right: 0; top: 340px; bottom: 0; background: #151A22; border-radius: 28px 28px 0 0; border-top: 1px solid #252C38; padding: 10px 20px 0; }
+  .b .grab { width: 40px; height: 5px; border-radius: 3px; background: #343C4A; margin: 0 auto 16px; }
+  .b .kicker { font-size: 12px; font-weight: 600; color: #FF8A3D; letter-spacing: .06em; }
+  .b .sheet h3 { font-size: 24px; line-height: 1.25; font-weight: 700; margin: 6px 0 6px; }
+  .b .sheet p { font-size: 14px; color: #A9B1BD; line-height: 1.55; }
+  .b .row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 16px; }
+  .b .cell { background: #1C222C; border: 1px solid #262E3B; border-radius: 16px; padding: 12px; }
+  .b .cell small { font-size: 11px; color: #8D96A3; display: block; }
+  .b .cell strong { font-size: 21px; font-weight: 700; display: block; margin-top: 2px; }
+  .b .cell em { font-style: normal; font-size: 11px; color: #8D96A3; }
+  .b .actions { display: grid; grid-template-columns: 1fr auto; gap: 8px; margin-top: 14px; }
+  .b .go { height: 50px; border-radius: 14px; background: #FF8A3D; color: #1A0E04; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 15px; gap: 8px; }
+  .b .call { height: 50px; width: 50px; border-radius: 14px; background: #3A1513; border: 1px solid #6B221C; display: grid; place-items: center; }
+  .b .tabbar { position: absolute; left: 0; right: 0; bottom: 0; height: 78px; background: #0C0F14; border-top: 1px solid #1E2430; display: grid; grid-template-columns: repeat(4, 1fr); padding-bottom: 14px; }
+  .b .tabbar div { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 11px; color: #7D8693; }
+  .b .tabbar .on { color: #FF8A3D; }
+
+  /* ---------- C: field bulletin ---------- */
+  .c { background: #FBFAF6; color: #111; font-family: "Sarabun", sans-serif; }
+  .c .band { background: #FFD21F; padding: 4px 20px 14px; border-bottom: 3px solid #111; }
+  .c .band .status { padding: 0; }
+  .c .mast { display: flex; justify-content: space-between; align-items: flex-end; }
+  .c .mast h1 { font-family: "Chakra Petch", sans-serif; font-weight: 700; font-size: 34px; line-height: 1; letter-spacing: -.01em; }
+  .c .mast small { font-family: "Chakra Petch", sans-serif; font-size: 12px; font-weight: 600; text-align: right; line-height: 1.35; }
+  .c .ed { display: flex; justify-content: space-between; font-size: 12px; font-weight: 600; padding: 9px 20px; border-bottom: 1px solid #111; font-family: "Chakra Petch", sans-serif; letter-spacing: .03em; }
+  .c .lead { padding: 18px 20px 16px; border-bottom: 1px solid #111; }
+  .c .lead .lv { font-family: "Chakra Petch", sans-serif; font-weight: 700; font-size: 13px; display: inline-flex; align-items: center; gap: 6px; border: 2px solid #111; padding: 3px 9px; }
+  .c .lead .lv b { width: 10px; height: 10px; background: #1E7F45; display: inline-block; }
+  .c .lead h3 { font-family: "Chakra Petch", sans-serif; font-weight: 700; font-size: 32px; line-height: 1.12; margin: 12px 0 8px; letter-spacing: -.01em; }
+  .c .lead p { font-size: 15.5px; line-height: 1.6; color: #2B2B2B; }
+  .c .nums { display: grid; grid-template-columns: 1fr 1fr 1fr; border-bottom: 1px solid #111; }
+  .c .nums div { padding: 12px 14px 14px 20px; border-left: 1px solid #111; }
+  .c .nums div:first-child { border-left: 0; }
+  .c .nums small { font-size: 12px; font-weight: 600; display: block; color: #444; }
+  .c .nums strong { font-family: "Chakra Petch", sans-serif; font-size: 30px; font-weight: 700; display: block; line-height: 1.1; margin-top: 4px; }
+  .c .nums em { font-style: normal; font-size: 12px; color: #444; }
+  .c .steps { padding: 16px 20px 6px; }
+  .c .steps h4 { font-family: "Chakra Petch", sans-serif; font-weight: 700; font-size: 15px; letter-spacing: .03em; margin-bottom: 8px; }
+  .c .step { display: grid; grid-template-columns: 34px 1fr; gap: 10px; padding: 10px 0; border-top: 1px dashed #999; align-items: start; }
+  .c .step span { font-family: "Chakra Petch", sans-serif; font-weight: 700; font-size: 22px; line-height: 1; }
+  .c .step p { font-size: 15px; line-height: 1.45; font-weight: 500; }
+  .c .tabbar { position: absolute; left: 0; right: 0; bottom: 0; height: 74px; background: #111; color: #9A9A9A; display: grid; grid-template-columns: 1fr 1fr 1fr 1fr 1.25fr; padding-bottom: 10px; }
+  .c .tabbar div { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 11px; font-weight: 600; }
+  .c .tabbar .on { color: #FFD21F; }
+  .c .tabbar .sos { background: #D7261E; color: #fff; }
+  .note { max-width: 1240px; margin: 36px auto 0; font-size: 13px; color: #55524C; line-height: 1.6; }
+</style>
+</head>
+<body>
+  <header class="page-head">
+    <h1>ทันไฟ — ตัวอย่างหน้าตาใหม่ 3 แนว</h1>
+    <p>หน้าแรก (ตั้งพื้นที่บ้านแล้ว) · ข้อมูลในภาพเป็นตัวอย่างเพื่อดูดีไซน์เท่านั้น</p>
+  </header>
+
+  <main class="grid">
+    <!-- ================= A ================= -->
+    <section>
+      <div class="col-label">
+        <div class="tag">แนว A</div>
+        <h2>สงบ อ่านง่าย แบบแอปพยากรณ์อากาศ</h2>
+        <p>พื้นสีกระดาษอุ่น การ์ดขาวขอบมน บอกระดับความเสี่ยงเป็นแถบ 4 ขั้นพร้อมคำ ไม่ใช้สีอย่างเดียว เหมาะกับคนทุกวัย</p>
+        <div class="swatches"><span style="background:#F5F3EE"></span><span style="background:#16181B"></span><span style="background:#1F8A52"></span><span style="background:#C8281E"></span><span style="background:#3A45A8"></span></div>
+      </div>
+      <div class="phone a">
+        <div class="scroll">
+          <div class="status"><span>10:12</span><span>●●● 5G</span></div>
+          <div class="top">
+            <div class="brand"><i><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#FF8A3D" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3c1 4 5 5.5 5 10a5 5 0 0 1-10 0c0-2.5 1.5-3.5 2-5 1 1 1.5 2 3 2-1-2.5-.5-5 0-7z"/></svg></i>ทันไฟ</div>
+            <div class="loc"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>บางพลี</div>
+          </div>
+          <div class="hero">
+            <span class="lvl"><b></b>ความเสี่ยงต่ำ</span>
+            <h3>ยังไม่พบไฟ<br/>ในรัศมี 50 กม.</h3>
+            <p>ลมพัดไปทางตะวันออกเฉียงเหนือ 2 กม./ชม. ควันจากจุดไกลกว่า 100 กม. ไม่น่าจะมาถึงบ้านคุณวันนี้</p>
+            <div class="meter">
+              <div class="bar"><span></span><span></span><span></span><span></span></div>
+              <div class="bar-l"><span>ต่ำ</span><span>เฝ้าระวัง</span><span>สูง</span><span>อันตราย</span></div>
+            </div>
+            <div class="cta">ดูวิธีรับมือ 1-2-3 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></div>
+          </div>
+          <div class="stats">
+            <div class="stat"><small>PM2.5</small><strong class="tabular">16</strong><em>µg/m³ · ดี</em></div>
+            <div class="stat"><small>ไฟใกล้สุด</small><strong class="tabular">105</strong><em>กม.</em></div>
+            <div class="stat"><small>ทั้งประเทศ</small><strong class="tabular">784</strong><em>จุด / 24 ชม.</em></div>
+          </div>
+          <div class="sec"><h4>ข่าวล่าสุด</h4><a>ดูทั้งหมด</a></div>
+          <div class="news">
+            <div><small><b>สรุปโดย AI</b>อัปเดต 12 นาทีที่แล้ว</small><p>ภาคเหนือพบจุดความร้อนเพิ่มขึ้น เตือนงดเผาในที่โล่ง</p></div>
+            <div><small><b>สรุปโดย AI</b>1 ชม. ที่แล้ว</small><p>ฝุ่น PM2.5 กรุงเทพฯ อยู่ในเกณฑ์ปานกลาง</p></div>
+          </div>
+        </div>
+        <div class="sos"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg>โทรฉุกเฉิน</div>
+        <nav class="tabbar">
+          <div class="on"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>บ้านฉัน</div>
+          <div><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3z"/><path d="M9 3v15M15 6v15"/></svg>แผนที่</div>
+          <div><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9h10M7 13h10M7 17h6"/></svg>ข่าว</div>
+          <div><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 19V5"/></svg>คู่มือ</div>
+        </nav>
+      </div>
+    </section>
+
+    <!-- ================= B ================= -->
+    <section>
+      <div class="col-label">
+        <div class="tag">แนว B</div>
+        <h2>โหมดมืด แผนที่เต็มจอ</h2>
+        <p>เปิดมาเห็นแผนที่จุดไฟทันที รอบบ้านมีวงรัศมี ข้อมูลอยู่ในแผ่นเลื่อนขึ้นจากด้านล่าง ถนอมสายตาตอนกลางคืน ดูทันสมัย</p>
+        <div class="swatches"><span style="background:#0C0F14"></span><span style="background:#151A22"></span><span style="background:#FF8A3D"></span><span style="background:#E5484D"></span><span style="background:#ECEFF3"></span></div>
+      </div>
+      <div class="phone b">
+        <div class="map">
+          <svg id="mapB" width="355" height="470" viewBox="0 0 355 470"></svg>
+        </div>
+        <div class="scroll" style="pointer-events:none">
+          <div class="status" style="position:relative;z-index:2"><span>10:12</span><span>●●● 5G</span></div>
+        </div>
+        <div class="top">
+          <div class="pill brand">ทัน<span>ไฟ</span></div>
+          <div class="pill"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#FF8A3D" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>บางพลี</div>
+        </div>
+        <div class="legend">
+          <div class="pill"><i class="dot" style="background:#E5484D"></i>≤ 6 ชม.</div>
+          <div class="pill"><i class="dot" style="background:#F5A524"></i>≤ 24 ชม.</div>
+        </div>
+        <div class="sheet">
+          <div class="grab"></div>
+          <div class="kicker">รอบบ้านคุณ · 50 กม.</div>
+          <h3>ปลอดจุดไฟ ควันลอยออกจากบ้าน</h3>
+          <p>ลมตะวันตกเฉียงใต้ 2 กม./ชม. จุดใกล้สุดอยู่ทางเหนือ 105 กม.</p>
+          <div class="row">
+            <div class="cell"><small>PM2.5</small><strong class="tabular">16</strong><em>ดี</em></div>
+            <div class="cell"><small>ใกล้สุด</small><strong class="tabular">105</strong><em>กม.</em></div>
+            <div class="cell"><small>ทั่วไทย</small><strong class="tabular">784</strong><em>จุด</em></div>
+          </div>
+          <div class="actions">
+            <div class="go">ดูวิธีรับมือ 1-2-3</div>
+            <div class="call" aria-label="โทรฉุกเฉิน"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FF6B63" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg></div>
+          </div>
+        </div>
+        <nav class="tabbar">
+          <div class="on"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>บ้านฉัน</div>
+          <div><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3z"/><path d="M9 3v15M15 6v15"/></svg>แผนที่</div>
+          <div><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9h10M7 13h10M7 17h6"/></svg>ข่าว</div>
+          <div><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 19V5"/></svg>คู่มือ</div>
+        </nav>
+      </div>
+    </section>
+
+    <!-- ================= C ================= -->
+    <section>
+      <div class="col-label">
+        <div class="tag">แนว C</div>
+        <h2>ประกาศภาคสนาม แบบป้ายเตือนภัย</h2>
+        <p>เหลืองดำแบบป้ายความปลอดภัย ตัวหนังสือใหญ่ เส้นแบ่งแทนการ์ด อ่านเร็วเหมือนใบประกาศ เด่นและจำง่าย มีปุ่มโทรฉุกเฉินในแถบล่างตลอด</p>
+        <div class="swatches"><span style="background:#FFD21F"></span><span style="background:#111111"></span><span style="background:#FBFAF6"></span><span style="background:#D7261E"></span><span style="background:#1E7F45"></span></div>
+      </div>
+      <div class="phone c">
+        <div class="scroll">
+          <div class="band">
+            <div class="status"><span>10:12</span><span>●●● 5G</span></div>
+            <div class="mast"><h1>ทันไฟ</h1><small>รายงานรอบบ้าน<br/>บางพลี ▾</small></div>
+          </div>
+          <div class="ed"><span>อ. 8 ธ.ค. 2569</span><span>อัปเดต 10:00 น.</span></div>
+          <div class="lead">
+            <span class="lv"><b></b>ระดับ 1 จาก 4 · ต่ำ</span>
+            <h3>ไม่พบไฟในรัศมี 50 กม. รอบบ้าน</h3>
+            <p>ลมพัดควันออกจากพื้นที่ จุดไฟใกล้สุดอยู่ทางเหนือ 105 กม.</p>
+          </div>
+          <div class="nums">
+            <div><small>PM2.5</small><strong class="tabular">16</strong><em>µg/m³ ดี</em></div>
+            <div><small>ใกล้สุด</small><strong class="tabular">105</strong><em>กม.</em></div>
+            <div><small>ทั่วไทย</small><strong class="tabular">784</strong><em>จุด</em></div>
+          </div>
+          <div class="steps">
+            <h4>ทำอะไรตอนนี้</h4>
+            <div class="step"><span>1</span><p>เปิดหน้าต่างได้ตามปกติ คุณภาพอากาศดี</p></div>
+            <div class="step"><span>2</span><p>เช็กอีกครั้งตอนเย็น ทิศลมอาจเปลี่ยน</p></div>
+            <div class="step"><span>3</span><p>ถ้าเห็นควันหรือไฟใกล้บ้าน โทร 199 ทันที</p></div>
+          </div>
+        </div>
+        <nav class="tabbar">
+          <div class="on"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>บ้าน</div>
+          <div><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3z"/><path d="M9 3v15M15 6v15"/></svg>แผนที่</div>
+          <div><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9h10M7 13h10M7 17h6"/></svg>ข่าว</div>
+          <div><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 19V5"/></svg>คู่มือ</div>
+          <div class="sos"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/></svg>โทร 199</div>
+        </nav>
+      </div>
+    </section>
+  </main>
+
+  <header class="page-head" style="margin-top:64px">
+    <h1>ชุดสีทางเลือก 6 แบบ</h1>
+    <p>ใช้กับโครงแนว A ได้ทุกชุด (เปลี่ยนแค่สี) · สีระดับความเสี่ยงเขียว/เหลือง/ส้ม/แดงยังคงไว้เหมือนกันทุกชุด เพื่อให้ความหมายไม่เปลี่ยน</p>
+  </header>
+  <div class="grid" id="palettes" style="grid-template-columns:repeat(auto-fit,minmax(360px,1fr))"></div>
+  <style>
+    .pal-l h2 { font-size: 19px; font-weight: 700; }
+    .pal-l p { font-size: 14px; color: #55524C; margin: 4px 0 10px; line-height: 1.55; min-height: 44px; }
+    .pal-l .sw { display: flex; gap: 6px; margin-bottom: 12px; flex-wrap: wrap; }
+    .pal-l .sw span { font-size: 11px; color: #55524C; display: flex; flex-direction: column; align-items: center; gap: 3px; }
+    .pal-l .sw i { width: 34px; height: 34px; border-radius: 9px; border: 1px solid rgba(0,0,0,.12); display: block; }
+    .mini { width: 340px; border-radius: 34px; border: 8px solid #111; overflow: hidden; margin: 0 auto; font-family: "IBM Plex Sans Thai", sans-serif; padding-bottom: 14px; }
+    .mini .tp { display: flex; justify-content: space-between; align-items: center; padding: 16px 18px 12px; font-weight: 700; font-size: 17px; }
+    .mini .tp span { font-size: 12px; font-weight: 500; padding: 6px 11px; border-radius: 999px; }
+    .mini .hc { margin: 0 14px; border-radius: 24px; padding: 18px; }
+    .mini .ch { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: 999px; }
+    .mini .ch b { width: 7px; height: 7px; border-radius: 50%; }
+    .mini h3 { font-size: 24px; line-height: 1.22; font-weight: 700; margin: 12px 0 6px; }
+    .mini .hc p { font-size: 13.5px; line-height: 1.55; }
+    .mini .bt { margin-top: 14px; height: 46px; border-radius: 14px; display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 15px; }
+    .mini .st { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin: 10px 14px 0; }
+    .mini .st div { border-radius: 16px; padding: 11px; }
+    .mini .st small { font-size: 11px; display: block; }
+    .mini .st strong { font-size: 21px; font-weight: 700; display: block; margin-top: 2px; }
+    .mini .sos { margin: 12px 14px 0; height: 44px; border-radius: 14px; display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: 14px; }
+  </style>
+  <script>
+    (function () {
+      var P = [
+        { n: "1 · ป่าหลังฝน", d: "เขียวสนเข้มคู่พื้นเขียวหม่น ให้ความรู้สึกปลอดภัย สงบ ใกล้ธรรมชาติ ตัดด้วยส้มถ่านไฟเฉพาะจุดสำคัญ",
+          bg: "#EDF1EA", card: "#FFFFFF", ink: "#17261C", mut: "#56655A", pri: "#1F3D2B", onp: "#FFFFFF", acc: "#D9622B", line: "#DCE3D7", topb: "#FFFFFF" },
+        { n: "2 · ฟ้าหม่นหมอกควัน", d: "น้ำเงินเทาแบบท้องฟ้าวันฝุ่น ดูเป็นทางการ น่าเชื่อถือแบบหน่วยงานรัฐ ใช้เหลืองอำพันเป็นสีเน้น",
+          bg: "#EEF1F5", card: "#FFFFFF", ink: "#14213A", mut: "#56627A", pri: "#23395B", onp: "#FFFFFF", acc: "#E59A2F", line: "#DCE2EA", topb: "#FFFFFF" },
+        { n: "3 · ดินเผา", d: "โทนอิฐกับทราย อบอุ่น เป็นเอกลักษณ์ไทยๆ ไม่เหมือนแอปทั่วไป ปุ่มหลักสีอิฐ ตัวหนังสือน้ำตาลเข้ม",
+          bg: "#F6EFE6", card: "#FFFBF6", ink: "#2A1F1A", mut: "#6E5E52", pri: "#A9422A", onp: "#FFFFFF", acc: "#6B7A3A", line: "#EADFD1", topb: "#FFFBF6" },
+        { n: "4 · ขาวดำ + สีสัญญาณสีเดียว", d: "เกือบทั้งหน้าเป็นขาว-เทา-ดำ ใช้ส้มแดงสีเดียวเฉพาะสิ่งที่ต้องทำ ดูสะอาด เรียบที่สุด สีความเสี่ยงจึงเด่นมาก",
+          bg: "#F4F4F2", card: "#FFFFFF", ink: "#111111", mut: "#5C5C5C", pri: "#111111", onp: "#FFFFFF", acc: "#FF4F1F", line: "#E4E4E1", topb: "#FFFFFF" },
+        { n: "5 · กลางคืนน้ำเงินเข้ม", d: "โหมดมืดที่ไม่ดำสนิท น้ำเงินกรมท่าคู่ปะการัง อ่านง่ายตอนกลางคืน ใช้เป็นโหมดมืดของชุดไหนก็ได้",
+          bg: "#0B1730", card: "#13244A", ink: "#EEF2FA", mut: "#A5B1C8", pri: "#FF6B4A", onp: "#1B0A05", acc: "#5FD3A8", line: "#223563", topb: "#13244A" },
+        { n: "6 · ตามสี AQI ที่คนไทยคุ้น", d: "หน้าตาเป็นกลาง (เทาฟ้า) แล้วให้สีของการ์ดเปลี่ยนตามระดับ AQI ฟ้า-เขียว-เหลือง-ส้ม-แดง แบบแอป Air4Thai ที่คนไทยคุ้นตา",
+          bg: "#F2F6F8", card: "#E4F6EA", ink: "#10241A", mut: "#4E6357", pri: "#155E3A", onp: "#FFFFFF", acc: "#2E9E5B", line: "#D5E4DB", topb: "#FFFFFF", aqi: true }
+      ];
+      var root = document.getElementById("palettes");
+      P.forEach(function (p) {
+        var dark = p.n.indexOf("5") === 0;
+        var chipBg = dark ? "#163B30" : "#E3F4EA", chipInk = dark ? "#7FE0B5" : "#145A35", dot = dark ? "#5FD3A8" : "#1F8A52";
+        var statBg = p.aqi ? "#FFFFFF" : p.card;
+        var sw = [["พื้น", p.bg], ["การ์ด", p.card], ["ตัวอักษร", p.ink], ["ปุ่มหลัก", p.pri], ["สีเน้น", p.acc]];
+        if (p.aqi) sw = [["ดีมาก", "#3BCCFF"], ["ดี", "#92D050"], ["ปานกลาง", "#FFE14D"], ["เริ่มมีผล", "#FFA200"], ["มีผล", "#F04646"]];
+        var s = document.createElement("section");
+        s.innerHTML =
+          '<div class="pal-l"><h2>' + p.n + '</h2><p>' + p.d + '</p><div class="sw">' +
+          sw.map(function (x) { return '<span><i style="background:' + x[1] + '"></i>' + x[0] + '</span>'; }).join("") + '</div></div>' +
+          '<div class="mini" style="background:' + p.bg + ';color:' + p.ink + '">' +
+            '<div class="tp">ทันไฟ<span style="background:' + p.topb + ';border:1px solid ' + p.line + ';color:' + p.ink + '">บางพลี</span></div>' +
+            '<div class="hc" style="background:' + p.card + ';border:1px solid ' + (p.aqi ? "#BFE3CB" : p.line) + '">' +
+              '<span class="ch" style="background:' + (p.aqi ? "#92D050" : chipBg) + ';color:' + (p.aqi ? "#1E3A0C" : chipInk) + '"><b style="background:' + (p.aqi ? "#1E3A0C" : dot) + '"></b>' + (p.aqi ? "AQI 42 · ดี" : "ความเสี่ยงต่ำ") + '</span>' +
+              '<h3>ยังไม่พบไฟ<br>ในรัศมี 50 กม.</h3>' +
+              '<p style="color:' + p.mut + '">ลมพัดไปทางตะวันออกเฉียงเหนือ ควันไม่น่าจะมาถึงบ้านคุณวันนี้</p>' +
+              '<div class="bt" style="background:' + p.pri + ';color:' + p.onp + '">ดูวิธีรับมือ 1-2-3</div>' +
+            '</div>' +
+            '<div class="st">' +
+              ['PM2.5|16', 'ใกล้สุด|105', 'ทั่วไทย|784'].map(function (t, i) { var a = t.split("|"); return '<div style="background:' + statBg + ';border:1px solid ' + p.line + '"><small style="color:' + p.mut + '">' + a[0] + '</small><strong style="color:' + (i === 2 ? p.acc : p.ink) + '">' + a[1] + '</strong></div>'; }).join("") +
+            '</div>' +
+            '<div class="sos" style="background:' + (dark ? "#3A1513" : "#FFFFFF") + ';border:1.5px solid #D7261E;color:' + (dark ? "#FF8A80" : "#B4231B") + '">โทรฉุกเฉิน 199 · 1669</div>' +
+          '</div>';
+        root.appendChild(s);
+      });
+    })();
+  </script>
+
+  <header class="page-head" style="margin-top:64px">
+    <h1>ไอเดียเพิ่มเติม 8 อย่าง</h1>
+    <p>ใช้ได้กับทุกแนวและทุกชุดสี · ป้ายมุมขวาบอกความยากในการทำ และชิ้นส่วน shadcn/ui ที่ใช้ (✓ = มีในโปรเจกต์แล้ว)</p>
+  </header>
+  <style>
+    .ideas { max-width: 1240px; margin: 0 auto; display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 20px; }
+    .idea { background: #fff; border-radius: 22px; border: 1px solid #DDD9D0; overflow: hidden; display: flex; flex-direction: column; }
+    .idea .vis { height: 270px; background: #F3F1EC; display: flex; align-items: center; justify-content: center; padding: 16px; position: relative; overflow: hidden; }
+    .idea .txt { padding: 16px 18px 18px; }
+    .idea .meta { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .idea .num { font-size: 12px; font-weight: 700; color: #8A867D; }
+    .idea .lv { font-size: 11px; font-weight: 600; padding: 3px 9px; border-radius: 999px; }
+    .lv.e { background: #E3F4EA; color: #145A35; } .lv.m { background: #FFF1D6; color: #7A4A00; } .lv.h { background: #FDE2E0; color: #8E1F17; }
+    .idea h3 { font-size: 17px; font-weight: 700; margin: 6px 0 4px; }
+    .idea p { font-size: 13.5px; color: #55524C; line-height: 1.55; }
+    .idea .kit { margin-top: 10px; display: flex; flex-wrap: wrap; gap: 5px; }
+    .idea .kit span { font-size: 11px; font-family: ui-monospace, monospace; background: #F1EFEA; color: #3F3C36; padding: 2px 7px; border-radius: 6px; }
+    .fs { font-family: "IBM Plex Sans Thai", sans-serif; }
+  </style>
+  <div class="ideas">
+
+    <article class="idea">
+      <div class="vis">
+        <div class="fs" style="width:210px;height:210px;border-radius:22px;background:#1F6B45;color:#fff;padding:18px;display:flex;flex-direction:column;justify-content:space-between">
+          <div style="display:flex;justify-content:space-between;font-size:11px;font-weight:600;opacity:.85"><span>ทันไฟ</span><span>อ. 8 ธ.ค. · 10:00</span></div>
+          <div><div style="font-size:12px;opacity:.85">บางพลี</div><div style="font-size:26px;font-weight:700;line-height:1.15">ความเสี่ยงต่ำ</div><div style="font-size:12px;margin-top:4px;opacity:.9">ไม่พบไฟในรัศมี 50 กม.</div></div>
+          <div style="display:flex;gap:14px;font-size:11px"><div><b style="font-size:18px;display:block">16</b>PM2.5</div><div><b style="font-size:18px;display:block">105</b>กม. ไฟใกล้สุด</div></div>
+        </div>
+        <div class="fs" style="position:absolute;bottom:16px;right:16px;background:#06C755;color:#fff;font-size:12px;font-weight:600;padding:7px 12px;border-radius:999px">แชร์ไป LINE</div>
+      </div>
+      <div class="txt"><div class="meta"><span class="num">ไอเดีย 1</span><span class="lv e">ง่าย</span></div>
+        <h3>การ์ดสถานะไว้แชร์ให้ครอบครัว</h3>
+        <p>กดปุ่มเดียวได้รูปสี่เหลี่ยมสรุปสถานะรอบบ้าน ส่งเข้ากลุ่ม LINE ครอบครัวได้เลย ช่วยให้คนรู้จักเว็บผ่านการบอกต่อ ไม่เก็บข้อมูลส่วนตัว</p>
+        <div class="kit"><span>Web Share API</span><span>Dialog ✓</span></div></div>
+    </article>
+
+    <article class="idea">
+      <div class="vis" style="flex-direction:column;align-items:stretch;background:#fff">
+        <div class="fs" style="display:flex;justify-content:space-between;align-items:baseline"><b style="font-size:14px">PM2.5 รอบบ้าน 24 ชม.</b><span style="font-size:11px;color:#6B6E73">µg/m³</span></div>
+        <svg id="pmChart" viewBox="0 0 260 170" style="width:100%;height:190px;margin-top:6px"></svg>
+        <div class="fs" style="display:flex;gap:10px;font-size:10.5px;color:#55524C"><span><i style="display:inline-block;width:8px;height:8px;background:#5BB974;border-radius:2px"></i> ดี</span><span><i style="display:inline-block;width:8px;height:8px;background:#F2C230;border-radius:2px"></i> ปานกลาง</span><span><i style="display:inline-block;width:8px;height:8px;background:#F08A24;border-radius:2px"></i> เริ่มมีผล</span></div>
+      </div>
+      <div class="txt"><div class="meta"><span class="num">ไอเดีย 2</span><span class="lv m">กลาง</span></div>
+        <h3>กราฟฝุ่นย้อนหลัง 24 ชม.</h3>
+        <p>แท่งสีตามระดับ มีเส้นเกณฑ์มาตรฐาน 37.5 ให้เห็นว่าฝุ่นกำลังขึ้นหรือลง ช่วยตัดสินใจว่าออกไปข้างนอกตอนไหนดี</p>
+        <div class="kit"><span>shadcn Chart</span><span>Recharts</span></div></div>
+    </article>
+
+    <article class="idea">
+      <div class="vis" style="background:#111620;flex-direction:column;align-items:stretch;padding:0">
+        <svg id="tlMap" viewBox="0 0 320 200" style="width:100%;height:200px"></svg>
+        <div class="fs" style="padding:10px 14px 12px;color:#ECEFF3;display:flex;align-items:center;gap:10px;background:#151A22">
+          <span style="width:32px;height:32px;border-radius:50%;background:#FF8A3D;display:grid;place-items:center;flex:none"><svg width="12" height="12" viewBox="0 0 24 24" fill="#1A0E04"><path d="M6 4l14 8-14 8z"/></svg></span>
+          <div style="flex:1"><div style="height:4px;background:#2A3240;border-radius:2px;position:relative"><div style="position:absolute;left:0;top:0;bottom:0;width:62%;background:#FF8A3D;border-radius:2px"></div><div style="position:absolute;left:62%;top:-5px;width:14px;height:14px;border-radius:50%;background:#fff;margin-left:-7px"></div></div>
+          <div style="display:flex;justify-content:space-between;font-size:10px;color:#8D96A3;margin-top:5px"><span>24 ชม. ก่อน</span><span style="color:#fff">03:00 น.</span><span>ตอนนี้</span></div></div>
+        </div>
+      </div>
+      <div class="txt"><div class="meta"><span class="num">ไอเดีย 3</span><span class="lv h">ยาก</span></div>
+        <h3>เล่นย้อนดูจุดไฟเป็นภาพเคลื่อนไหว</h3>
+        <p>เลื่อนแถบเวลาหรือกดเล่น เห็นจุดไฟเกิดขึ้นทีละรอบดาวเทียม เข้าใจทิศทางการลามได้ดีกว่าดูจุดนิ่งๆ</p>
+        <div class="kit"><span>Slider</span><span>Leaflet ✓</span></div></div>
+    </article>
+
+    <article class="idea">
+      <div class="vis">
+        <div class="fs" style="width:100%;max-width:270px;background:#fff;border-radius:16px;border:1px solid #DDD9D0;overflow:hidden;font-size:13px">
+          <div style="display:flex;align-items:center;gap:8px;padding:11px 12px;border-bottom:1px solid #EEE"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#6B6E73" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span style="color:#16181B">แม่ร</span><span style="width:1.5px;height:15px;background:#16181B"></span></div>
+          <div style="padding:6px">
+            <div style="display:flex;gap:8px;align-items:center;padding:8px;border-radius:9px;background:#F1F4FF;color:#2F3A9E;font-weight:600"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>ใช้ตำแหน่งตอนนี้ (GPS)</div>
+            <div style="font-size:11px;color:#8A867D;padding:8px 8px 4px">ผลการค้นหา</div>
+            <div style="padding:7px 8px;display:flex;justify-content:space-between"><span><b>แม่ริ</b>ม · เชียงใหม่</span><span style="color:#8A867D;font-size:11px">50180</span></div>
+            <div style="padding:7px 8px;display:flex;justify-content:space-between"><span><b>แม่ร</b>ะมาด · ตาก</span><span style="color:#8A867D;font-size:11px">63140</span></div>
+            <div style="font-size:11px;color:#8A867D;padding:8px 8px 4px">ล่าสุด</div>
+            <div style="padding:7px 8px;color:#55524C">บางพลี · สมุทรปราการ</div>
+          </div>
+        </div>
+      </div>
+      <div class="txt"><div class="meta"><span class="num">ไอเดีย 4</span><span class="lv e">ง่าย</span></div>
+        <h3>ค้นหาอำเภอแบบพิมพ์แล้วขึ้นทันที</h3>
+        <p>พิมพ์ไม่กี่ตัวก็เจอ ไฮไลต์ตัวที่ตรง แสดงจังหวัดกับรหัสไปรษณีย์ จำที่ค้นล่าสุดไว้ในเครื่อง ปุ่ม GPS อยู่บนสุด</p>
+        <div class="kit"><span>Command ✓</span><span>Drawer ✓</span></div></div>
+    </article>
+
+    <article class="idea">
+      <div class="vis" style="background:#FFF4F2">
+        <div class="fs" style="width:100%;max-width:270px;background:#B42318;color:#fff;border-radius:20px;padding:16px">
+          <div style="display:inline-flex;gap:6px;align-items:center;background:rgba(255,255,255,.16);font-size:11px;font-weight:600;padding:4px 10px;border-radius:999px">ระดับ 3 จาก 4 · สูง</div>
+          <div style="font-size:19px;font-weight:700;line-height:1.25;margin:10px 0 10px">พบไฟ 3 จุดในรัศมี 20 กม. ลมพัดควันมาทางบ้าน</div>
+          <div style="background:#fff;color:#2A1210;border-radius:12px;padding:6px 10px;font-size:12.5px">
+            <div style="padding:5px 0;display:flex;gap:8px;align-items:center"><span style="width:16px;height:16px;border-radius:4px;background:#B42318;display:grid;place-items:center"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3"><path d="m5 12 5 5 9-10"/></svg></span><s style="color:#8A6F6B">ปิดประตูหน้าต่าง</s></div>
+            <div style="padding:5px 0;display:flex;gap:8px;align-items:center;border-top:1px solid #F3E3E1"><span style="width:16px;height:16px;border-radius:4px;border:2px solid #B42318"></span>เตรียมหน้ากาก N95</div>
+            <div style="padding:5px 0;display:flex;gap:8px;align-items:center;border-top:1px solid #F3E3E1"><span style="width:16px;height:16px;border-radius:4px;border:2px solid #B42318"></span>เปิดเครื่องฟอกอากาศ</div>
+          </div>
+          <div style="margin-top:10px;background:#fff;color:#B42318;text-align:center;font-weight:700;padding:9px;border-radius:12px;font-size:14px">โทร 199</div>
+        </div>
+      </div>
+      <div class="txt"><div class="meta"><span class="num">ไอเดีย 5</span><span class="lv m">กลาง</span></div>
+        <h3>หน้าแรกเปลี่ยนเป็นโหมดเตือนภัย</h3>
+        <p>เมื่อความเสี่ยงสูง การ์ดบนสุดเปลี่ยนเป็นสีแดงพร้อมเช็กลิสต์ให้ติ๊กทีละข้อ และปุ่มโทรใหญ่ เวลาตกใจจะได้ไม่ต้องหาว่าต้องทำอะไร</p>
+        <div class="kit"><span>Checkbox</span><span>Alert ✓</span></div></div>
+    </article>
+
+    <article class="idea">
+      <div class="vis" style="flex-direction:column;gap:12px">
+        <div class="fs" style="display:flex;gap:6px;background:#fff;border:1px solid #DDD9D0;border-radius:999px;padding:4px;white-space:nowrap">
+          <span style="padding:6px 12px;border-radius:999px;font-size:12px">ก ปกติ</span><span style="padding:6px 14px;border-radius:999px;font-size:15px;background:#16181B;color:#fff;font-weight:600">ก ใหญ่</span><span style="padding:6px 14px;border-radius:999px;font-size:18px">ก ใหญ่มาก</span>
+        </div>
+        <div class="fs" style="width:100%;max-width:270px;background:#fff;border:1px solid #DDD9D0;border-radius:18px;padding:14px">
+          <div style="font-size:22px;font-weight:700;line-height:1.3">ความเสี่ยงต่ำ</div>
+          <div style="font-size:17px;line-height:1.55;color:#3A3D42;margin-top:4px">ยังไม่พบไฟใกล้บ้าน</div>
+          <div style="margin-top:10px;display:inline-flex;align-items:center;gap:7px;border:1.5px solid #16181B;border-radius:12px;padding:7px 12px;font-size:15px;font-weight:600"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 6a9 9 0 0 1 0 12"/></svg>อ่านออกเสียง</div>
+        </div>
+      </div>
+      <div class="txt"><div class="meta"><span class="num">ไอเดีย 6</span><span class="lv e">ง่าย</span></div>
+        <h3>โหมดตัวหนังสือใหญ่และอ่านออกเสียง</h3>
+        <p>สำหรับผู้สูงอายุในพื้นที่เสี่ยง ปรับขนาดตัวหนังสือได้ 3 ระดับ และกดฟังสรุปสถานะเป็นเสียงภาษาไทยจากเบราว์เซอร์ ไม่ต้องใช้เซิร์ฟเวอร์เพิ่ม</p>
+        <div class="kit"><span>ToggleGroup</span><span>speechSynthesis</span></div></div>
+    </article>
+
+    <article class="idea">
+      <div class="vis" style="flex-direction:column;gap:10px;align-items:stretch">
+        <div class="fs" style="background:#FFF1D6;color:#7A4A00;border-radius:12px;padding:9px 12px;font-size:12.5px;display:flex;gap:8px;align-items:center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 8.5a15 15 0 0 1 20 0M5 12a10 10 0 0 1 14 0M8.5 15.5a5 5 0 0 1 7 0"/><path d="M3 3l18 18"/></svg><span>ออฟไลน์ · แสดงข้อมูลเมื่อ 2 ชม. ที่แล้ว</span></div>
+        <div style="background:#fff;border:1px solid #DDD9D0;border-radius:18px;padding:16px">
+          <div class="sk" style="width:90px;height:18px;border-radius:999px"></div>
+          <div class="sk" style="width:85%;height:22px;margin-top:14px"></div>
+          <div class="sk" style="width:60%;height:22px;margin-top:8px"></div>
+          <div class="sk" style="width:100%;height:12px;margin-top:14px"></div>
+          <div class="sk" style="width:92%;height:12px;margin-top:6px"></div>
+          <div class="sk" style="width:100%;height:40px;margin-top:14px;border-radius:12px"></div>
+        </div>
+      </div>
+      <div class="txt"><div class="meta"><span class="num">ไอเดีย 7</span><span class="lv e">ง่าย</span></div>
+        <h3>โหลดแบบโครงร่าง และบอกเมื่อข้อมูลเก่า</h3>
+        <p>ระหว่างรอข้อมูลแสดงโครงการ์ดแทนวงหมุน หน้าจอไม่กระตุก และถ้าเน็ตหลุดหรือข้อมูลเก่า บอกตรงๆ ว่าเป็นข้อมูลเมื่อไหร่</p>
+        <div class="kit"><span>Skeleton ✓</span><span>Service worker</span></div></div>
+    </article>
+
+    <article class="idea">
+      <div class="vis" style="background:#1B2333;flex-direction:column;gap:8px">
+        <div class="fs" style="color:#fff;font-size:44px;font-weight:600;line-height:1">07:00</div>
+        <div class="fs" style="color:#B9C2D3;font-size:12px;margin-bottom:6px">อังคาร 8 ธันวาคม</div>
+        <div class="fs" style="width:100%;max-width:270px;background:rgba(255,255,255,.92);border-radius:18px;padding:11px 13px;font-size:12.5px;color:#16181B">
+          <div style="display:flex;justify-content:space-between;font-size:11px;color:#6B6E73"><span style="font-weight:600;color:#16181B">ทันไฟ</span><span>ตอนนี้</span></div>
+          <div style="font-weight:600;margin-top:3px">สรุปเช้านี้ · บางพลี</div>
+          <div style="color:#3A3D42;line-height:1.45">ฝุ่นปานกลาง 42 µg/m³ ช่วงบ่ายลมอาจพัดควันมาทางบ้าน ควรเตรียมหน้ากาก</div>
+        </div>
+      </div>
+      <div class="txt"><div class="meta"><span class="num">ไอเดีย 8</span><span class="lv h">ยาก</span></div>
+        <h3>ติดตั้งเป็นแอป และสรุปทุกเช้า</h3>
+        <p>เพิ่มไอคอนลงหน้าจอมือถือได้ และรับแจ้งเตือนสรุปวันละครั้ง ผูกแค่รหัสอำเภอ ไม่ต้องสมัครสมาชิก ต้องเพิ่มระบบส่งแจ้งเตือนฝั่งเซิร์ฟเวอร์</p>
+        <div class="kit"><span>PWA manifest</span><span>Web Push</span></div></div>
+    </article>
+  </div>
+  <style>
+    .sk { background: #ECE9E2; border-radius: 6px; animation: skp 1.4s ease-in-out infinite; }
+    @keyframes skp { 50% { opacity: .55; } }
+    @media (prefers-reduced-motion: reduce) { .sk { animation: none; } }
+  </style>
+  <script>
+    (function () {
+      var ns = "http://www.w3.org/2000/svg";
+      function mk(svg, n, a) { var e = document.createElementNS(ns, n); for (var k in a) e.setAttribute(k, a[k]); svg.appendChild(e); return e; }
+      var c = document.getElementById("pmChart");
+      var v = [14,13,12,12,13,15,18,24,31,36,41,44,42,38,33,29,26,24,22,20,19,17,16,16];
+      var max = 60, h = 150, w = 260, bw = w / v.length;
+      function col(x) { return x <= 25 ? "#5BB974" : x <= 37.5 ? "#F2C230" : "#F08A24"; }
+      v.forEach(function (x, i) { var bh = x / max * h; mk(c, "rect", { x: i * bw + 1.5, y: h - bh, width: bw - 3, height: bh, rx: 2.5, fill: col(x) }); });
+      var ty = h - 37.5 / max * h;
+      mk(c, "line", { x1: 0, y1: ty, x2: w, y2: ty, stroke: "#B42318", "stroke-width": 1.2, "stroke-dasharray": "4 3" });
+      var t = mk(c, "text", { x: 2, y: ty - 4, "font-size": 9, fill: "#B42318", "font-family": "IBM Plex Sans Thai" }); t.textContent = "เกณฑ์ 37.5";
+      [["-24 ชม.", 0], ["-12", w / 2 - 8], ["ตอนนี้", w - 26]].forEach(function (p) { var l = mk(c, "text", { x: p[1], y: h + 14, "font-size": 9, fill: "#8A867D", "font-family": "IBM Plex Sans Thai" }); l.textContent = p[0]; });
+
+      var m = document.getElementById("tlMap");
+      mk(m, "path", { d: "M110 10 C150 5 200 25 210 60 C225 90 240 110 230 135 C220 155 190 158 175 170 C165 185 160 195 155 200 L120 200 C125 180 125 165 115 150 C95 130 75 120 80 95 C70 70 70 45 85 28 C92 18 100 12 110 10 Z", fill: "#161D28", stroke: "#2A3442", "stroke-width": 1.2 });
+      var s = 11; function r() { s = (s * 9301 + 49297) % 233280; return s / 233280; }
+      [[120, 55, 28, 26, 0.25], [185, 80, 30, 22, 0.5], [150, 110, 18, 8, 0.15]].forEach(function (cl) { for (var i = 0; i < cl[3]; i++) { var a = r() * 6.28, rr = Math.sqrt(r()) * cl[2]; var fresh = r() < cl[4]; mk(m, "circle", { cx: cl[0] + Math.cos(a) * rr, cy: cl[1] + Math.sin(a) * rr, r: fresh ? 3.4 : 2.4, fill: fresh ? "#E5484D" : "#F5A524", opacity: fresh ? 1 : 0.35 }); } });
+      var lbl = mk(m, "text", { x: 12, y: 22, "font-size": 11, fill: "#ECEFF3", "font-family": "IBM Plex Sans Thai", "font-weight": 600 }); lbl.textContent = "รอบดาวเทียม 03:00 น.";
+    })();
+  </script>
+
+  <p class="note">ทั้ง 3 แนวใช้โครงเดิมที่ทำไว้: หน้าแรกบอกความเสี่ยงรอบบ้านก่อน, แถบเมนูล่าง 4 ปุ่ม, ปุ่มโทรฉุกเฉินเข้าถึงได้ตลอด และป้าย "สรุปโดย AI" บนข่าว · ตัวหนังสือทุกแนวรองรับภาษาไทยจาก Google Fonts (IBM Plex Sans Thai / Anuphan / Chakra Petch + Sarabun)</p>
+
+<script>
+  (function () {
+    var svg = document.getElementById("mapB");
+    var ns = "http://www.w3.org/2000/svg";
+    function el(name, attrs) { var e = document.createElementNS(ns, name); for (var k in attrs) e.setAttribute(k, attrs[k]); svg.appendChild(e); return e; }
+    for (var x = 0; x <= 355; x += 32) el("line", { x1: x, y1: 0, x2: x, y2: 470, stroke: "#18202B", "stroke-width": 1 });
+    for (var y = 0; y <= 470; y += 32) el("line", { x1: 0, y1: y, x2: 355, y2: y, stroke: "#18202B", "stroke-width": 1 });
+    el("path", { d: "M120 40 C170 30 230 60 250 110 C275 150 300 170 290 215 C280 250 240 255 215 270 C200 300 205 330 185 360 C175 390 160 420 150 470 L120 470 C130 420 140 380 130 340 C110 300 80 280 85 230 C70 190 60 150 80 110 C90 75 100 50 120 40 Z", fill: "#161D28", stroke: "#2A3442", "stroke-width": 1.2 });
+    var seed = 7; function rnd() { seed = (seed * 9301 + 49297) % 233280; return seed / 233280; }
+    var clusters = [[130, 95, 40, 34], [215, 130, 45, 30], [170, 170, 30, 12], [240, 215, 28, 10], [110, 210, 25, 8]];
+    clusters.forEach(function (c) { for (var i = 0; i < c[3]; i++) { var a = rnd() * 6.28, r = Math.sqrt(rnd()) * c[2]; var hot = rnd() < 0.35; el("circle", { cx: c[0] + Math.cos(a) * r, cy: c[1] + Math.sin(a) * r, r: hot ? 3.4 : 2.6, fill: hot ? "#E5484D" : "#F5A524", opacity: hot ? 0.95 : 0.8 }); } });
+    var hx = 168, hy = 270;
+    el("circle", { cx: hx, cy: hy, r: 52, fill: "rgba(255,138,61,0.07)", stroke: "#FF8A3D", "stroke-width": 1.2, "stroke-dasharray": "4 4" });
+    el("circle", { cx: hx, cy: hy, r: 9, fill: "#FF8A3D", stroke: "#0C0F14", "stroke-width": 3 });
+    el("path", { d: "M" + (hx + 14) + " " + (hy - 14) + " l26 -26 m-10 0 h10 v10", fill: "none", stroke: "#8FD3FF", "stroke-width": 2, "stroke-linecap": "round", "stroke-linejoin": "round" });
+  })();
+</script>
+</body>
+</html>

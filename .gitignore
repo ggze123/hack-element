@@ -11,10 +11,9 @@ next-env.d.ts
 .env.local
 .env*.local
 
-# Local-only brainstorm & EGM review reports
-concepts_brief.md
-design_draft.md
-*_report.md
+# Local-only brainstorm drafts & EGM review reports
+notes/
 
 # Local agent skill runtime artifacts
 .impeccable/
+.superpowers/
