@@ -11,8 +11,18 @@ export const CORPORATE_BRAND_GUARD_REGEX =
 const UNSAFE_SAFETY_CLAIM_REGEX =
   /(?<!ห้าม(?:ถือ|คิด)?ว่า)(?:ปลอดภัย\s*100%|ถือว่าปลอดภัย)/i;
 
-const DEFAULT_GEMINI_MODEL = "gemini-4-hydrogen";
-const FALLBACK_GEMINI_MODELS = ["gemini-4-hydrogen", "gemini-3.5-flash-lite"] as const;
+// flash-lite first: gemini-4-hydrogen's free tier is only 20 requests/day and
+// is usually exhausted, so trying it first just adds a wasted call per request.
+const DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite";
+const FALLBACK_GEMINI_MODELS = ["gemini-3.5-flash-lite", "gemini-4-hydrogen"] as const;
+// After a 429 (quota exhausted) skip that model for a while instead of
+// spending a request on it every time.
+const QUOTA_COOLDOWN_MS = 30 * 60 * 1000;
+const modelCooldownUntilMs = new Map<string, number>();
+
+export function clearGeminiModelCooldowns(): void {
+  modelCooldownUntilMs.clear();
+}
 const DEFAULT_GEMINI_TIMEOUT_MS = 12000;
 const MAX_GEMINI_CANDIDATES = 8;
 const GEMINI_INTERACTIONS_ENDPOINT = "https://generativelanguage.googleapis.com/v1/interactions";
@@ -262,9 +272,15 @@ export async function enrichNewsCandidatesWithGemini(params: {
   }
 
   const requestedModel = model.trim() || DEFAULT_GEMINI_MODEL;
-  const candidateModels = [requestedModel, ...FALLBACK_GEMINI_MODELS].filter(
+  const allModels = [requestedModel, ...FALLBACK_GEMINI_MODELS].filter(
     (m, i, arr) => arr.indexOf(m) === i
   );
+  const cooldownNowMs = Date.now();
+  const readyModels = allModels.filter(
+    (m) => (modelCooldownUntilMs.get(m) ?? 0) <= cooldownNowMs
+  );
+  // If every model is cooling down, still try them all rather than giving up.
+  const candidateModels = readyModels.length > 0 ? readyModels : allModels;
   const batch = candidates.slice(0, MAX_GEMINI_CANDIDATES);
   const overflow = candidates.slice(MAX_GEMINI_CANDIDATES);
   const overallStartedAtMs = Date.now();
@@ -328,6 +344,9 @@ export async function enrichNewsCandidatesWithGemini(params: {
           errorCode: `GEMINI_HTTP_${res.status}`,
           errorDetail: errorBody || res.statusText,
         });
+        if (res.status === 429) {
+          modelCooldownUntilMs.set(activeModel, Date.now() + QUOTA_COOLDOWN_MS);
+        }
         if ((res.status === 429 || res.status === 503) && hasFallbackRemaining) {
           continue;
         }

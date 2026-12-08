@@ -5,6 +5,7 @@ import { extractIncidentFromText } from "@/lib/extractor/extractIncident";
 import { getGeoIndex } from "@/lib/geo";
 import {
   CORPORATE_BRAND_GUARD_REGEX,
+  clearGeminiModelCooldowns,
   decodeXmlEntities,
   enrichNewsCandidatesWithGemini,
   formatThaiDateAndYear,
@@ -18,14 +19,20 @@ export interface NewsApiResponse {
   readonly newsOk: boolean;
   readonly fetchedAtIso: string;
   readonly items: readonly NewsItem[];
-  readonly aiMode?: "gemini" | "rss_only";
+  /**
+   * gemini: fresh AI summaries. gemini_cached: Gemini failed this time, so
+   * items reuse earlier AI summaries where available. rss_only: no AI at all.
+   */
+  readonly aiMode?: "gemini" | "gemini_cached" | "rss_only";
   readonly errorCode?: string;
 }
 
 const NEWS_FETCH_TIMEOUT_MS = 5000;
 const MAX_ITEMS_PER_FEED = 6;
 const LIVE_NEWS_CACHE_TTL_MS = 10 * 60 * 1000;
-const AI_FALLBACK_CACHE_TTL_MS = 30 * 1000;
+const AI_FALLBACK_CACHE_TTL_MS = 2 * 60 * 1000;
+const LAST_GOOD_AI_MAX_AGE_MS = 24 * 60 * 60 * 1000;
+const LAST_GOOD_AI_MAX_ENTRIES = 120;
 
 const RELEVANT_TOPIC_REGEX =
   /ไฟไหม้|เพลิงไหม้|อัคคีภัย|ไฟป่า|ก๊าซรั่ว|สารเคมี|ดับเพลิง|หมอกควัน|ค่าฝุ่น|pm\s*2\.?5|คุณภาพอากาศ/i;
@@ -57,8 +64,42 @@ let cachedLiveNews: {
   payload: NewsApiResponse;
 } | null = null;
 
+// Last successful AI-enriched item per article URL, so a Gemini outage
+// (503 high demand / 429 quota) does not drop the page back to generic text.
+const lastGoodAiItemsByUrl = new Map<string, { item: NewsItem; storedAtMs: number }>();
+
 export function clearLiveNewsCache(): void {
   cachedLiveNews = null;
+  lastGoodAiItemsByUrl.clear();
+  clearGeminiModelCooldowns();
+}
+
+/** Drops only the short-lived response cache; keeps last-good AI items and cooldowns. */
+export function clearLiveNewsCacheForTests(): void {
+  cachedLiveNews = null;
+}
+
+function rememberAiItems(items: readonly NewsItem[], nowMs: number): void {
+  for (const item of items) {
+    if (item.aiEnriched && item.sourceUrl) {
+      lastGoodAiItemsByUrl.delete(item.sourceUrl);
+      lastGoodAiItemsByUrl.set(item.sourceUrl, { item, storedAtMs: nowMs });
+    }
+  }
+  for (const [url, entry] of lastGoodAiItemsByUrl) {
+    if (
+      lastGoodAiItemsByUrl.size > LAST_GOOD_AI_MAX_ENTRIES ||
+      nowMs - entry.storedAtMs > LAST_GOOD_AI_MAX_AGE_MS
+    ) {
+      lastGoodAiItemsByUrl.delete(url);
+    }
+  }
+}
+
+function recallAiItem(url: string, nowMs: number): NewsItem | null {
+  const entry = lastGoodAiItemsByUrl.get(url);
+  if (!entry || nowMs - entry.storedAtMs > LAST_GOOD_AI_MAX_AGE_MS) return null;
+  return entry.item;
 }
 
 function readTagValue(block: string, tag: string): string {
@@ -325,9 +366,25 @@ export async function fetchLiveFireNewsServer(options?: {
     model: process.env.GEMINI_MODEL,
   });
 
+  let resultItems: NewsItem[] = enriched.items;
+  let usedCachedAi = false;
+  if (enriched.aiUsed) {
+    rememberAiItems(enriched.items, nowMs);
+  } else if (modeKey === "gemini") {
+    // Gemini failed: reuse an earlier AI summary of the same article if we have one.
+    resultItems = dedupedCandidates.flatMap((cand) => {
+      const cached = recallAiItem(cand.safeUrl, nowMs);
+      if (cached) {
+        usedCachedAi = true;
+        return [cached];
+      }
+      return cand.fallbackItem ? [cand.fallbackItem] : [];
+    });
+  }
+
   const deduped: NewsItem[] = [];
   const seen = new Set<string>();
-  for (const item of enriched.items.sort((a, b) => b.sortTimestampMs - a.sortTimestampMs)) {
+  for (const item of resultItems.sort((a, b) => b.sortTimestampMs - a.sortTimestampMs)) {
     const key = item.titleTh.toLowerCase();
     if (seen.has(key)) continue;
     seen.add(key);
@@ -338,7 +395,7 @@ export async function fetchLiveFireNewsServer(options?: {
     newsOk: true,
     fetchedAtIso,
     items: deduped,
-    aiMode: enriched.aiUsed ? "gemini" : "rss_only",
+    aiMode: enriched.aiUsed ? "gemini" : usedCachedAi ? "gemini_cached" : "rss_only",
   };
 
   const ttlMs =

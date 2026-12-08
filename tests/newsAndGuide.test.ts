@@ -330,7 +330,7 @@ describe("RSS sanitizer & /api/news route", () => {
     expect(geminiApiKeyHeader).toBe("test-gemini-secret-key");
     expect(geminiApiRevisionHeader).toBe("2026-05-20");
     expect(geminiRequestBody).not.toBeNull();
-    expect(geminiRequestBody?.["model"]).toBe("gemini-4-hydrogen");
+    expect(geminiRequestBody?.["model"]).toBe("gemini-3.5-flash-lite");
     expect(geminiRequestBody?.["store"]).toBe(false);
     expect(
       (geminiRequestBody?.["generation_config"] as { thinking_level?: string } | undefined)
@@ -485,7 +485,7 @@ describe("RSS sanitizer & /api/news route", () => {
     ).toBe(false);
   });
 
-  it("fails over automatically to gemini-3.5-flash-lite when gemini-4-hydrogen returns HTTP 503", async () => {
+  it("fails over automatically to gemini-4-hydrogen when gemini-3.5-flash-lite returns HTTP 503", async () => {
     process.env.GEMINI_API_KEY = "test-gemini-secret-key";
     const cleanRssXml = `<rss><channel><item><title>ไฟไหม้โกดัง อ.บางพลี จ.สมุทรปราการ</title><link>https://www.thaipbs.or.th/news/content/900031</link><description>เจ้าหน้าที่ควบคุมเพลิงในพื้นที่ อ.บางพลี</description><pubDate>Mon, 07 Dec 2026 07:00:00 GMT</pubDate></item></channel></rss>`;
     const modelsTried: string[] = [];
@@ -502,7 +502,7 @@ describe("RSS sanitizer & /api/news route", () => {
           input?: string;
         };
         modelsTried.push(bodyParsed.model ?? "");
-        if (bodyParsed.model === "gemini-4-hydrogen") {
+        if (bodyParsed.model === "gemini-3.5-flash-lite") {
           return new Response(
             JSON.stringify({ error: { message: "high demand", code: "service_unavailable" } }),
             { status: 503 }
@@ -540,7 +540,7 @@ describe("RSS sanitizer & /api/news route", () => {
 
     const res = await newsRouteGet();
     expect(res.status).toBe(200);
-    expect(modelsTried).toEqual(["gemini-4-hydrogen", "gemini-3.5-flash-lite"]);
+    expect(modelsTried).toEqual(["gemini-3.5-flash-lite", "gemini-4-hydrogen"]);
 
     const body = (await res.json()) as {
       newsOk: boolean;
@@ -551,5 +551,88 @@ describe("RSS sanitizer & /api/news route", () => {
     expect(body.aiMode).toBe("gemini");
     expect(body.items).toHaveLength(1);
     expect(body.items[0]?.aiEnriched).toBe(true);
+  });
+
+  it("reuses the last good AI summary when Gemini later fails, and skips a model for a while after HTTP 429", async () => {
+    process.env.GEMINI_API_KEY = "test-gemini-secret-key";
+    const cleanRssXml = `<rss><channel><item><title>ไฟไหม้โกดัง อ.บางพลี จ.สมุทรปราการ</title><link>https://www.thaipbs.or.th/news/content/900041</link><description>เจ้าหน้าที่ควบคุมเพลิงในพื้นที่ อ.บางพลี</description><pubDate>Mon, 07 Dec 2026 07:00:00 GMT</pubDate></item></channel></rss>`;
+    const aiSummary = "เจ้าหน้าที่ควบคุมเพลิงในพื้นที่ อ.บางพลี จ.สมุทรปราการ ได้แล้ว";
+    let geminiMode: "ok" | "down" = "ok";
+    const modelsTried: string[] = [];
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
+        if (String(url).startsWith("https://news.google.com/")) {
+          return new Response(cleanRssXml, { status: 200 });
+        }
+        const bodyParsed = JSON.parse(String(init?.body ?? "{}")) as {
+          model?: string;
+          input?: string;
+        };
+        modelsTried.push(bodyParsed.model ?? "");
+        if (geminiMode === "down") {
+          return bodyParsed.model === "gemini-4-hydrogen"
+            ? new Response("quota", { status: 429 })
+            : new Response("high demand", { status: 503 });
+        }
+        const candidatesInput = JSON.parse(bodyParsed.input ?? "[]") as Array<{
+          candidateIndex: number;
+        }>;
+        const aiOutput = candidatesInput.map((c) => ({
+          candidateIndex: c.candidateIndex,
+          keep: true,
+          category: "fire",
+          fireType: "chemical_industrial",
+          titleTh: "เพลิงไหม้โกดังเก็บวัสดุ อ.บางพลี จ.สมุทรปราการ",
+          summaryTh: aiSummary,
+          detailParagraphsTh: ["เกิดเหตุเพลิงไหม้โกดังเก็บวัสดุในพื้นที่ อ.บางพลี จ.สมุทรปราการ"],
+          safetyLessonTh: "หลีกเลี่ยงเส้นทางรอบจุดเกิดเหตุและติดตามประกาศ ปภ. 1784",
+        }));
+        return new Response(
+          JSON.stringify({
+            steps: [
+              {
+                type: "model_output",
+                content: [{ type: "text", text: JSON.stringify({ items: aiOutput }) }],
+              },
+            ],
+          }),
+          { status: 200 }
+        );
+      })
+    );
+
+    type Body = {
+      aiMode?: string;
+      items: Array<{ summaryTh: string; aiEnriched?: boolean }>;
+    };
+
+    // 1) Gemini works: fresh AI summary.
+    const first = (await (await newsRouteGet()).json()) as Body;
+    expect(first.aiMode).toBe("gemini");
+    expect(first.items[0]?.summaryTh).toBe(aiSummary);
+
+    // 2) Gemini down (503 + 429): the earlier AI summary is reused, not the generic text.
+    geminiMode = "down";
+    const { clearLiveNewsCacheForTests } = await import("@/lib/server/newsService");
+    clearLiveNewsCacheForTests();
+    modelsTried.length = 0;
+    const secondRes = await newsRouteGet();
+    expect(secondRes.headers.get("Cache-Control")).toBe(
+      "public, s-maxage=30, stale-while-revalidate=60"
+    );
+    const second = (await secondRes.json()) as Body;
+    expect(modelsTried).toEqual(["gemini-3.5-flash-lite", "gemini-4-hydrogen"]);
+    expect(second.aiMode).toBe("gemini_cached");
+    expect(second.items).toHaveLength(1);
+    expect(second.items[0]?.summaryTh).toBe(aiSummary);
+    expect(second.items[0]?.aiEnriched).toBe(true);
+
+    // 3) The model that returned 429 is skipped on the next request.
+    clearLiveNewsCacheForTests();
+    modelsTried.length = 0;
+    await newsRouteGet();
+    expect(modelsTried).toEqual(["gemini-3.5-flash-lite"]);
   });
 });
