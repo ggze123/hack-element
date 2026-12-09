@@ -22,7 +22,7 @@ import { OFFICIAL_CHANNELS, type FireType } from "@/data/playbooks";
 import type { SituationFeedItem } from "@/lib/feed/situationFeed";
 import type { GeoPlace } from "@/lib/geo/types";
 import { haversineDistanceKm, type FirmsHotspot, type WindSnapshot } from "@/lib/plume/plumeEngine";
-import type { RegionalWindPoint } from "@/lib/plume/windDisplay";
+import type { RegionalWindPoint, RegularWindGrid } from "@/lib/plume/windDisplay";
 
 interface SituationFeedPanelProps {
   items: readonly SituationFeedItem[];
@@ -34,6 +34,7 @@ interface SituationFeedPanelProps {
   homePlace: GeoPlace | null;
   homeWind?: WindSnapshot | null;
   regionalWindGrid?: readonly RegionalWindPoint[];
+  regularWindGrid?: RegularWindGrid | null;
   onRefreshFirms: () => void;
   onSelectSituationItem: (place: GeoPlace, suggestedType: FireType, hotspot?: FirmsHotspot) => void;
 }
@@ -89,6 +90,7 @@ export function SituationFeedPanel({
   homePlace,
   homeWind,
   regionalWindGrid,
+  regularWindGrid,
   onRefreshFirms,
   onSelectSituationItem,
 }: SituationFeedPanelProps) {
@@ -250,6 +252,7 @@ export function SituationFeedPanel({
               homePlace={homePlace}
               homeWind={homeWind}
               regionalWindGrid={regionalWindGrid}
+              regularWindGrid={regularWindGrid}
               timeFilter={timeFilter}
               selectedSpotKey={selectedSpot?.spotKey ?? null}
               onSelectHotspot={(hotspot, place, groupItem, spotKey) =>

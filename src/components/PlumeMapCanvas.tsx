@@ -4,7 +4,7 @@ import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { Check, Lock, MapPin, Navigation2, Unlock, Wind, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useLeafletWindFlowLayer } from "@/components/WindFlowCanvasOverlay";
+import { useLeafletWindFlowLayer, WindSpeedLegend } from "@/components/WindFlowCanvasOverlay";
 import type { FireType } from "@/data/playbooks";
 import type { GeoPlace } from "@/lib/geo/types";
 import {
@@ -13,7 +13,13 @@ import {
   type FirmsHotspot,
   type PlumeAssessment,
 } from "@/lib/plume/plumeEngine";
-import { describeWindStrengthTh, projectDestinationLatLng } from "@/lib/plume/windDisplay";
+import {
+  describeWindStrengthTh,
+  projectDestinationLatLng,
+  type LocalWindAnchor,
+  type RegionalWindPoint,
+  type RegularWindGrid,
+} from "@/lib/plume/windDisplay";
 
 interface PlumeMapCanvasProps {
   homePlace: GeoPlace | null;
@@ -22,6 +28,8 @@ interface PlumeMapCanvasProps {
   hotspots: readonly FirmsHotspot[];
   fireType?: FireType;
   windLoading?: boolean;
+  regionalWindGrid?: readonly RegionalWindPoint[];
+  regularWindGrid?: RegularWindGrid | null;
   cartoApiKey: string;
   onTileError: () => void;
   onUpdateHomeCoords?: (lat: number, lng: number) => void;
@@ -53,6 +61,8 @@ export default function PlumeMapCanvas({
   hotspots,
   fireType = "wildfire_open_burn",
   windLoading = false,
+  regionalWindGrid = [],
+  regularWindGrid = null,
   cartoApiKey,
   onTileError,
   onUpdateHomeCoords,
@@ -90,6 +100,7 @@ export default function PlumeMapCanvas({
   const [draftHome, setDraftHome] = useState<{ lat: number; lng: number } | null>(null);
   const [showWindFlow, setShowWindFlow] = useState(true);
   const [mapMountSeq, setMapMountSeq] = useState(0);
+  const [mapZoom, setMapZoom] = useState(12);
 
   const initialCenter = incidentPlace ?? homePlace;
   const initialLat = initialCenter?.lat ?? 13.7563;
@@ -186,6 +197,10 @@ export default function PlumeMapCanvas({
     });
 
     tiles.addTo(map);
+    setMapZoom(map.getZoom());
+    map.on("zoomend", () => {
+      setMapZoom(map.getZoom());
+    });
     setMapMountSeq((seq) => seq + 1);
 
     return () => {
@@ -381,6 +396,8 @@ export default function PlumeMapCanvas({
     }
   }, [assessment, draftHome, firePickMode, fireType, homePlace, hotspots, incidentPlace, pinEditMode, showHistoricalHotspots, windFlowIsCalm, windLoading]);
 
+  const hasSpatialGrid = Boolean(regularWindGrid) || regionalWindGrid.length > 0;
+
   const windFlowConfig = useMemo(() => {
     const originLat = incidentPlace?.lat ?? assessment.selectedHotspot?.lat ?? null;
     const originLng = incidentPlace?.lng ?? assessment.selectedHotspot?.lng ?? null;
@@ -389,8 +406,20 @@ export default function PlumeMapCanvas({
     const hasSpeed =
       typeof assessment.windSpeedKmh === "number" && Number.isFinite(assessment.windSpeedKmh);
 
+    const anchorLat = originLat ?? homePlace?.lat ?? null;
+    const anchorLng = originLng ?? homePlace?.lng ?? null;
+    const localWindAnchor: LocalWindAnchor | null =
+      hasBearing && hasSpeed && anchorLat !== null && anchorLng !== null
+        ? {
+            lat: anchorLat,
+            lng: anchorLng,
+            speedKmh: assessment.windSpeedKmh!,
+            plumeBearingDeg: assessment.plumeBearingDeg!,
+          }
+        : null;
+
     const uniformWind =
-      hasBearing && hasSpeed
+      !hasSpatialGrid && hasBearing && hasSpeed
         ? { speedKmh: assessment.windSpeedKmh!, plumeBearingDeg: assessment.plumeBearingDeg! }
         : null;
 
@@ -419,13 +448,16 @@ export default function PlumeMapCanvas({
           ? { lat: homePlace.lat, lng: homePlace.lng }
           : null;
 
-    return { uniformWind, plumeOverlay, calmCenter };
-  }, [assessment, fireType, homePlace, incidentPlace]);
+    return { uniformWind, localWindAnchor, plumeOverlay, calmCenter };
+  }, [assessment, fireType, hasSpatialGrid, homePlace, incidentPlace]);
 
   useLeafletWindFlowLayer({
     mapRef,
     enabled: showWindFlow && !windLoading && assessment.state !== "DATA_UNAVAILABLE",
     uniformWind: windFlowConfig.uniformWind,
+    windGrid: regularWindGrid,
+    regionalGrid: regionalWindGrid,
+    localWindAnchor: windFlowConfig.localWindAnchor,
     plumeOverlay: windFlowConfig.plumeOverlay,
     calmCenter: windFlowConfig.calmCenter,
     isCalm: windFlowIsCalm,
@@ -605,7 +637,12 @@ export default function PlumeMapCanvas({
         />
         {!windLoading && assessment.state !== "DATA_UNAVAILABLE" && (
           <div className="pointer-events-none absolute top-2.5 right-2.5 z-[1001] max-w-[calc(100%-4.5rem)] rounded-full border border-border/80 bg-surface/92 px-3 py-1.5 text-xs font-semibold text-ink shadow-sm backdrop-blur-xs flex items-center gap-1.5">
-            {windFlowIsCalm ? (
+            {mapZoom < 9 && hasSpatialGrid ? (
+              <>
+                <Wind className="w-3.5 h-3.5 text-primary shrink-0" aria-hidden="true" />
+                <span className="truncate tabular-nums">กระแสลมตามพื้นที่ (Open-Meteo)</span>
+              </>
+            ) : windFlowIsCalm ? (
               <span>
                 {windStrength.labelTh} · ควันอาจลอยค้าง
               </span>
@@ -626,6 +663,8 @@ export default function PlumeMapCanvas({
           </div>
         )}
       </div>
+
+      {showWindFlow && !windLoading && assessment.state !== "DATA_UNAVAILABLE" && <WindSpeedLegend />}
     </div>
   );
 }

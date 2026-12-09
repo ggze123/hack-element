@@ -4,7 +4,7 @@ import {
   type WindForecastSlot,
   type WindSnapshot,
 } from "@/lib/plume/plumeEngine";
-import type { RegionalWindPoint } from "@/lib/plume/windDisplay";
+import type { RegionalWindPoint, RegularWindGrid } from "@/lib/plume/windDisplay";
 
 export interface RegionalPm25Snapshot {
   readonly aqOk: boolean;
@@ -29,9 +29,16 @@ export interface RegionalWindGridSnapshot {
   readonly observedAtIso: string | null;
 }
 
+export interface RegularWindGridSnapshot {
+  readonly ok: boolean;
+  readonly grid: RegularWindGrid | null;
+  readonly observedAtIso: string | null;
+}
+
 const windCache = new Map<string, CacheEntry<WindSnapshot>>();
 const pm25Cache = new Map<string, CacheEntry<RegionalPm25Snapshot>>();
 let windGridCache: CacheEntry<RegionalWindGridSnapshot> | null = null;
+let regularWindGridCache: CacheEntry<RegularWindGridSnapshot> | null = null;
 
 export const THAILAND_WIND_GRID_ANCHORS: ReadonlyArray<{ readonly lat: number; readonly lng: number }> = [
   { lat: 18.79, lng: 98.99 }, // Chiang Mai
@@ -92,6 +99,7 @@ export function clearOpenMeteoCaches(): void {
   pm25Cache.clear();
   pm25HistoryCache.clear();
   windGridCache = null;
+  regularWindGridCache = null;
 }
 
 const FORECAST_OFFSETS: readonly (2 | 4 | 6)[] = [2, 4, 6];
@@ -338,6 +346,99 @@ export async function fetchThailandWindGrid(
     return snapshot;
   } catch {
     return { ok: false, points: [], observedAtIso: null };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+const REGULAR_GRID_TIMEOUT_MS = 6500;
+
+/**
+ * Fetches the pre-computed Thailand regular wind grid from `/api/wind-grid` (cached 15 min client-side).
+ */
+export async function fetchRegularWindGrid(
+  fetchImpl: typeof fetch = fetch,
+  nowMs: number = Date.now()
+): Promise<RegularWindGridSnapshot> {
+  if (regularWindGridCache && regularWindGridCache.expiresAtMs > nowMs && regularWindGridCache.data.ok) {
+    return regularWindGridCache.data;
+  }
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), REGULAR_GRID_TIMEOUT_MS);
+
+  try {
+    const res = await fetchImpl("/api/wind-grid", { method: "GET", signal: controller.signal });
+    if (!res.ok) {
+      return { ok: false, grid: null, observedAtIso: null };
+    }
+
+    const json = (await res.json()) as {
+      ok?: unknown;
+      observedAtIso?: unknown;
+      grid?: {
+        lat0?: unknown;
+        lon0?: unknown;
+        step?: unknown;
+        nLat?: unknown;
+        nLon?: unknown;
+        u?: unknown;
+        v?: unknown;
+      } | null;
+    };
+
+    const g = json?.grid;
+    if (
+      json?.ok !== true ||
+      !g ||
+      typeof g.lat0 !== "number" ||
+      typeof g.lon0 !== "number" ||
+      typeof g.step !== "number" ||
+      typeof g.nLat !== "number" ||
+      typeof g.nLon !== "number" ||
+      g.nLat < 2 ||
+      g.nLon < 2 ||
+      g.step <= 0 ||
+      !Array.isArray(g.u) ||
+      !Array.isArray(g.v)
+    ) {
+      return { ok: false, grid: null, observedAtIso: null };
+    }
+
+    const expectedLen = g.nLat * g.nLon;
+    if (g.u.length !== expectedLen || g.v.length !== expectedLen) {
+      return { ok: false, grid: null, observedAtIso: null };
+    }
+
+    const uValid = g.u.every((val) => typeof val === "number" && Number.isFinite(val));
+    const vValid = g.v.every((val) => typeof val === "number" && Number.isFinite(val));
+    if (!uValid || !vValid) {
+      return { ok: false, grid: null, observedAtIso: null };
+    }
+
+    const grid: RegularWindGrid = {
+      lat0: g.lat0,
+      lon0: g.lon0,
+      step: g.step,
+      nLat: g.nLat,
+      nLon: g.nLon,
+      u: g.u as number[],
+      v: g.v as number[],
+    };
+
+    const snapshot: RegularWindGridSnapshot = {
+      ok: true,
+      grid,
+      observedAtIso:
+        typeof json.observedAtIso === "string" && json.observedAtIso.length > 0
+          ? json.observedAtIso
+          : new Date(nowMs).toISOString(),
+    };
+
+    regularWindGridCache = { expiresAtMs: nowMs + FIFTEEN_MINUTES_MS, data: snapshot };
+    return snapshot;
+  } catch {
+    return { ok: false, grid: null, observedAtIso: null };
   } finally {
     clearTimeout(timer);
   }

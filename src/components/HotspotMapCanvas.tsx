@@ -4,7 +4,7 @@ import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { Compass, Globe, Lock, Navigation2, Unlock, Wind } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useLeafletWindFlowLayer } from "@/components/WindFlowCanvasOverlay";
+import { useLeafletWindFlowLayer, WindSpeedLegend } from "@/components/WindFlowCanvasOverlay";
 import { findNearestPlace, getGeoIndex } from "@/lib/geo";
 import type { GeoPlace } from "@/lib/geo/types";
 import type { SituationFeedItem } from "@/lib/feed/situationFeed";
@@ -20,7 +20,7 @@ import {
   type FirmsHotspot,
   type WindSnapshot,
 } from "@/lib/plume/plumeEngine";
-import type { RegionalWindPoint } from "@/lib/plume/windDisplay";
+import type { LocalWindAnchor, RegionalWindPoint, RegularWindGrid } from "@/lib/plume/windDisplay";
 
 interface HotspotMapCanvasProps {
   hotspots: readonly FirmsHotspot[];
@@ -28,6 +28,7 @@ interface HotspotMapCanvasProps {
   homePlace: GeoPlace | null;
   homeWind?: WindSnapshot | null;
   regionalWindGrid?: readonly RegionalWindPoint[];
+  regularWindGrid?: RegularWindGrid | null;
   timeFilter: HotspotMapFilter;
   selectedSpotKey: string | null;
   onSelectHotspot: (
@@ -60,6 +61,7 @@ export default function HotspotMapCanvas({
   homePlace,
   homeWind = null,
   regionalWindGrid = [],
+  regularWindGrid = null,
   timeFilter,
   selectedSpotKey,
   onSelectHotspot,
@@ -77,6 +79,7 @@ export default function HotspotMapCanvas({
   const [unlocked, setUnlocked] = useState(false);
   const [showWindFlow, setShowWindFlow] = useState(true);
   const [mapMountSeq, setMapMountSeq] = useState(0);
+  const [mapZoom, setMapZoom] = useState(6);
 
   useEffect(() => {
     onTileErrorRef.current = onTileError;
@@ -94,7 +97,7 @@ export default function HotspotMapCanvas({
     return map;
   }, [situationItems]);
 
-  const { filteredTotal, rendered } = useMemo(
+  const { rendered } = useMemo(
     () => filterAndPrioritizeHotspots(hotspots, timeFilter, homePlace, 450),
     [homePlace, hotspots, timeFilter]
   );
@@ -163,6 +166,10 @@ export default function HotspotMapCanvas({
     });
 
     tiles.addTo(map);
+    setMapZoom(map.getZoom());
+    map.on("zoomend", () => {
+      setMapZoom(map.getZoom());
+    });
     setMapMountSeq((seq) => seq + 1);
 
     return () => {
@@ -257,48 +264,63 @@ export default function HotspotMapCanvas({
 
   const windLayerState = useMemo(() => {
     const hasHomeWind =
-      timeFilter === "near_home_50km" &&
       Boolean(homeWind?.windOk) &&
       typeof homeWind?.windSpeedKmh === "number" &&
       Number.isFinite(homeWind.windSpeedKmh) &&
       typeof homeWind?.windDirectionFromDeg === "number" &&
       Number.isFinite(homeWind.windDirectionFromDeg);
 
-    if (hasHomeWind && homeWind) {
-      const speedKmh = homeWind.windSpeedKmh!;
-      const plumeBearingDeg = windFromToPlumeBearingDeg(homeWind.windDirectionFromDeg!);
-      const isCalm = speedKmh < PLUME_CONFIG.CALM_WIND_KMH;
-      const dirTh = bearingToThaiDirection8(plumeBearingDeg);
-      return {
-        enabled: showWindFlow,
-        isCalm,
-        uniformWind: { speedKmh, plumeBearingDeg },
-        regionalGrid: [] as readonly RegionalWindPoint[],
-        calmCenter: homePlace ? { lat: homePlace.lat, lng: homePlace.lng } : null,
-        badgeBearing: isCalm ? null : plumeBearingDeg,
-        badgeText: isCalm
-          ? "ลมรอบบ้านสงบ · ควันอาจลอยค้าง"
-          : `ลมรอบบ้าน: ไปทางทิศ${dirTh} · ${speedKmh.toFixed(0)} กม./ชม.`,
-      };
+    const hasSpatialGrid = Boolean(regularWindGrid) || regionalWindGrid.length > 0;
+    const speedKmh = hasHomeWind && homeWind ? homeWind.windSpeedKmh! : null;
+    const plumeBearingDeg =
+      hasHomeWind && homeWind ? windFromToPlumeBearingDeg(homeWind.windDirectionFromDeg!) : null;
+    const isLocalCalm = speedKmh !== null && speedKmh < PLUME_CONFIG.CALM_WIND_KMH;
+    const isNearHomeView = timeFilter === "near_home_50km" && mapZoom >= 9;
+
+    const localWindAnchor: LocalWindAnchor | null =
+      hasHomeWind && homePlace && speedKmh !== null && plumeBearingDeg !== null
+        ? { lat: homePlace.lat, lng: homePlace.lng, speedKmh, plumeBearingDeg }
+        : null;
+
+    const fallbackUniform =
+      !hasSpatialGrid && hasHomeWind && timeFilter === "near_home_50km" && speedKmh !== null && plumeBearingDeg !== null
+        ? { speedKmh, plumeBearingDeg }
+        : null;
+
+    let badgeBearing: number | null = null;
+    let badgeText: string | null = null;
+    if (hasHomeWind && speedKmh !== null && plumeBearingDeg !== null && (isNearHomeView || !hasSpatialGrid)) {
+      if (isLocalCalm) {
+        badgeText = "ลมรอบบ้านสงบ · ควันอาจลอยค้าง";
+      } else {
+        const dirTh = bearingToThaiDirection8(plumeBearingDeg);
+        badgeBearing = plumeBearingDeg;
+        badgeText = `ลมรอบบ้าน: ไปทางทิศ${dirTh} · ${speedKmh.toFixed(0)} กม./ชม.`;
+      }
+    } else if (hasSpatialGrid) {
+      badgeText = "กระแสลมตามพื้นที่ (Open-Meteo)";
     }
 
-    const hasRegional = regionalWindGrid.length > 0;
     return {
-      enabled: showWindFlow && hasRegional,
-      isCalm: false,
-      uniformWind: null,
+      enabled: showWindFlow && (hasSpatialGrid || (hasHomeWind && timeFilter === "near_home_50km")),
+      isCalm: Boolean(isLocalCalm && (isNearHomeView || !hasSpatialGrid)),
+      uniformWind: fallbackUniform,
+      windGrid: regularWindGrid,
       regionalGrid: regionalWindGrid,
-      calmCenter: null,
-      badgeBearing: null,
-      badgeText: hasRegional ? "กระแสลมตามภาค (Open-Meteo)" : null,
+      localWindAnchor,
+      calmCenter: homePlace ? { lat: homePlace.lat, lng: homePlace.lng } : null,
+      badgeBearing,
+      badgeText,
     };
-  }, [homePlace, homeWind, regionalWindGrid, showWindFlow, timeFilter]);
+  }, [homePlace, homeWind, mapZoom, regionalWindGrid, regularWindGrid, showWindFlow, timeFilter]);
 
   useLeafletWindFlowLayer({
     mapRef,
     enabled: windLayerState.enabled,
     uniformWind: windLayerState.uniformWind,
+    windGrid: windLayerState.windGrid,
     regionalGrid: windLayerState.regionalGrid,
+    localWindAnchor: windLayerState.localWindAnchor,
     calmCenter: windLayerState.calmCenter,
     isCalm: windLayerState.isCalm,
     mapReadyVersion: mapMountSeq,
@@ -448,11 +470,7 @@ export default function HotspotMapCanvas({
         )}
       </div>
 
-      <span className="block text-right text-xs text-ink-muted tabular-nums font-semibold">
-        {filteredTotal > rendered.length
-          ? `แสดง ${rendered.length} จาก ${filteredTotal} สัญญาณ`
-          : `แสดง ${rendered.length} สัญญาณ`}
-      </span>
+      {windLayerState.enabled && <WindSpeedLegend />}
     </div>
   );
 }

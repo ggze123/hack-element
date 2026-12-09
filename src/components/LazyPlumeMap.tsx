@@ -10,6 +10,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import type { FireType } from "@/data/playbooks";
 import type { GeoPlace } from "@/lib/geo/types";
 import type { FirmsHotspot, PlumeAssessment } from "@/lib/plume/plumeEngine";
+import type { RegionalWindPoint, RegularWindGrid } from "@/lib/plume/windDisplay";
 
 const DynamicPlumeMapCanvas = dynamic(() => import("./PlumeMapCanvas"), {
   ssr: false,
@@ -27,6 +28,8 @@ interface LazyPlumeMapProps {
   hotspots: readonly FirmsHotspot[];
   fireType?: FireType;
   windLoading?: boolean;
+  regionalWindGrid?: readonly RegionalWindPoint[];
+  regularWindGrid?: RegularWindGrid | null;
   onUpdateHomeCoords?: (lat: number, lng: number) => void;
   firePickMode?: boolean;
   onPickFirePoint?: (lat: number, lng: number) => void;
@@ -68,6 +71,8 @@ export function LazyPlumeMap({
   hotspots,
   fireType,
   windLoading,
+  regionalWindGrid,
+  regularWindGrid,
   onUpdateHomeCoords,
   firePickMode,
   onPickFirePoint,
@@ -128,6 +133,8 @@ export function LazyPlumeMap({
           hotspots={hotspots}
           fireType={fireType}
           windLoading={windLoading}
+          regionalWindGrid={regionalWindGrid}
+          regularWindGrid={regularWindGrid}
           cartoApiKey={cartoApiKey}
           onTileError={handleTileError}
           onUpdateHomeCoords={onUpdateHomeCoords}

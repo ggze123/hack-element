@@ -45,7 +45,7 @@ import type {
   WindForecastSlot,
   WindSnapshot,
 } from "@/lib/plume/plumeEngine";
-import type { RegionalWindPoint } from "@/lib/plume/windDisplay";
+import type { RegionalWindPoint, RegularWindGrid } from "@/lib/plume/windDisplay";
 
 interface ToolOverlaySheetProps {
   activeTool: ActiveTool;
@@ -68,6 +68,7 @@ interface ToolOverlaySheetProps {
   incidentWindForecast?: readonly WindForecastSlot[];
   homeWind?: WindSnapshot | null;
   regionalWindGrid?: readonly RegionalWindPoint[];
+  regularWindGrid?: RegularWindGrid | null;
   hotspots: readonly FirmsHotspot[];
   firmsOk: boolean;
   firmsErrorCode?: string;
@@ -135,6 +136,7 @@ export function ToolOverlaySheet({
   incidentWindForecast = [],
   homeWind = null,
   regionalWindGrid = [],
+  regularWindGrid = null,
   hotspots,
   firmsOk,
   firmsErrorCode,
@@ -198,6 +200,8 @@ export function ToolOverlaySheet({
             hotspots={hotspots}
             fireType={isIncident ? incidentFireType : "wildfire_open_burn"}
             windLoading={isIncident ? incidentWindLoading : homeWindLoading}
+            regionalWindGrid={regionalWindGrid}
+            regularWindGrid={regularWindGrid}
             onUpdateHomeCoords={onUpdateHomeCoords}
             autoPinEditNonce={autoPinEditNonce}
           />
@@ -303,6 +307,7 @@ export function ToolOverlaySheet({
           homePlace={homePlace}
           homeWind={homeWind}
           regionalWindGrid={regionalWindGrid}
+          regularWindGrid={regularWindGrid}
           onRefreshFirms={onRefreshFirms}
           onSelectSituationItem={onSelectSituationItem}
         />

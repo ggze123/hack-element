@@ -30,11 +30,12 @@ import {
   fetchLiveWind,
   fetchPm25History,
   fetchRegionalPm25,
+  fetchRegularWindGrid,
   fetchThailandWindGrid,
   type Pm25HistorySnapshot,
   type RegionalPm25Snapshot,
 } from "@/lib/clients/openMeteo";
-import type { RegionalWindPoint } from "@/lib/plume/windDisplay";
+import type { RegionalWindPoint, RegularWindGrid } from "@/lib/plume/windDisplay";
 import type { ExtractedIncident } from "@/lib/extractor/extractIncident";
 import { buildSituationFeed } from "@/lib/feed/situationFeed";
 import { buildDemoData, getDemoDefaultHome, type DemoScenarioId } from "@/lib/demo/demoScenarios";
@@ -157,6 +158,7 @@ export function AppShellClient({ demo }: AppShellClientProps = {}) {
   const [pm25History, setPm25History] = useState<Pm25HistorySnapshot | null>(null);
   const [pm25HistoryLoading, setPm25HistoryLoading] = useState(false);
   const [regionalWindGrid, setRegionalWindGrid] = useState<readonly RegionalWindPoint[]>([]);
+  const [regularWindGrid, setRegularWindGrid] = useState<RegularWindGrid | null>(null);
   const [lastLoadedAtMs, setLastLoadedAtMs] = useState<number | null>(null);
   const online = useOnlineStatus();
 
@@ -372,16 +374,31 @@ export function AppShellClient({ demo }: AppShellClientProps = {}) {
 
   useEffect(() => {
     if (demoData) {
+      setRegularWindGrid(null);
       setRegionalWindGrid(demoData.regionalWindGrid);
       return;
     }
-    if (activeTab !== "map" && activeTool !== "firms") return;
+    if (
+      activeTab !== "map" &&
+      activeTool !== "firms" &&
+      activeTool !== "wind" &&
+      activeTool !== "line_verify"
+    ) {
+      return;
+    }
 
     let cancelled = false;
-    void fetchThailandWindGrid().then((gridRes) => {
-      if (!cancelled && gridRes.ok) {
-        setRegionalWindGrid(gridRes.points);
+    void fetchRegularWindGrid().then((gridRes) => {
+      if (cancelled) return;
+      if (gridRes.ok && gridRes.grid) {
+        setRegularWindGrid(gridRes.grid);
+        return;
       }
+      void fetchThailandWindGrid().then((fallbackRes) => {
+        if (!cancelled && fallbackRes.ok) {
+          setRegionalWindGrid(fallbackRes.points);
+        }
+      });
     });
     return () => {
       cancelled = true;
@@ -764,6 +781,7 @@ export function AppShellClient({ demo }: AppShellClientProps = {}) {
             homePlace={homePlace}
             homeWind={homeWind}
             regionalWindGrid={regionalWindGrid}
+            regularWindGrid={regularWindGrid}
             onRefreshFirms={() => void loadFirms()}
             onSelectSituationItem={handleSelectSituationItem}
           />
@@ -837,6 +855,7 @@ export function AppShellClient({ demo }: AppShellClientProps = {}) {
         incidentWindForecast={incidentWind.forecastSlots ?? []}
         homeWind={homeWind}
         regionalWindGrid={regionalWindGrid}
+        regularWindGrid={regularWindGrid}
         hotspots={hotspots}
         firmsOk={firmsOk}
         firmsErrorCode={firmsErrorCode}

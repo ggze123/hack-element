@@ -1,11 +1,19 @@
 "use client";
 
 import L from "leaflet";
+import { Wind } from "lucide-react";
 import { useEffect, useRef, type RefObject } from "react";
 import {
+  blendWindSampleWithLocalAnchor,
   interpolateRegionalWind,
   projectDestinationLatLng,
+  sampleRegularWindGrid,
+  WIND_SPEED_BUCKETS,
+  windSpeedMsToBucketIndex,
+  type LocalWindAnchor,
   type RegionalWindPoint,
+  type RegularWindGrid,
+  type WindVectorSample,
 } from "@/lib/plume/windDisplay";
 
 export interface PlumeCenterlineOverlay {
@@ -20,29 +28,71 @@ export interface UseLeafletWindFlowOptions {
   readonly mapRef: RefObject<L.Map | null>;
   readonly enabled: boolean;
   readonly uniformWind: { readonly speedKmh: number; readonly plumeBearingDeg: number } | null;
+  readonly windGrid?: RegularWindGrid | null;
   readonly regionalGrid?: readonly RegionalWindPoint[];
+  readonly localWindAnchor?: LocalWindAnchor | null;
   readonly plumeOverlay?: PlumeCenterlineOverlay | null;
   readonly calmCenter?: { readonly lat: number; readonly lng: number } | null;
   readonly isCalm: boolean;
   readonly mapReadyVersion: number;
 }
 
-interface FlowParticle {
-  x: number;
-  y: number;
+interface StreamParticle {
+  xs: number[];
+  ys: number[];
+  cs: number[];
   age: number;
-  maxAge: number;
+  life: number;
 }
 
-const PARTICLE_COUNT = 56;
+const CELL_SIZE = 8;
+const MAX_TRAIL = 32;
+const ALPHA_BUCKETS = 4;
+const COLOR_BUCKETS = WIND_SPEED_BUCKETS.length;
+const FRAME_INTERVAL_MS = 33;
 
-function spawnParticle(width: number, height: number, randomAge = false): FlowParticle {
-  const maxAge = 1.4 + Math.random() * 1.4;
+export function WindSpeedLegend() {
+  return (
+    <div
+      aria-label="คำอธิบายความเร็วลม"
+      className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-ground px-3 py-2 text-[11px] text-ink-muted"
+    >
+      <div className="flex items-center gap-1.5 font-semibold text-ink shrink-0">
+        <Wind className="w-3.5 h-3.5 text-primary shrink-0" aria-hidden="true" />
+        <span>ความเร็วลม (กม./ชม.)</span>
+      </div>
+
+      <div className="flex items-center gap-1.5 flex-1 min-w-[180px] max-w-[300px]">
+        {WIND_SPEED_BUCKETS.map((bucket) => (
+          <div key={bucket.labelKmh} className="flex-1 text-center min-w-0">
+            <div
+              className="h-2 rounded-full border border-ink/25"
+              style={{ backgroundColor: bucket.color }}
+            />
+            <span className="block mt-0.5 tabular-nums leading-none text-[10px]">
+              {bucket.labelKmh}
+            </span>
+          </div>
+        ))}
+      </div>
+
+      <span className="text-[10px] text-ink-muted shrink-0">Open-Meteo</span>
+    </div>
+  );
+}
+
+function vectorSampleFromBearing(
+  speedKmh: number,
+  plumeBearingDeg: number
+): WindVectorSample {
+  const speedMs = speedKmh / 3.6;
+  const rad = (plumeBearingDeg * Math.PI) / 180;
   return {
-    x: Math.random() * width,
-    y: Math.random() * height,
-    age: randomAge ? Math.random() * maxAge : 0,
-    maxAge,
+    u: speedMs * Math.sin(rad),
+    v: speedMs * Math.cos(rad),
+    speedMs,
+    speedKmh,
+    plumeBearingDeg,
   };
 }
 
@@ -86,12 +136,12 @@ function drawChevron(
 export function useLeafletWindFlowLayer(options: UseLeafletWindFlowOptions): void {
   const latestRef = useRef(options);
   latestRef.current = options;
-  const staticRedrawRef = useRef<(() => void) | null>(null);
+  const rebuildRef = useRef<(() => void) | null>(null);
 
-  const hasData =
-    options.isCalm ||
-    options.uniformWind !== null ||
+  const hasSpatialGrid =
+    Boolean(options.windGrid) ||
     (options.regionalGrid !== undefined && options.regionalGrid.length > 0);
+  const hasData = options.isCalm || options.uniformWind !== null || hasSpatialGrid;
 
   useEffect(() => {
     const map = latestRef.current.mapRef.current;
@@ -102,6 +152,7 @@ export function useLeafletWindFlowLayer(options: UseLeafletWindFlowOptions): voi
     pane.style.pointerEvents = "none";
 
     const canvas = document.createElement("canvas");
+    canvas.className = "tf-wind-flow";
     canvas.style.position = "absolute";
     canvas.style.top = "0";
     canvas.style.left = "0";
@@ -115,14 +166,42 @@ export function useLeafletWindFlowLayer(options: UseLeafletWindFlowOptions): voi
       return;
     }
 
+    const reducedMotion =
+      typeof window !== "undefined" &&
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
     let width = 0;
     let height = 0;
     let dpr = 1;
-    let particles: FlowParticle[] = [];
+    let cols = 0;
+    let rows = 0;
+    let vx = new Float32Array(0);
+    let vy = new Float32Array(0);
+    let sp = new Float32Array(0);
+    let particles: StreamParticle[] = [];
+    let rafId: number | null = null;
+    let lastFrame = 0;
+    let startTime = performance.now();
+    let moving = false;
+    let destroyed = false;
+
+    const stopLoop = () => {
+      if (rafId !== null) {
+        window.cancelAnimationFrame(rafId);
+        rafId = null;
+      }
+    };
+
+    const clearCanvas = () => {
+      if (width > 0 && height > 0) {
+        ctx.clearRect(0, 0, width, height);
+      }
+    };
 
     const syncCanvasTransform = () => {
       const size = map.getSize();
-      if (size.x <= 0 || size.y <= 0) return;
+      if (size.x <= 0 || size.y <= 0) return false;
       const topLeft = map.containerPointToLayerPoint([0, 0]);
       L.DomUtil.setPosition(canvas, topLeft);
 
@@ -136,28 +215,94 @@ export function useLeafletWindFlowLayer(options: UseLeafletWindFlowOptions): voi
         canvas.style.width = `${width}px`;
         canvas.style.height = `${height}px`;
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        particles = Array.from({ length: PARTICLE_COUNT }, () => spawnParticle(width, height, true));
+      }
+      return true;
+    };
+
+    const sampleWindAtLatLng = (lat: number, lng: number): WindVectorSample | null => {
+      const curr = latestRef.current;
+      const anchor = curr.localWindAnchor ?? null;
+
+      if (curr.windGrid) {
+        const regional = sampleRegularWindGrid(lat, lng, curr.windGrid);
+        if (!regional) return null;
+        return blendWindSampleWithLocalAnchor(lat, lng, regional, anchor);
+      }
+
+      if (curr.regionalGrid && curr.regionalGrid.length > 0) {
+        const idw = interpolateRegionalWind(lat, lng, curr.regionalGrid);
+        if (!idw) return null;
+        const regional = vectorSampleFromBearing(idw.speedKmh, idw.plumeBearingDeg);
+        return blendWindSampleWithLocalAnchor(lat, lng, regional, anchor);
+      }
+
+      if (curr.uniformWind) {
+        return vectorSampleFromBearing(curr.uniformWind.speedKmh, curr.uniformWind.plumeBearingDeg);
+      }
+
+      return null;
+    };
+
+    const cellIndex = (x: number, y: number): number => {
+      const col = Math.round(x / CELL_SIZE);
+      const row = Math.round(y / CELL_SIZE);
+      if (col < 0 || row < 0 || col >= cols || row >= rows) return -1;
+      return row * cols + col;
+    };
+
+    const spawnParticle = (p: StreamParticle): void => {
+      p.xs.length = 0;
+      p.ys.length = 0;
+      p.cs.length = 0;
+      p.age = 0;
+      p.life = 75 + Math.floor(Math.random() * 81);
+      if (cols <= 0 || rows <= 0 || width <= 0 || height <= 0) return;
+
+      for (let attempt = 0; attempt < 10; attempt += 1) {
+        const sx = Math.random() * width;
+        const sy = Math.random() * height;
+        const idx = cellIndex(sx, sy);
+        if (idx >= 0 && !Number.isNaN(vx[idx]) && (vx[idx] !== 0 || vy[idx] !== 0)) {
+          p.xs.push(sx);
+          p.ys.push(sy);
+          return;
+        }
       }
     };
 
-    syncCanvasTransform();
-
-    const reducedMotion =
-      typeof window !== "undefined" &&
-      typeof window.matchMedia === "function" &&
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-
-    const sampleWindAtPoint = (
-      x: number,
-      y: number
-    ): { speedKmh: number; plumeBearingDeg: number } | null => {
-      const curr = latestRef.current;
-      if (curr.uniformWind) return curr.uniformWind;
-      if (curr.regionalGrid && curr.regionalGrid.length > 0) {
-        const ll = map.containerPointToLatLng([x, y]);
-        return interpolateRegionalWind(ll.lat, ll.lng, curr.regionalGrid);
+    const advanceParticle = (p: StreamParticle): void => {
+      const len = p.xs.length;
+      if (len === 0) {
+        spawnParticle(p);
+        return;
       }
-      return null;
+
+      const lastX = p.xs[len - 1];
+      const lastY = p.ys[len - 1];
+      const idx = p.age >= p.life ? -1 : cellIndex(lastX, lastY);
+
+      if (
+        idx < 0 ||
+        Number.isNaN(vx[idx]) ||
+        (vx[idx] === 0 && vy[idx] === 0)
+      ) {
+        p.age = Math.max(p.age, p.life);
+        p.xs.shift();
+        p.ys.shift();
+        p.cs.shift();
+        return;
+      }
+
+      p.age += 1;
+      p.xs.push(lastX + vx[idx]);
+      p.ys.push(lastY + vy[idx]);
+      p.cs.push(windSpeedMsToBucketIndex(sp[idx]));
+
+      if (p.xs.length > MAX_TRAIL) {
+        p.xs.shift();
+        p.ys.shift();
+        p.cs.shift();
+      }
     };
 
     const drawPlumeChevrons = (phase: number) => {
@@ -182,7 +327,7 @@ export function useLeafletWindFlowLayer(options: UseLeafletWindFlowOptions): voi
       const chevronCount = 5;
       for (let i = 0; i < chevronCount; i += 1) {
         const t = (i / chevronCount + phase) % 1;
-        // Skip very first 6% (inside fire pin) and outer 4%
+        // Skip very first 8% (inside fire pin) and outer 6%
         const clampedT = 0.08 + t * 0.86;
         const cx = startPt.x + dx * clampedT;
         const cy = startPt.y + dy * clampedT;
@@ -212,144 +357,285 @@ export function useLeafletWindFlowLayer(options: UseLeafletWindFlowOptions): voi
       }
     };
 
-    const drawStaticFrame = () => {
-      syncCanvasTransform();
-      if (width <= 0 || height <= 0) return;
-      ctx.clearRect(0, 0, width, height);
+    const drawTrailsBatched = (trails: readonly StreamParticle[]) => {
+      if (typeof Path2D !== "undefined") {
+        const buckets: Path2D[][] = Array.from({ length: ALPHA_BUCKETS }, () =>
+          Array.from({ length: COLOR_BUCKETS }, () => new Path2D())
+        );
 
-      if (latestRef.current.isCalm) {
-        drawCalmRings(0, true);
+        for (const p of trails) {
+          const len = p.xs.length;
+          if (len < 2) continue;
+          for (let n = 0; n < len - 1; n += 1) {
+            const alphaIdx = Math.min(
+              ALPHA_BUCKETS - 1,
+              Math.floor(((n + 1 + MAX_TRAIL - len) / (MAX_TRAIL - 1)) * ALPHA_BUCKETS)
+            );
+            const colorIdx = p.cs[n] ?? p.cs[n + 1] ?? 0;
+            const path = buckets[alphaIdx]?.[colorIdx];
+            if (path) {
+              path.moveTo(p.xs[n], p.ys[n]);
+              path.lineTo(p.xs[n + 1], p.ys[n + 1]);
+            }
+          }
+        }
+
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+
+        // Pass 1: Dark halo for high contrast on light Voyager tiles
+        ctx.lineWidth = 3.2;
+        ctx.strokeStyle = "rgba(15, 23, 42, 0.72)";
+        for (let a = 0; a < ALPHA_BUCKETS; a += 1) {
+          ctx.globalAlpha = ((a + 1) / ALPHA_BUCKETS) * 0.85;
+          for (let c = 0; c < COLOR_BUCKETS; c += 1) {
+            ctx.stroke(buckets[a][c]);
+          }
+        }
+
+        // Pass 2: Speed-colored core
+        ctx.lineWidth = 1.6;
+        for (let a = 0; a < ALPHA_BUCKETS; a += 1) {
+          ctx.globalAlpha = (a + 1) / ALPHA_BUCKETS;
+          for (let c = 0; c < COLOR_BUCKETS; c += 1) {
+            ctx.strokeStyle = WIND_SPEED_BUCKETS[c].color;
+            ctx.stroke(buckets[a][c]);
+          }
+        }
+
+        ctx.globalAlpha = 1;
         return;
       }
 
-      const cols = 6;
-      const rows = 5;
-      for (let r = 0; r < rows; r += 1) {
-        for (let c = 0; c < cols; c += 1) {
-          const x = ((c + 0.5) / cols) * width;
-          const y = ((r + 0.5) / rows) * height;
-          const sample = sampleWindAtPoint(x, y);
-          if (!sample || sample.speedKmh < 1) continue;
-          const rad = (sample.plumeBearingDeg * Math.PI) / 180;
-          const len = Math.min(26, 12 + sample.speedKmh * 0.45);
-          const x2 = x + Math.sin(rad) * len;
-          const y2 = y - Math.cos(rad) * len;
+      // Fallback when Path2D is unavailable
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      for (const p of trails) {
+        const len = p.xs.length;
+        if (len < 2) continue;
+        for (let n = 0; n < len - 1; n += 1) {
+          const alphaFrac = (n + 1) / len;
+          const colorIdx = p.cs[n] ?? 0;
 
-          ctx.save();
+          ctx.globalAlpha = alphaFrac * 0.85;
+          ctx.lineWidth = 3.2;
+          ctx.strokeStyle = "rgba(15, 23, 42, 0.72)";
           ctx.beginPath();
-          ctx.moveTo(x, y);
-          ctx.lineTo(x2, y2);
-          ctx.strokeStyle = "rgba(3, 105, 161, 0.38)";
-          ctx.lineWidth = 1.6;
-          ctx.lineCap = "round";
+          ctx.moveTo(p.xs[n], p.ys[n]);
+          ctx.lineTo(p.xs[n + 1], p.ys[n + 1]);
           ctx.stroke();
-          ctx.restore();
+
+          ctx.globalAlpha = alphaFrac;
+          ctx.lineWidth = 1.6;
+          ctx.strokeStyle = WIND_SPEED_BUCKETS[colorIdx]?.color ?? WIND_SPEED_BUCKETS[0].color;
+          ctx.beginPath();
+          ctx.moveTo(p.xs[n], p.ys[n]);
+          ctx.lineTo(p.xs[n + 1], p.ys[n + 1]);
+          ctx.stroke();
         }
       }
-      drawPlumeChevrons(0.45);
+      ctx.globalAlpha = 1;
     };
 
-    let rafId: number | null = null;
-    let lastTime = performance.now();
-    const startTime = lastTime;
+    const drawStaticFrame = () => {
+      clearCanvas();
+      if (width <= 0 || height <= 0) return;
 
-    const tick = (now: number) => {
-      const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
-      lastTime = now;
-      const elapsedSec = (now - startTime) / 1000;
+      const curr = latestRef.current;
+      const spatialActive =
+        Boolean(curr.windGrid) || Boolean(curr.regionalGrid && curr.regionalGrid.length > 0);
+      const shouldDrawStreamlines = spatialActive || !curr.isCalm;
 
-      syncCanvasTransform();
-      if (width > 0 && height > 0) {
-        ctx.clearRect(0, 0, width, height);
-
-        if (latestRef.current.isCalm) {
-          drawCalmRings(elapsedSec, false);
-        } else {
-          ctx.lineCap = "round";
-          for (let i = 0; i < particles.length; i += 1) {
-            const p = particles[i];
-            p.age += dt;
-            if (p.age >= p.maxAge || p.x < -20 || p.x > width + 20 || p.y < -20 || p.y > height + 20) {
-              particles[i] = spawnParticle(width, height, false);
-              continue;
+      if (shouldDrawStreamlines && cols > 0 && rows > 0) {
+        const staticTrails: StreamParticle[] = [];
+        const spacing = 56;
+        for (let sy = spacing / 2; sy < height; sy += spacing) {
+          for (let sx = spacing / 2; sx < width; sx += spacing) {
+            const p: StreamParticle = { xs: [sx], ys: [sy], cs: [], age: 0, life: 16 };
+            for (let step = 0; step < 14; step += 1) {
+              const curX = p.xs[p.xs.length - 1];
+              const curY = p.ys[p.ys.length - 1];
+              const idx = cellIndex(curX, curY);
+              if (idx < 0 || Number.isNaN(vx[idx]) || (vx[idx] === 0 && vy[idx] === 0)) {
+                break;
+              }
+              p.xs.push(curX + vx[idx] * 2);
+              p.ys.push(curY + vy[idx] * 2);
+              p.cs.push(windSpeedMsToBucketIndex(sp[idx]));
             }
-
-            const sample = sampleWindAtPoint(p.x, p.y);
-            if (!sample || sample.speedKmh < 1) {
-              continue;
-            }
-
-            const speedPx = Math.max(22, Math.min(78, 16 + sample.speedKmh * 2.2));
-            const rad = (sample.plumeBearingDeg * Math.PI) / 180;
-            const vx = Math.sin(rad) * speedPx;
-            const vy = -Math.cos(rad) * speedPx;
-
-            const prevX = p.x;
-            const prevY = p.y;
-            p.x += vx * dt;
-            p.y += vy * dt;
-
-            const lifeRatio = p.age / p.maxAge;
-            const fade = Math.sin(lifeRatio * Math.PI);
-            const alpha = Math.max(0.08, Math.min(0.56, fade * 0.56));
-
-            const tailLen = Math.min(26, 11 + sample.speedKmh * 0.55);
-            const tailX = p.x - Math.sin(rad) * tailLen;
-            const tailY = p.y + Math.cos(rad) * tailLen;
-
-            // Only draw if particle stayed within canvas jump bounds
-            if (Math.hypot(p.x - prevX, p.y - prevY) < 40) {
-              const grad = ctx.createLinearGradient(tailX, tailY, p.x, p.y);
-              grad.addColorStop(0, "rgba(3, 105, 161, 0)");
-              grad.addColorStop(1, `rgba(3, 105, 161, ${alpha.toFixed(3)})`);
-              ctx.beginPath();
-              ctx.moveTo(tailX, tailY);
-              ctx.lineTo(p.x, p.y);
-              ctx.strokeStyle = grad;
-              ctx.lineWidth = 1.8;
-              ctx.stroke();
+            if (p.xs.length >= 2) {
+              staticTrails.push(p);
             }
           }
-
-          const chevronSpeed = latestRef.current.uniformWind
-            ? Math.max(0.22, Math.min(0.65, latestRef.current.uniformWind.speedKmh * 0.022))
-            : 0.3;
-          drawPlumeChevrons((elapsedSec * chevronSpeed) % 1);
         }
+        drawTrailsBatched(staticTrails);
       }
 
-      rafId = window.requestAnimationFrame(tick);
+      if (curr.isCalm) {
+        drawCalmRings(0, true);
+      }
+      if (curr.plumeOverlay && !curr.isCalm) {
+        drawPlumeChevrons(0.45);
+      }
     };
 
-    const handleViewportChange = () => {
+    const stepFrame = (now: number) => {
+      if (destroyed || moving) return;
+      rafId = window.requestAnimationFrame(stepFrame);
+      if (lastFrame && now - lastFrame < FRAME_INTERVAL_MS) return;
+      lastFrame = now;
+
+      const elapsedSec = (now - startTime) / 1000;
+      clearCanvas();
+      if (width <= 0 || height <= 0) return;
+
+      const curr = latestRef.current;
+      const spatialActive =
+        Boolean(curr.windGrid) || Boolean(curr.regionalGrid && curr.regionalGrid.length > 0);
+      const shouldDrawStreamlines = spatialActive || !curr.isCalm;
+
+      if (shouldDrawStreamlines) {
+        for (let i = 0; i < particles.length; i += 1) {
+          advanceParticle(particles[i]);
+        }
+        drawTrailsBatched(particles);
+      }
+
+      if (curr.isCalm) {
+        drawCalmRings(elapsedSec, false);
+      }
+
+      if (curr.plumeOverlay && !curr.isCalm) {
+        const localSpeedKmh = curr.localWindAnchor?.speedKmh ?? curr.uniformWind?.speedKmh;
+        const chevronSpeed =
+          typeof localSpeedKmh === "number"
+            ? Math.max(0.22, Math.min(0.65, localSpeedKmh * 0.022))
+            : 0.3;
+        drawPlumeChevrons((elapsedSec * chevronSpeed) % 1);
+      }
+    };
+
+    const startLoop = () => {
+      if (rafId !== null || moving || destroyed || reducedMotion || document.hidden) return;
+      lastFrame = 0;
+      startTime = performance.now();
+      rafId = window.requestAnimationFrame(stepFrame);
+    };
+
+    const rebuild = () => {
+      if (destroyed) return;
+      stopLoop();
+      if (!syncCanvasTransform()) return;
+      clearCanvas();
+
+      const curr = latestRef.current;
+      const spatialActive =
+        Boolean(curr.windGrid) || Boolean(curr.regionalGrid && curr.regionalGrid.length > 0);
+      const shouldComputeField = spatialActive || !curr.isCalm;
+
+      cols = Math.ceil(width / CELL_SIZE) + 1;
+      rows = Math.ceil(height / CELL_SIZE) + 1;
+      const totalCells = cols * rows;
+      vx = new Float32Array(totalCells);
+      vy = new Float32Array(totalCells);
+      sp = new Float32Array(totalCells);
+
+      if (shouldComputeField) {
+        for (let r = 0; r < rows; r += 1) {
+          const y = r * CELL_SIZE;
+          for (let c = 0; c < cols; c += 1) {
+            const x = c * CELL_SIZE;
+            const idx = r * cols + c;
+            const ll = map.containerPointToLatLng([x, y]);
+            const sample = Number.isFinite(ll.lat) && Number.isFinite(ll.lng)
+              ? sampleWindAtLatLng(ll.lat, ll.lng)
+              : null;
+
+            if (!sample) {
+              vx[idx] = Number.NaN;
+              vy[idx] = Number.NaN;
+              sp[idx] = 0;
+              continue;
+            }
+
+            if (sample.speedMs < 0.05) {
+              vx[idx] = 0;
+              vy[idx] = 0;
+              sp[idx] = sample.speedMs;
+              continue;
+            }
+
+            const stepPx = Math.max(0.75, Math.min(3.8, 0.55 + sample.speedMs * 0.34));
+            vx[idx] = (sample.u / sample.speedMs) * stepPx;
+            vy[idx] = (-sample.v / sample.speedMs) * stepPx;
+            sp[idx] = sample.speedMs;
+          }
+        }
+      } else {
+        vx.fill(Number.NaN);
+        vy.fill(Number.NaN);
+      }
+
       if (reducedMotion) {
         drawStaticFrame();
+        return;
+      }
+
+      const count = Math.max(110, Math.min(420, Math.round((width * height) / 2200)));
+      particles = Array.from({ length: count }, () => {
+        const p: StreamParticle = { xs: [], ys: [], cs: [], age: 0, life: 0 };
+        spawnParticle(p);
+        p.age = Math.floor(Math.random() * p.life * 0.6);
+        return p;
+      });
+      startLoop();
+    };
+
+    const handleMoveStart = () => {
+      moving = true;
+      stopLoop();
+      clearCanvas();
+    };
+
+    const handleMoveEnd = () => {
+      moving = false;
+      rebuild();
+    };
+
+    const handleVisibility = () => {
+      if (document.hidden) {
+        stopLoop();
       } else {
-        syncCanvasTransform();
+        startLoop();
       }
     };
 
-    map.on("move zoom moveend zoomend resize", handleViewportChange);
+    rebuildRef.current = rebuild;
+    map.on("movestart zoomstart", handleMoveStart);
+    map.on("moveend zoomend resize", handleMoveEnd);
+    document.addEventListener("visibilitychange", handleVisibility);
 
-    if (reducedMotion) {
-      staticRedrawRef.current = drawStaticFrame;
-      drawStaticFrame();
-    } else {
-      staticRedrawRef.current = null;
-      rafId = window.requestAnimationFrame(tick);
-    }
+    rebuild();
 
     return () => {
-      staticRedrawRef.current = null;
-      if (rafId !== null) {
-        window.cancelAnimationFrame(rafId);
-      }
-      map.off("move zoom moveend zoomend resize", handleViewportChange);
+      destroyed = true;
+      rebuildRef.current = null;
+      stopLoop();
+      map.off("movestart zoomstart", handleMoveStart);
+      map.off("moveend zoomend resize", handleMoveEnd);
+      document.removeEventListener("visibilitychange", handleVisibility);
       canvas.remove();
     };
   }, [options.enabled, options.mapReadyVersion, hasData, options.isCalm]);
 
   useEffect(() => {
-    staticRedrawRef.current?.();
-  }, [options.uniformWind, options.regionalGrid, options.plumeOverlay, options.calmCenter]);
+    rebuildRef.current?.();
+  }, [
+    options.windGrid,
+    options.regionalGrid,
+    options.localWindAnchor,
+    options.uniformWind,
+    options.plumeOverlay,
+    options.calmCenter,
+  ]);
 }
