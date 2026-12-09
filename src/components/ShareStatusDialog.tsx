@@ -60,6 +60,14 @@ export function ShareStatusDialog({ open, onClose, data, placeName }: ShareStatu
   }, [open, cardData]);
 
   const shareText = cardData ? buildStatusShareText(cardData) : "";
+  const lineShareUrl = useMemo(() => {
+    if (!shareText) return null;
+    try {
+      return buildLineShareUrl(shareText);
+    } catch {
+      return null;
+    }
+  }, [shareText]);
   const fileName = "thunfire-status.png";
 
   const handleShareImage = async () => {
@@ -141,15 +149,27 @@ export function ShareStatusDialog({ open, onClose, data, placeName }: ShareStatu
               <Download className="w-4 h-4" aria-hidden="true" />
               บันทึกรูป
             </button>
-            <a
-              href={shareText ? buildLineShareUrl(shareText) : undefined}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="min-h-[46px] rounded-2xl bg-[#04883A] hover:bg-[#037030] text-white font-semibold text-sm inline-flex items-center justify-center gap-2 cursor-pointer transition-colors"
-            >
-              <MessageCircle className="w-4 h-4" aria-hidden="true" />
-              ส่งทาง LINE
-            </a>
+            {lineShareUrl ? (
+              <a
+                href={lineShareUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="min-h-[46px] rounded-2xl bg-[#04883A] hover:bg-[#037030] text-white font-semibold text-sm inline-flex items-center justify-center gap-2 cursor-pointer transition-colors"
+              >
+                <MessageCircle className="w-4 h-4" aria-hidden="true" />
+                ส่งทาง LINE
+              </a>
+            ) : (
+              <button
+                type="button"
+                disabled
+                aria-disabled="true"
+                className="min-h-[46px] rounded-2xl bg-[#04883A] text-white font-semibold text-sm inline-flex items-center justify-center gap-2 opacity-50 cursor-not-allowed"
+              >
+                <MessageCircle className="w-4 h-4" aria-hidden="true" />
+                ส่งทาง LINE
+              </button>
+            )}
           </div>
         </div>
       </DialogContent>

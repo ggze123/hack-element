@@ -21,7 +21,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { OFFICIAL_CHANNELS, type FireType } from "@/data/playbooks";
 import type { SituationFeedItem } from "@/lib/feed/situationFeed";
 import type { GeoPlace } from "@/lib/geo/types";
-import { haversineDistanceKm, type FirmsHotspot } from "@/lib/plume/plumeEngine";
+import { haversineDistanceKm, type FirmsHotspot, type WindSnapshot } from "@/lib/plume/plumeEngine";
+import type { RegionalWindPoint } from "@/lib/plume/windDisplay";
 
 interface SituationFeedPanelProps {
   items: readonly SituationFeedItem[];
@@ -31,6 +32,8 @@ interface SituationFeedPanelProps {
   firmsCachedAtIso: string | null;
   firmsLoading: boolean;
   homePlace: GeoPlace | null;
+  homeWind?: WindSnapshot | null;
+  regionalWindGrid?: readonly RegionalWindPoint[];
   onRefreshFirms: () => void;
   onSelectSituationItem: (place: GeoPlace, suggestedType: FireType, hotspot?: FirmsHotspot) => void;
 }
@@ -84,6 +87,8 @@ export function SituationFeedPanel({
   firmsCachedAtIso,
   firmsLoading,
   homePlace,
+  homeWind,
+  regionalWindGrid,
   onRefreshFirms,
   onSelectSituationItem,
 }: SituationFeedPanelProps) {
@@ -103,6 +108,11 @@ export function SituationFeedPanel({
   const { filteredTotal } = useMemo(
     () => filterAndPrioritizeHotspots(hotspots, timeFilter, homePlace, 450),
     [homePlace, hotspots, timeFilter]
+  );
+
+  const validHotspotCount = useMemo(
+    () => hotspots.filter((hs) => hs.confidence !== "l").length,
+    [hotspots]
   );
 
   const selectedDistanceKm = useMemo(() => {
@@ -182,7 +192,7 @@ export function SituationFeedPanel({
           variant="outline"
           className="h-auto px-2.5 py-0.5 text-xs font-semibold text-ink-muted border-border bg-surface tabular-nums"
         >
-          {hotspots.length} สัญญาณ · {items.length} อำเภอ
+          {validHotspotCount} สัญญาณ · {items.length} อำเภอ
         </Badge>
       </div>
 
@@ -238,6 +248,8 @@ export function SituationFeedPanel({
               hotspots={hotspots}
               situationItems={items}
               homePlace={homePlace}
+              homeWind={homeWind}
+              regionalWindGrid={regionalWindGrid}
               timeFilter={timeFilter}
               selectedSpotKey={selectedSpot?.spotKey ?? null}
               onSelectHotspot={(hotspot, place, groupItem, spotKey) =>

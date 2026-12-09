@@ -15,6 +15,7 @@ import {
 import { isAllowedShortMapsUrl, parseDirectLocationInput } from "@/lib/geo/parseDirectLocation";
 import {
   clearGeocodeCachesForTest,
+  parseThaiSoiQuery,
   resetLongdoRateWindowForTest,
   reverseGeocodeServer,
   searchSoiServer,
@@ -106,6 +107,73 @@ describe("parseDirectLocationInput & SSRF short URL validation", () => {
     expect(isAllowedShortMapsUrl("http://maps.app.goo.gl/xyz")).toBe(false);
     expect(isAllowedShortMapsUrl("https://evil.example.com/maps")).toBe(false);
     expect(isAllowedShortMapsUrl("https://goo.gl/other/xyz")).toBe(false);
+  });
+
+  it("parses Google Maps DMS, DDM, and directional-hemisphere coordinates", () => {
+    expect(parseDirectLocationInput(`13°36'51.9"N 100°38'50.1"E`)).toEqual({
+      kind: "coords",
+      lat: 13.61442,
+      lng: 100.64725,
+      sourceLabelTh: "ค่าองศา (DMS)",
+    });
+
+    expect(parseDirectLocationInput("13° 36′ 51.9″ N, 100° 38′ 50.1″ E")).toEqual({
+      kind: "coords",
+      lat: 13.61442,
+      lng: 100.64725,
+      sourceLabelTh: "ค่าองศา (DMS)",
+    });
+
+    expect(parseDirectLocationInput("N 13°36'51.9'' E 100°38'50.1''")).toEqual({
+      kind: "coords",
+      lat: 13.61442,
+      lng: 100.64725,
+      sourceLabelTh: "ค่าองศา (DMS)",
+    });
+
+    expect(parseDirectLocationInput("13°36.865'N 100°38.835'E")).toEqual({
+      kind: "coords",
+      lat: 13.61442,
+      lng: 100.64725,
+      sourceLabelTh: "ค่าองศา (DMS)",
+    });
+
+    expect(
+      parseDirectLocationInput("https://www.google.com/maps/search/13.7563,+100.5018?entry=tts")
+    ).toEqual({
+      kind: "coords",
+      lat: 13.7563,
+      lng: 100.5018,
+      sourceLabelTh: "ลิงก์ Google Maps",
+    });
+
+    expect(parseDirectLocationInput("https://maps.google.com/?q=loc:13.7563,100.5018")).toEqual({
+      kind: "coords",
+      lat: 13.7563,
+      lng: 100.5018,
+      sourceLabelTh: "ลิงก์ Google Maps",
+    });
+
+    expect(parseDirectLocationInput("13.61442°N, 100.64725°E")).toEqual({
+      kind: "coords",
+      lat: 13.61442,
+      lng: 100.64725,
+      sourceLabelTh: "ค่าองศา (DMS)",
+    });
+
+    expect(parseDirectLocationInput(`https://maps.google.com/?q=13°36'51.9"N+100°38'50.1"E`)).toEqual({
+      kind: "coords",
+      lat: 13.61442,
+      lng: 100.64725,
+      sourceLabelTh: "ลิงก์ Google Maps",
+    });
+
+    expect(parseDirectLocationInput(`35°40'34.3"N 139°39'01.1"E`)).toEqual({
+      kind: "out_of_thailand",
+    });
+
+    expect(parseDirectLocationInput(`13°65'10"N 100°38'50"E`)).toBeNull();
+    expect(parseDirectLocationInput(`13°36'51.9"N 100°38'50.1"S`)).toBeNull();
   });
 });
 
@@ -357,6 +425,154 @@ describe("geocodeService (4-layer shield: cache, coalescing, failover, complianc
     expect(healthJson.mapboxKeyConfigured).toBe(true);
     expect(healthText).not.toContain("super-secret-longdo-key");
     expect(healthText).not.toContain("super-secret-mapbox-token");
+  });
+
+  it("excludes Mapbox postcode matches, expands colloquial Thai soi queries in 2 hops, enriches district/province, and deduplicates", async () => {
+    const parsed = parseThaiSoiQuery("วัดด่านซอย 32");
+    expect(parsed.baseStem).toBe("วัดด่าน");
+    expect(parsed.soiNumber).toBe("32");
+    expect(parsed.compactQuery).toBe("วัดด่าน 32");
+    expect(parsed.semanticTokens).toEqual(["วัดด่าน"]);
+
+    const requestedUrls: string[] = [];
+    const fetchMock = vi.fn(async (url: RequestInfo | URL) => {
+      const u = String(url);
+      requestedUrls.push(u);
+
+      if (u.includes("search.longdo.com")) {
+        const kw = new URL(u).searchParams.get("keyword") ?? "";
+        if (kw === "วัดด่าน 32") {
+          return new Response(JSON.stringify({ data: [] }), { status: 200 });
+        }
+        if (kw === "วัดด่าน") {
+          // Two duplicate road segments without province address
+          return new Response(
+            JSON.stringify({
+              data: [
+                {
+                  id: "r1",
+                  name: "ถนนวัดด่านสำโรง",
+                  address: "",
+                  lat: 13.63891,
+                  lon: 100.61401,
+                },
+                {
+                  id: "r2",
+                  name: "ถนนวัดด่านสำโรง",
+                  address: "",
+                  lat: 13.63116,
+                  lon: 100.62855,
+                },
+              ],
+            }),
+            { status: 200 }
+          );
+        }
+        if (kw === "ด่านสำโรง 32") {
+          return new Response(
+            JSON.stringify({
+              data: [
+                {
+                  id: "soi-32",
+                  name: "ด่านสำโรง 32",
+                  address: "",
+                  lat: 13.63838,
+                  lon: 100.61957,
+                },
+              ],
+            }),
+            { status: 200 }
+          );
+        }
+        return new Response(JSON.stringify({ data: [] }), { status: 200 });
+      }
+
+      if (u.includes("api.mapbox.com")) {
+        // Simulate noisy Mapbox response returning Surin postcode 32000 & irrelevant Nong Chok Soi 32
+        return new Response(
+          JSON.stringify({
+            features: [
+              {
+                id: "postcode.32000",
+                text: "32000",
+                place_name: "32000, อำเภอเมืองสุรินทร์, จังหวัดสุรินทร์, ประเทศไทย",
+                center: [103.4993, 14.8875],
+              },
+              {
+                id: "soi.32.nongchok",
+                text: "ซอย 32",
+                place_name: "ซอย 32, หนองจอก, กรุงเทพมหานคร",
+                center: [100.86, 13.85],
+              },
+            ],
+          }),
+          { status: 200 }
+        );
+      }
+
+      if (u.includes("photon.komoot.io")) {
+        return new Response(JSON.stringify({ features: [] }), { status: 200 });
+      }
+
+      throw new Error(`Unexpected URL: ${u}`);
+    });
+
+    const res = await searchSoiServer("วัดด่านซอย 32", {
+      longdoKey: "test-longdo-key",
+      mapboxToken: "test-mapbox-token",
+      near: { lat: 13.64, lng: 100.62 },
+      fetchImpl: fetchMock as unknown as typeof fetch,
+    });
+
+    const mapboxCalls = requestedUrls.filter((u) => u.includes("api.mapbox.com"));
+    expect(mapboxCalls.length).toBeGreaterThanOrEqual(1);
+    expect(
+      mapboxCalls.every((u) => u.includes("types=address,poi,neighborhood,locality,place,district"))
+    ).toBe(true);
+
+    expect(res.ok).toBe(true);
+    expect(res.results.length).toBeGreaterThanOrEqual(2);
+    // Irrelevant Surin postcode and Nong Chok Soi 32 must NOT appear
+    expect(JSON.stringify(res.results)).not.toContain("สุรินทร์");
+    expect(JSON.stringify(res.results)).not.toContain("32000");
+    expect(JSON.stringify(res.results)).not.toContain("หนองจอก");
+
+    // Exact soi 32 in Samut Prakan comes first, with enriched sublabel
+    expect(res.results[0]?.labelTh).toBe("ด่านสำโรง 32");
+    expect(res.results[0]?.sublabelTh).toContain("สมุทรปราการ");
+
+    // Duplicate "ถนนวัดด่านสำโรง" in the same amphoe is deduplicated to 1 entry
+    const roadMatches = res.results.filter((r) => r.labelTh === "ถนนวัดด่านสำโรง");
+    expect(roadMatches).toHaveLength(1);
+    assertNoForbiddenEntities(JSON.stringify(res));
+  });
+
+  it("refuses to cache empty Photon results when primary providers fail and sets no-store on /api/geocode & /api/reverse failures", async () => {
+    process.env.LONGDO_MAP_API_KEY = "test-longdo-key";
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: RequestInfo | URL) => {
+        const u = String(url);
+        if (u.includes("search.longdo.com")) {
+          return new Response("Rate limit", { status: 429 });
+        }
+        if (u.includes("photon.komoot.io")) {
+          return new Response(JSON.stringify({ features: [] }), { status: 200 });
+        }
+        return new Response("down", { status: 503 });
+      })
+    );
+
+    const geoReq = new NextRequest("http://localhost:3000/api/geocode?q=%E0%B8%8B%E0%B8%AD%E0%B8%A2%E0%B8%97%E0%B8%94%E0%B8%AA%E0%B8%AD%E0%B8%9A99");
+    const geoRes = await getGeocodeRoute(geoReq);
+    expect(geoRes.headers.get("Cache-Control")).toBe("no-store");
+    const geoJson = (await geoRes.json()) as { ok: boolean; errorCode?: string };
+    expect(geoJson.ok).toBe(false);
+    expect(geoJson.errorCode).toBe("PRIMARY_GEOCODE_DEGRADED");
+
+    const revReq = new NextRequest("http://localhost:3000/api/reverse?lat=13.7563&lng=100.5018");
+    const revRes = await getReverseRoute(revReq);
+    expect(revRes.headers.get("Cache-Control")).toBe("no-store");
   });
 });
 

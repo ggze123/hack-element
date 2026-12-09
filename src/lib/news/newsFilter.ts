@@ -58,7 +58,7 @@ export function mergeAndSortNews(
 
   const merged: NewsItem[] = [];
   for (const item of [...sortedLive, ...sortedCurated]) {
-    const key = item.titleTh.trim().toLowerCase();
+    const key = item.community ? `id:${item.id}` : item.titleTh.trim().toLowerCase();
     if (!key || seenTitles.has(key)) {
       continue;
     }

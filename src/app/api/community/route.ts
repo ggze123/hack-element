@@ -7,10 +7,28 @@ import {
   COMMUNITY_TEXT_MAX,
 } from "@/lib/community/communityPost";
 import { getGeoIndex } from "@/lib/geo";
-import { addCommunityPost, readCommunityPosts, removeCommunityPost } from "@/lib/server/communityStore";
+import {
+  addCommunityPost,
+  clearCommunityAuthFailures,
+  isCommunityAuthRateLimited,
+  readCommunityPostsResult,
+  recordCommunityAuthFailure,
+  removeCommunityPost,
+} from "@/lib/server/communityStore";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
+
+function extractClientIp(req: Request): string {
+  const vercelIp = req.headers.get("x-vercel-forwarded-for")?.split(",").pop()?.trim();
+  if (vercelIp) return vercelIp;
+  const realIp = req.headers.get("x-real-ip")?.trim();
+  if (realIp) return realIp;
+  const forwarded = req.headers.get("x-forwarded-for");
+  if (!forwarded) return "local";
+  const parts = forwarded.split(",").map((part) => part.trim()).filter(Boolean);
+  return parts[parts.length - 1] || "local";
+}
 
 export interface CommunityListResponse {
   readonly ok: boolean;
@@ -18,9 +36,15 @@ export interface CommunityListResponse {
 }
 
 export async function GET(): Promise<NextResponse<CommunityListResponse>> {
-  const items = await readCommunityPosts();
+  const res = await readCommunityPostsResult();
+  if (!res.ok) {
+    return NextResponse.json(
+      { ok: false, items: [] },
+      { headers: { "Cache-Control": "no-store" } }
+    );
+  }
   return NextResponse.json(
-    { ok: true, items },
+    { ok: true, items: res.items },
     { headers: { "Cache-Control": "public, s-maxage=30, stale-while-revalidate=60" } }
   );
 }
@@ -40,9 +64,12 @@ function fail(status: number, messageTh: string) {
   return NextResponse.json({ ok: false, messageTh }, { status, headers: { "Cache-Control": "no-store" } });
 }
 
-async function denyWrongCode() {
+async function denyWrongCode(ip: string) {
+  recordCommunityAuthFailure(ip);
   // Slow down guessing a little.
-  await new Promise((r) => setTimeout(r, 600));
+  if (process.env.NODE_ENV !== "test") {
+    await new Promise((r) => setTimeout(r, 600));
+  }
   return fail(401, "รหัสสำหรับส่งข่าวไม่ถูกต้อง ลองพิมพ์ใหม่ หรือติดต่อทีมทันไฟ");
 }
 
@@ -62,9 +89,14 @@ export async function POST(req: Request) {
   if (!process.env.COMMUNITY_SUBMIT_CODE?.trim()) {
     return fail(503, "ระบบส่งข่าวยังไม่เปิดใช้ (ยังไม่ได้ตั้งรหัสส่งข่าว)");
   }
+  const ip = extractClientIp(req);
+  if (isCommunityAuthRateLimited(ip)) {
+    return fail(429, "ลองรหัสผิดหลายครั้งเกินไป กรุณารอสักครู่แล้วลองใหม่");
+  }
   const body = await readBody(req);
   if (!body) return fail(400, "ข้อมูลที่ส่งมาไม่ถูกต้อง ลองใหม่อีกครั้ง");
-  if (!codeMatches(body.code)) return denyWrongCode();
+  if (!codeMatches(body.code)) return denyWrongCode(ip);
+  clearCommunityAuthFailures(ip);
 
   const nowMs = Date.now();
   const result = buildCommunityNewsItem({
@@ -93,9 +125,17 @@ export async function POST(req: Request) {
 
 /** Take a posted item down. */
 export async function DELETE(req: Request) {
+  if (!process.env.COMMUNITY_SUBMIT_CODE?.trim()) {
+    return fail(503, "ระบบส่งข่าวยังไม่เปิดใช้ (ยังไม่ได้ตั้งรหัสส่งข่าว)");
+  }
+  const ip = extractClientIp(req);
+  if (isCommunityAuthRateLimited(ip)) {
+    return fail(429, "ลองรหัสผิดหลายครั้งเกินไป กรุณารอสักครู่แล้วลองใหม่");
+  }
   const body = await readBody(req);
   if (!body) return fail(400, "ข้อมูลที่ส่งมาไม่ถูกต้อง ลองใหม่อีกครั้ง");
-  if (!codeMatches(body.code)) return denyWrongCode();
+  if (!codeMatches(body.code)) return denyWrongCode(ip);
+  clearCommunityAuthFailures(ip);
   if (typeof body.id !== "string" || !body.id) return fail(400, "ไม่พบข่าวที่จะลบ");
   const removed = await removeCommunityPost(body.id);
   if (removed === "not_found") return fail(404, "ไม่พบข่าวนี้ อาจถูกลบไปแล้ว");

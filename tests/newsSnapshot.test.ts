@@ -220,4 +220,84 @@ describe("scheduled news snapshot", () => {
     expect(body.aiMode).toBe("gemini");
     expect(body.items).toHaveLength(1);
   });
+
+  it("preserves prior snapshot AI items from Blob on cold container when batch 2 fails all retries", async () => {
+    const places = ["บางพลี", "บางบ่อ", "พานทอง", "ศรีราชา", "ปลวกแดง", "บ้านฉาง", "บางปะกง", "เมืองระยอง", "บ้านบึง", "สัตหีบ"];
+    const rssFor = (subset: string[], offset: number) =>
+      `<rss><channel>${subset
+        .map(
+          (p, i) =>
+            `<item><title>ไฟไหม้โกดัง อ.${p}</title><link>https://www.thaipbs.or.th/news/content/9200${i + offset}</link><description>x</description><pubDate>Mon, 07 Dec 2026 0${(i + offset) % 9}:00:00 GMT</pubDate></item>`
+        )
+        .join("")}</channel></rss>`;
+    const fireRss = rssFor(places.slice(0, 5), 0);
+    const dustRss = rssFor(places.slice(5), 5);
+
+    // Seed an existing Blob snapshot from an earlier run
+    store.saved = {
+      version: 1,
+      fetchedAtIso: new Date(Date.now() - 30 * 60 * 1000).toISOString(),
+      items: places.map((p, idx) => ({
+        id: `prev-${idx}`,
+        era: "live" as const,
+        category: "fire" as const,
+        fireType: "chemical_industrial" as const,
+        titleTh: `สรุปเดิม: ${p}`,
+        summaryTh: `สรุปเดิม ${p}`,
+        detailParagraphsTh: [`รายละเอียดเดิม ${p}`],
+        safetyLessonTh: "ติดตามประกาศ ปภ. 1784",
+        displayDateTh: "7 ธ.ค. 2569",
+        yearBe: 2569,
+        sortTimestampMs: Date.now() - 30 * 60 * 1000 - idx * 1000,
+        placeLabelTh: `อ.${p}`,
+        geoCode: null,
+        sourceNameTh: "Thai PBS",
+        sourceUrl: `https://www.thaipbs.or.th/news/content/9200${idx}`,
+        aiEnriched: true,
+      })),
+    };
+
+    // Simulate cold container (empty in-memory map)
+    clearLiveNewsCache();
+
+    let geminiBatchCalls = 0;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
+        const u = String(url);
+        if (u.startsWith("https://news.google.com/")) {
+          return new Response(u.includes("PM2.5") ? dustRss : fireRss, { status: 200 });
+        }
+        geminiBatchCalls += 1;
+        // Batch 1 (call 1) succeeds; Batch 2 (subsequent calls) fails with 503
+        if (geminiBatchCalls > 1) {
+          return new Response("high demand", { status: 503 });
+        }
+        const body = JSON.parse(String(init?.body ?? "{}")) as { input?: string };
+        const input = JSON.parse(body.input ?? "[]") as Array<{ candidateIndex: number; title: string }>;
+        const items = input.map((c) => ({
+          candidateIndex: c.candidateIndex,
+          keep: true,
+          category: "fire",
+          fireType: "chemical_industrial",
+          titleTh: `สรุปใหม่: ${c.title}`,
+          summaryTh: `AI ใหม่ ${c.title}`,
+          detailParagraphsTh: [`รายละเอียด ${c.title}`],
+          safetyLessonTh: "ติดตามประกาศ ปภ. 1784",
+        }));
+        return new Response(
+          JSON.stringify({
+            steps: [{ type: "model_output", content: [{ type: "text", text: JSON.stringify({ items }) }] }],
+          }),
+          { status: 200 }
+        );
+      })
+    );
+
+    const res = await refreshNewsSnapshot({ maxAttempts: 1, sleep: noSleep });
+    expect(res.ok).toBe(true);
+    // All 10 articles remain in the snapshot (new from batch 1 + recalled from prior Blob snapshot for batch 2)
+    expect(store.saved?.items).toHaveLength(10);
+    expect(store.saved?.items.some((i) => i.titleTh.startsWith("สรุปเดิม:"))).toBe(true);
+  });
 });

@@ -31,6 +31,7 @@ interface LazyPlumeMapProps {
   firePickMode?: boolean;
   onPickFirePoint?: (lat: number, lng: number) => void;
   showHistoricalHotspots?: boolean;
+  autoPinEditNonce?: number;
 }
 
 function getCoordSourceBadge(homePlace: GeoPlace): { label: string; className: string } {
@@ -71,6 +72,7 @@ export function LazyPlumeMap({
   firePickMode,
   onPickFirePoint,
   showHistoricalHotspots,
+  autoPinEditNonce = 0,
 }: LazyPlumeMapProps) {
   const cartoApiKey = process.env.NEXT_PUBLIC_CARTO_API_KEY?.trim() ?? "";
   const [tileFailed, setTileFailed] = useState(false);
@@ -79,7 +81,7 @@ export function LazyPlumeMap({
     setTileFailed(true);
   }, []);
 
-  if (!homePlace && !incidentPlace) {
+  if (!homePlace && !incidentPlace && !autoPinEditNonce) {
     return null;
   }
 
@@ -132,6 +134,7 @@ export function LazyPlumeMap({
           firePickMode={firePickMode}
           onPickFirePoint={onPickFirePoint}
           showHistoricalHotspots={showHistoricalHotspots}
+          autoPinEditNonce={autoPinEditNonce}
         />
       )}
     </Card>

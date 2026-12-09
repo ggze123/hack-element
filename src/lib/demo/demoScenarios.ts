@@ -1,8 +1,20 @@
-import type { Pm25HistorySnapshot, RegionalPm25Snapshot } from "@/lib/clients/openMeteo";
+import {
+  THAILAND_WIND_GRID_ANCHORS,
+  type Pm25HistorySnapshot,
+  type RegionalPm25Snapshot,
+} from "@/lib/clients/openMeteo";
 import { buildPresetPatch, createSimHotspot, type DevPresetId } from "@/lib/dev/simPresets";
 import { getGeoIndex, resolveByCode } from "@/lib/geo";
 import type { GeoIndex, GeoPlace } from "@/lib/geo/types";
-import { haversineDistanceKm, type FirmsHotspot, type WindSnapshot } from "@/lib/plume/plumeEngine";
+import {
+  bearingToThaiDirection8,
+  haversineDistanceKm,
+  windFromToPlumeBearingDeg,
+  type FirmsHotspot,
+  type WindForecastSlot,
+  type WindSnapshot,
+} from "@/lib/plume/plumeEngine";
+import type { RegionalWindPoint } from "@/lib/plume/windDisplay";
 
 export type DemoScenarioId =
   | "smoke_toward_home"
@@ -79,6 +91,7 @@ export interface DemoData {
   readonly hotspots: readonly FirmsHotspot[];
   readonly firmsOk: boolean;
   readonly wind: WindSnapshot;
+  readonly regionalWindGrid: readonly RegionalWindPoint[];
   readonly pm25: RegionalPm25Snapshot;
   readonly pm25History: Pm25HistorySnapshot;
 }
@@ -138,6 +151,56 @@ function buildPm25History(current: number, nowMs: number): Pm25HistorySnapshot {
   return { ok: true, points };
 }
 
+function buildDemoWindForecast(
+  scenarioId: DemoScenarioId,
+  baseFromDeg: number,
+  baseSpeedKmh: number,
+  nowMs: number
+): WindForecastSlot[] {
+  const offsets: readonly (2 | 4 | 6)[] = [2, 4, 6];
+  const hourMs = 60 * 60 * 1000;
+  return offsets.map((offsetHours, idx) => {
+    // In smoke_away, rotate wind gradually toward the home bearing at +4h and +6h to showcase shift alerts
+    const degDelta =
+      scenarioId === "smoke_away"
+        ? idx === 0
+          ? 70
+          : idx === 1
+            ? 155
+            : 178
+        : scenarioId === "near_calm"
+          ? idx * 25
+          : (idx + 1) * 12;
+    const windDirectionFromDeg = ((baseFromDeg + degDelta) % 360 + 360) % 360;
+    const speedDelta = scenarioId === "near_calm" ? idx * 1.4 : idx * 1.2 - 0.6;
+    const windSpeedKmh = Math.max(1.5, Math.round((baseSpeedKmh + speedDelta) * 10) / 10);
+    const plumeBearingDeg = windFromToPlumeBearingDeg(windDirectionFromDeg);
+    return {
+      offsetHours,
+      iso: new Date(nowMs + offsetHours * hourMs).toISOString(),
+      windSpeedKmh,
+      windDirectionFromDeg,
+      plumeBearingDeg,
+      plumeDirectionTh: bearingToThaiDirection8(plumeBearingDeg),
+    };
+  });
+}
+
+function buildDemoRegionalWindGrid(baseFromDeg: number, baseSpeedKmh: number): RegionalWindPoint[] {
+  return THAILAND_WIND_GRID_ANCHORS.map((pt, idx) => {
+    const waveDeg = ((idx * 17) % 44) - 22;
+    const windFromDeg = ((baseFromDeg + waveDeg) % 360 + 360) % 360;
+    const speedKmh = Math.max(4, Math.round((baseSpeedKmh + ((idx % 5) - 2) * 1.8) * 10) / 10);
+    return {
+      lat: pt.lat,
+      lng: pt.lng,
+      speedKmh,
+      windFromDeg,
+      plumeBearingDeg: windFromToPlumeBearingDeg(windFromDeg),
+    };
+  });
+}
+
 /**
  * Builds the simulated feeds for one demo scenario, placed around `anchor` (the demo home),
  * so every scenario reads the same wherever the visitor sets their home.
@@ -160,13 +223,19 @@ export function buildDemoData(
         windSpeedKmh: patch.windSpeedKmh,
         windDirectionFromDeg: patch.windFromDeg,
         observedAtIso,
+        forecastSlots: buildDemoWindForecast(scenarioId, patch.windFromDeg, patch.windSpeedKmh, nowMs),
       }
     : { windOk: false, windSpeedKmh: null, windDirectionFromDeg: null, observedAtIso: null };
+
+  const regionalWindGrid = patch.windOk
+    ? buildDemoRegionalWindGrid(patch.windFromDeg, Math.max(8, patch.windSpeedKmh))
+    : [];
 
   return {
     hotspots,
     firmsOk: patch.firmsOk,
     wind,
+    regionalWindGrid,
     pm25: {
       aqOk: patch.aqOk,
       pm25: patch.aqOk ? patch.pm25Value : null,

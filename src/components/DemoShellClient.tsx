@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, ChevronDown, FlaskConical } from "lucide-react";
+import { ArrowLeft, ChevronDown, FlaskConical, Lock } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useId, useState } from "react";
@@ -45,7 +45,7 @@ export function DemoShellClient() {
 
   return (
     <DemoModeProvider value={true}>
-      <div className="sticky top-0 z-40 border-b border-amber-300 bg-amber-50/95 text-amber-950 backdrop-blur dark:border-amber-500/40 dark:bg-[#2A1E08]/95 dark:text-amber-100 pt-[env(safe-area-inset-top)]">
+      <div className="sticky top-0 z-[45] border-b border-amber-300 bg-amber-50/95 text-amber-950 backdrop-blur dark:border-amber-500/40 dark:bg-[#2A1E08]/95 dark:text-amber-100 pt-[env(safe-area-inset-top)]">
         <div className="max-w-3xl mx-auto px-4 py-2 flex items-center gap-2">
           <FlaskConical className="w-4 h-4 shrink-0" aria-hidden="true" />
           <div className="min-w-0 flex-1">
@@ -73,7 +73,10 @@ export function DemoShellClient() {
         </div>
 
         {open && (
-          <div id={panelId} className="max-w-3xl mx-auto px-4 pb-3">
+          <div
+            id={panelId}
+            className="max-w-3xl mx-auto px-4 pb-[calc(1.5rem+env(safe-area-inset-bottom))] max-h-[calc(100dvh-5rem)] overflow-y-auto overscroll-contain"
+          >
             <ul className="grid grid-cols-1 sm:grid-cols-2 gap-2" aria-label="เลือกสถานการณ์จำลอง">
               {DEMO_SCENARIOS.map((s) => {
                 const active = s.id === scenarioId;
@@ -104,13 +107,28 @@ export function DemoShellClient() {
               ลองกดได้ทุกอย่างเหมือนเว็บจริง: เปลี่ยนบ้าน ดูแผนที่ อ่านข่าว ดูวิธีรับมือ เปิดเครื่องมือเช็กลม
               หรือวางข้อความข่าวให้ตรวจ ในโหมดนี้ไม่มีการบันทึกบ้านของคุณ
             </p>
-            <Link
-              href="/"
-              className="mt-2 inline-flex min-h-[44px] items-center gap-1.5 text-sm font-semibold underline underline-offset-4"
-            >
-              <ArrowLeft className="w-4 h-4" aria-hidden="true" />
-              กลับไปหน้าเว็บจริง
-            </Link>
+            <div className="mt-2 flex flex-wrap items-center gap-4">
+              <Link
+                href="/"
+                className="inline-flex min-h-[44px] items-center gap-1.5 text-sm font-semibold underline underline-offset-4"
+              >
+                <ArrowLeft className="w-4 h-4" aria-hidden="true" />
+                กลับไปหน้าเว็บจริง
+              </Link>
+              <button
+                type="button"
+                onClick={() => {
+                  void fetch("/api/demo-auth", { method: "DELETE" }).finally(() => {
+                    setOpen(false);
+                    router.refresh();
+                  });
+                }}
+                className="inline-flex min-h-[44px] items-center gap-1.5 text-sm font-semibold underline underline-offset-4 cursor-pointer"
+              >
+                <Lock className="w-4 h-4" aria-hidden="true" />
+                ล็อกหน้าทดลอง
+              </button>
+            </div>
           </div>
         )}
       </div>

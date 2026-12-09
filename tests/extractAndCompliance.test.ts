@@ -33,6 +33,18 @@ describe("compliance guard (FORBIDDEN_ENTITY_REGEX)", () => {
     }
   });
 
+  it("catches obfuscated/dotted corporate forms and avoids false positives on PCL URLs or safe Thai words", () => {
+    expect(hasForbiddenEntity("บ.จ.ก. ตัวอย่าง")).toBe(true);
+    expect(hasForbiddenEntity("ห้างหุ้นส่วนจำกัด ตัวอย่าง")).toBe(true);
+    expect(hasForbiddenEntity("Example Co Ltd")).toBe(true);
+    expect(hasForbiddenEntity("Example Limited")).toBe(true);
+    expect(hasForbiddenEntity("บริ\u200Bษัท ตัวอย่าง")).toBe(true);
+
+    expect(hasForbiddenEntity("https://thunfire-pcl123.vercel.app")).toBe(false);
+    expect(hasForbiddenEntity("ความเสียหายมหาศาล")).toBe(false);
+    expect(hasForbiddenEntity("ไฟไหม้ศาลพระภูมิและศาลหลักเมือง")).toBe(false);
+  });
+
   it("allows legitimate official Thai amphoes containing ศาลา / ศาลี", () => {
     expect(hasForbiddenEntity("อ.ท่าศาลา จ.นครศรีธรรมราช")).toBe(false);
     expect(hasForbiddenEntity("อ.ไพศาลี จ.นครสวรรค์")).toBe(false);
@@ -385,5 +397,34 @@ describe("deterministic LINE text extractor (Zero-Echo & Zero-LLM)", () => {
     );
     const zipExplicit = extractIncidentFromText("ไฟไหม้ รหัสไปรษณีย์ 10520", geo);
     expect(zipExplicit.matchedPlace?.amphoeCode).toBe("1011");
+  });
+
+  it("preserves all 6 districts containing ตาก/เชียงใหม่ and ignores common-word province hints เลย/แพร่", () => {
+    const districtsContainingProvinceName: Array<[string, string]> = [
+      ["ไฟไหม้ อ.ตากใบ จ.นราธิวาส", "9602"],
+      ["ไฟไหม้ป่า อ.บ้านตาก จ.ตาก", "6302"],
+      ["ไฟไหม้ อ.ตากฟ้า จ.นครสวรรค์", "6012"],
+      ["ไฟไหม้ อ.โพธิ์ตาก จ.หนองคาย", "4317"],
+      ["ไฟไหม้ อ.คำตากล้า จ.สกลนคร", "4709"],
+      ["ไฟไหม้ อ.ศรีเชียงใหม่ จ.หนองคาย", "4307"],
+    ];
+    for (const [msg, expectedCode] of districtsContainingProvinceName) {
+      const extracted = extractIncidentFromText(msg, geo);
+      expect(extracted.matchedPlace?.amphoeCode).toBe(expectedCode);
+    }
+
+    const loeiWord = extractIncidentFromText("ไฟไหม้โกดัง อ.เมือง ควันดำมากเลย", geo);
+    expect(loeiWord.needsDisambiguation).toBe(true);
+    expect(loeiWord.signalCodes).toContain("AMBIGUOUS_LOCATION");
+    expect(loeiWord.matchedPlace).toBeNull();
+
+    const phraeWord = extractIncidentFromText("ไฟไหม้โรงงาน อ.เมือง ควันสารเคมีแพร่กระจายไปทั่ว", geo);
+    expect(phraeWord.needsDisambiguation).toBe(true);
+    expect(phraeWord.signalCodes).toContain("AMBIGUOUS_LOCATION");
+    expect(phraeWord.matchedPlace).toBeNull();
+
+    const explicitLoei = extractIncidentFromText("ไฟไหม้ อ.เมือง จ.เลย ควันดำมาก", geo);
+    expect(explicitLoei.needsDisambiguation).toBe(false);
+    expect(explicitLoei.matchedPlace?.amphoeCode).toBe("4201");
   });
 });

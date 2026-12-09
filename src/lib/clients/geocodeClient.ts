@@ -9,7 +9,8 @@ export type { SoiSearchCandidate };
 
 export async function searchSoiPlaces(
   query: string,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  near?: { lat: number; lng: number }
 ): Promise<{ ok: boolean; results: readonly SoiSearchCandidate[]; errorCode?: string }> {
   const trimmed = query.trim();
   if (trimmed.length < 2) {
@@ -17,7 +18,12 @@ export async function searchSoiPlaces(
   }
 
   try {
-    const res = await fetch(`/api/geocode?q=${encodeURIComponent(trimmed)}`, {
+    const params = new URLSearchParams({ q: trimmed });
+    if (near && Number.isFinite(near.lat) && Number.isFinite(near.lng)) {
+      params.set("nearLat", (Math.round(near.lat * 10) / 10).toFixed(1));
+      params.set("nearLng", (Math.round(near.lng * 10) / 10).toFixed(1));
+    }
+    const res = await fetch(`/api/geocode?${params.toString()}`, {
       method: "GET",
       signal,
     });

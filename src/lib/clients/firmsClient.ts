@@ -1,6 +1,6 @@
 import type { FirmsApiResponse } from "@/lib/server/firmsService";
 
-const FIRMS_CLIENT_TIMEOUT_MS = 5000;
+const FIRMS_CLIENT_TIMEOUT_MS = 9000;
 
 export async function fetchThailandHotspots(
   fetchImpl: typeof fetch = fetch

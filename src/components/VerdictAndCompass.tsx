@@ -3,9 +3,12 @@
 import {
   AlertOctagon,
   AlertTriangle,
+  CircleDot,
+  Clock,
   Compass,
   Info,
   MapPin,
+  Navigation2,
   Wind,
 } from "lucide-react";
 import { motion } from "motion/react";
@@ -13,7 +16,18 @@ import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { GeoPlace } from "@/lib/geo/types";
-import type { PlumeAssessment, PlumeExposureState } from "@/lib/plume/plumeEngine";
+import {
+  PLUME_CONFIG,
+  type PlumeAssessment,
+  type PlumeExposureState,
+  type WindForecastSlot,
+} from "@/lib/plume/plumeEngine";
+import {
+  bearingToShortThaiDirection8,
+  describeWindStrengthTh,
+  evaluateForecastShiftTowardHome,
+  formatWindFromToTh,
+} from "@/lib/plume/windDisplay";
 
 interface VerdictAndCompassProps {
   mode: "home_ambient" | "incident_check";
@@ -22,6 +36,8 @@ interface VerdictAndCompassProps {
   assessment: PlumeAssessment;
   windLoading: boolean;
   windObservedAtIso: string | null;
+  windForecast?: readonly WindForecastSlot[];
+  hotspotDataOk?: boolean;
 }
 
 interface StateVisualStyle {
@@ -34,7 +50,22 @@ interface StateVisualStyle {
   Icon: typeof AlertOctagon;
 }
 
-function getStateVisual(state: PlumeExposureState, mode: "home_ambient" | "incident_check"): StateVisualStyle {
+function getStateVisual(
+  state: PlumeExposureState,
+  mode: "home_ambient" | "incident_check",
+  options: { hotspotDataOk: boolean; isCalmWind: boolean }
+): StateVisualStyle {
+  if (mode === "home_ambient" && state === "NO_NEARBY_HOTSPOT_DETECTED" && !options.hotspotDataOk) {
+    return {
+      containerClass: "bg-caution-bg border-caution-border",
+      badgeClass: "bg-[#9A560C] text-white border-transparent",
+      badgeText: "โหลดข้อมูลดาวเทียมไม่ได้",
+      headline: "ยังเช็กสัญญาณไฟไหม้รอบบ้านไม่ได้ อย่าเพิ่งวางใจ",
+      compassStroke: "#FBBF24",
+      compassFill: "rgba(245, 158, 11, 0.18)",
+      Icon: AlertTriangle,
+    };
+  }
   switch (state) {
     case "DOWNWIND_HIGH_RISK":
       return {
@@ -51,7 +82,9 @@ function getStateVisual(state: PlumeExposureState, mode: "home_ambient" | "incid
         containerClass: "bg-caution-bg border-caution-border",
         badgeClass: "bg-[#9A560C] text-white border-transparent",
         badgeText: "ระวังมาก",
-        headline: "ควันอาจลอยค้างอยู่รอบ ๆ ได้ทุกทิศ",
+        headline: options.isCalmWind
+          ? "ควันอาจลอยค้างอยู่รอบ ๆ ได้ทุกทิศ"
+          : "ไฟอยู่ใกล้บ้าน ควันอาจกระจายมาได้ทุกทาง",
         compassStroke: "#FBBF24",
         compassFill: "rgba(245, 158, 11, 0.24)",
         Icon: AlertTriangle,
@@ -128,9 +161,9 @@ function formatBangkokTime(iso: string | null): string {
 }
 
 function buildConePath(halfAngleDeg: number): string {
-  const cx = 56;
-  const cy = 56;
-  const r = 42;
+  const cx = 64;
+  const cy = 64;
+  const r = 46;
   const startRad = ((-90 - halfAngleDeg) * Math.PI) / 180;
   const endRad = ((-90 + halfAngleDeg) * Math.PI) / 180;
   const x1 = cx + r * Math.cos(startRad);
@@ -147,6 +180,8 @@ export function VerdictAndCompass({
   assessment,
   windLoading,
   windObservedAtIso,
+  windForecast = [],
+  hotspotDataOk = true,
 }: VerdictAndCompassProps) {
   if (windLoading) {
     return (
@@ -167,12 +202,50 @@ export function VerdictAndCompass({
     );
   }
 
-  const visual = getStateVisual(assessment.state, mode);
+  const isRadialCaution = assessment.state === "CALM_OR_NEAR_RADIAL_CAUTION";
+  const isCalmWind =
+    assessment.windSpeedKmh !== null && assessment.windSpeedKmh < PLUME_CONFIG.CALM_WIND_KMH;
+  const visual = getStateVisual(assessment.state, mode, {
+    hotspotDataOk,
+    isCalmWind,
+  });
   const { Icon } = visual;
-  const isCalmPooling = assessment.state === "CALM_OR_NEAR_RADIAL_CAUTION";
   const hasBearing =
     typeof assessment.plumeBearingDeg === "number" && Number.isFinite(assessment.plumeBearingDeg);
   const coneAngle = assessment.coneHalfAngleDeg ?? 35;
+  const windStrength = describeWindStrengthTh(assessment.windSpeedKmh);
+  const { fromTh, toTh } = formatWindFromToTh(assessment.windFromDeg, assessment.plumeBearingDeg);
+
+  // Plot relative Home position on the compass dial when comparing Fire -> Home
+  const hasHomeComparison =
+    typeof assessment.fireToHomeBearingDeg === "number" &&
+    Number.isFinite(assessment.fireToHomeBearingDeg);
+  let homeMarker: { x: number; y: number; labelX: number; labelY: number } | null = null;
+  if (hasHomeComparison) {
+    const thetaRad = ((assessment.fireToHomeBearingDeg! - 90) * Math.PI) / 180;
+    const radialPx =
+      assessment.distanceKm !== null
+        ? Math.min(42, Math.max(24, 22 + (assessment.distanceKm / 15) * 18))
+        : 34;
+    const x = 64 + radialPx * Math.cos(thetaRad);
+    const y = 64 + radialPx * Math.sin(thetaRad);
+    const labelY = y > 64 ? Math.min(110, y + 12) : Math.max(24, y - 9);
+    const labelX = Math.min(108, Math.max(20, x));
+    homeMarker = { x, y, labelX, labelY };
+  }
+
+  const canWarnForecastTowardHome =
+    assessment.state !== "OUT_OF_RANGE_MONITOR" &&
+    assessment.state !== "NO_NEARBY_HOTSPOT_DETECTED";
+  const firstShiftSlot = canWarnForecastTowardHome
+    ? windForecast.find((slot) =>
+        evaluateForecastShiftTowardHome(
+          slot,
+          assessment.fireToHomeBearingDeg,
+          assessment.coneHalfAngleDeg
+        )
+      )
+    : undefined;
 
   return (
     <Card
@@ -195,7 +268,7 @@ export function VerdictAndCompass({
         )}
       </div>
 
-      <div className="flex items-start justify-between gap-3 sm:gap-3.5">
+      <div className="flex items-start justify-between gap-3 sm:gap-4">
         <div className="min-w-0 flex-1 space-y-2">
           <h2 className="text-lg sm:text-xl font-bold text-ink leading-snug text-balance">
             {visual.headline}
@@ -204,52 +277,52 @@ export function VerdictAndCompass({
           <p className="text-sm text-ink leading-relaxed">{assessment.reasonTh}</p>
         </div>
 
-        {/* Calibrated Smoke-Plume Tactical Compass Dial */}
-        <div className="relative shrink-0 flex items-center justify-center">
+        {/* Calibrated Smoke-Plume Tactical Compass Dial (Fire vs Home) */}
+        <div className="relative shrink-0 flex flex-col items-center gap-1.5">
           <div
-            className="w-24 h-24 sm:w-28 sm:h-28 rounded-full bg-shell border border-shell-soft flex items-center justify-center"
+            className="w-28 h-28 sm:w-32 sm:h-32 rounded-full bg-shell border border-shell-soft flex items-center justify-center"
             aria-label={
               hasBearing && assessment.plumeDirectionTh
                 ? `ลูกศรชี้ทางที่ควันลอยไป: ทิศ${assessment.plumeDirectionTh}`
                 : "ลูกศรบอกทางที่ควันลอยไป"
             }
           >
-            <svg viewBox="0 0 112 112" className="w-full h-full" role="img" aria-hidden="true">
-              <circle cx="56" cy="56" r="49" fill="none" stroke="rgba(255,255,255,0.22)" strokeWidth="1.5" />
-              <circle cx="56" cy="56" r="32" fill="none" stroke="rgba(255,255,255,0.14)" strokeWidth="1" strokeDasharray="3 3" />
-              <line x1="56" y1="7" x2="56" y2="13" stroke="#94A3B8" strokeWidth="1.5" />
-              <line x1="105" y1="56" x2="99" y2="56" stroke="#94A3B8" strokeWidth="1.5" />
-              <line x1="56" y1="105" x2="56" y2="99" stroke="#94A3B8" strokeWidth="1.5" />
-              <line x1="7" y1="56" x2="13" y2="56" stroke="#94A3B8" strokeWidth="1.5" />
+            <svg viewBox="0 0 128 128" className="w-full h-full" role="img" aria-hidden="true">
+              <circle cx="64" cy="64" r="56" fill="none" stroke="rgba(255,255,255,0.22)" strokeWidth="1.5" />
+              <circle cx="64" cy="64" r="36" fill="none" stroke="rgba(255,255,255,0.14)" strokeWidth="1" strokeDasharray="3 3" />
+              <line x1="64" y1="8" x2="64" y2="14" stroke="#94A3B8" strokeWidth="1.5" />
+              <line x1="120" y1="64" x2="114" y2="64" stroke="#94A3B8" strokeWidth="1.5" />
+              <line x1="64" y1="120" x2="64" y2="114" stroke="#94A3B8" strokeWidth="1.5" />
+              <line x1="8" y1="64" x2="14" y2="64" stroke="#94A3B8" strokeWidth="1.5" />
 
-              <text x="56" y="19" textAnchor="middle" fontSize="10" fontWeight="700" fill="#F8FAFC">
+              <text x="64" y="21" textAnchor="middle" fontSize="10" fontWeight="700" fill="#F8FAFC">
                 น
               </text>
-              <text x="95" y="59" textAnchor="middle" fontSize="9" fontWeight="600" fill="#CBD5E1">
+              <text x="108" y="67" textAnchor="middle" fontSize="9" fontWeight="600" fill="#CBD5E1">
                 ต.อ
               </text>
-              <text x="56" y="96" textAnchor="middle" fontSize="9" fontWeight="600" fill="#CBD5E1">
+              <text x="64" y="111" textAnchor="middle" fontSize="9" fontWeight="600" fill="#CBD5E1">
                 ต
               </text>
-              <text x="17" y="59" textAnchor="middle" fontSize="9" fontWeight="600" fill="#CBD5E1">
+              <text x="20" y="67" textAnchor="middle" fontSize="9" fontWeight="600" fill="#CBD5E1">
                 ต.ต
               </text>
 
-              {isCalmPooling && (
+              {isRadialCaution && (
                 <>
                   <circle
-                    cx="56"
-                    cy="56"
-                    r="34"
+                    cx="64"
+                    cy="64"
+                    r="38"
                     fill={visual.compassFill}
                     stroke={visual.compassStroke}
                     strokeWidth="1.75"
                     strokeDasharray="4 3"
                   />
                   <circle
-                    cx="56"
-                    cy="56"
-                    r="20"
+                    cx="64"
+                    cy="64"
+                    r="22"
                     fill="none"
                     stroke={visual.compassStroke}
                     strokeWidth="1.5"
@@ -260,38 +333,88 @@ export function VerdictAndCompass({
 
               {hasBearing && (
                 <motion.g
-                  style={{ transformOrigin: "56px 56px" }}
+                  style={{ transformOrigin: "64px 64px" }}
                   initial={false}
                   animate={{ rotate: assessment.plumeBearingDeg ?? 0 }}
                   transition={{ type: "spring", stiffness: 70, damping: 16, mass: 0.9 }}
                 >
-                  {!isCalmPooling && <path d={buildConePath(coneAngle)} fill={visual.compassFill} />}
+                  {!isRadialCaution && <path d={buildConePath(coneAngle)} fill={visual.compassFill} />}
                   <line
-                    x1="56"
-                    y1="70"
-                    x2="56"
-                    y2="34"
+                    x1="64"
+                    y1="78"
+                    x2="64"
+                    y2="37"
                     stroke={visual.compassStroke}
                     strokeWidth="3"
                     strokeLinecap="round"
                   />
-                  <polygon points="56,26 49,37 63,37" fill={visual.compassStroke} />
+                  <polygon points="64,28 57,39 71,39" fill={visual.compassStroke} />
                 </motion.g>
               )}
 
-              <circle cx="56" cy="56" r="4" fill="#F8FAFC" />
+              {homeMarker && (
+                <>
+                  <line
+                    x1="64"
+                    y1="64"
+                    x2={homeMarker.x}
+                    y2={homeMarker.y}
+                    stroke="rgba(248, 250, 252, 0.45)"
+                    strokeWidth="1.2"
+                    strokeDasharray="2.5 2.5"
+                  />
+                  <circle cx={homeMarker.x} cy={homeMarker.y} r="6.5" fill="#F8FAFC" stroke="#0E2439" strokeWidth="1.5" />
+                  <circle cx={homeMarker.x} cy={homeMarker.y} r="2.2" fill="#0E2439" />
+                  <rect
+                    x={homeMarker.labelX - 11}
+                    y={homeMarker.labelY - 7}
+                    width="22"
+                    height="11"
+                    rx="3.5"
+                    fill="#0E2439"
+                    stroke="rgba(255,255,255,0.65)"
+                    strokeWidth="0.7"
+                  />
+                  <text
+                    x={homeMarker.labelX}
+                    y={homeMarker.labelY + 1}
+                    textAnchor="middle"
+                    fontSize="7.5"
+                    fontWeight="700"
+                    fill="#F8FAFC"
+                  >
+                    บ้าน
+                  </text>
+                </>
+              )}
+
+              {hasHomeComparison ? (
+                <circle cx="64" cy="64" r="5" fill="#EF4444" stroke="#FFFFFF" strokeWidth="1.5" />
+              ) : (
+                <circle cx="64" cy="64" r="4.5" fill="#F8FAFC" />
+              )}
             </svg>
           </div>
+          {hasHomeComparison && (
+            <span className="text-[11px] font-medium text-ink-muted text-center leading-tight">
+              จุดแดง = ไฟ · จุดขาว = บ้าน
+            </span>
+          )}
         </div>
       </div>
 
       {/* Compact Numeric Readout Strip */}
       <div className="pt-2.5 border-t border-black/10 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-sm text-ink tabular-nums">
+        <span className="inline-flex items-center rounded-full bg-surface/85 border border-border px-2.5 py-0.5 text-xs font-bold text-ink">
+          {windStrength.labelTh}
+        </span>
         <div>
-          <span className="text-ink-muted">ควันลอยไปทาง </span>
+          <span className="text-ink-muted">
+            {fromTh && toTh ? `พัดมาจากทิศ${fromTh} → ไปทาง ` : "ควันลอยไปทาง "}
+          </span>
           <strong className="font-bold">
-            {assessment.plumeDirectionTh
-              ? `ทิศ${assessment.plumeDirectionTh} (${Math.round(assessment.plumeBearingDeg ?? 0)}°)`
+            {toTh
+              ? `ทิศ${toTh} (${Math.round(assessment.plumeBearingDeg ?? 0)}°)`
               : "ไม่ทราบ"}
           </strong>
         </div>
@@ -316,6 +439,101 @@ export function VerdictAndCompass({
               : ""}
         </div>
       </div>
+
+      {/* 6-Hour Wind Forecast Strip */}
+      {windForecast.length > 0 && (
+        <div className="pt-3 border-t border-black/10 space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs font-bold text-ink inline-flex items-center gap-1.5">
+              <Clock className="w-3.5 h-3.5 text-primary shrink-0" aria-hidden="true" />
+              <span>แนวโน้มลมอีก 6 ชม.</span>
+            </span>
+            {firstShiftSlot && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-danger-bg border border-danger-border px-2.5 py-0.5 text-xs font-bold text-danger">
+                <AlertTriangle className="w-3 h-3 shrink-0" aria-hidden="true" />
+                <span>
+                  {assessment.state === "DOWNWIND_HIGH_RISK"
+                    ? `แนวโน้ม: อีก ${firstShiftSlot.offsetHours} ชม. ลมยังพัดควันมาทางบ้านคุณ`
+                    : `แนวโน้ม: อีก ${firstShiftSlot.offsetHours} ชม. ลมอาจพัดควันมาทางบ้านคุณ`}
+                </span>
+              </span>
+            )}
+          </div>
+
+          <div className="grid grid-cols-4 gap-1.5 text-center tabular-nums">
+            <div
+              className={`rounded-xl border px-2 py-2 flex flex-col items-center gap-1 ${
+                assessment.state === "DOWNWIND_HIGH_RISK"
+                  ? "border-danger-border bg-danger-bg/60"
+                  : "border-border bg-surface/80"
+              }`}
+            >
+              <span className="text-[11px] font-bold text-ink">ตอนนี้</span>
+              {isCalmWind || !hasBearing ? (
+                <CircleDot className="w-4 h-4 text-caution" aria-hidden="true" />
+              ) : (
+                <Navigation2
+                  className="w-4 h-4 text-primary"
+                  style={{ transform: `rotate(${assessment.plumeBearingDeg ?? 0}deg)` }}
+                  fill="currentColor"
+                  aria-hidden="true"
+                />
+              )}
+              <span className="text-xs font-bold text-ink">
+                {isCalmWind
+                  ? "ลมสงบ"
+                  : hasBearing
+                    ? bearingToShortThaiDirection8(assessment.plumeBearingDeg!)
+                    : "-"}
+              </span>
+              <span className="text-[11px] text-ink-muted">
+                {assessment.windSpeedKmh !== null ? `${Math.round(assessment.windSpeedKmh)} กม./ชม.` : "-"}
+              </span>
+            </div>
+
+            {windForecast.map((slot) => {
+              const slotCalm = slot.windSpeedKmh < PLUME_CONFIG.CALM_WIND_KMH;
+              const towardHome =
+                canWarnForecastTowardHome &&
+                evaluateForecastShiftTowardHome(
+                  slot,
+                  assessment.fireToHomeBearingDeg,
+                  assessment.coneHalfAngleDeg
+                );
+              return (
+                <div
+                  key={slot.offsetHours}
+                  className={`rounded-xl border px-2 py-2 flex flex-col items-center gap-1 ${
+                    towardHome
+                      ? "border-danger-border bg-danger-bg/60"
+                      : "border-border bg-surface/80"
+                  }`}
+                >
+                  <span className={`text-[11px] font-bold ${towardHome ? "text-danger" : "text-ink-muted"}`}>
+                    +{slot.offsetHours} ชม.
+                  </span>
+                  {slotCalm ? (
+                    <CircleDot className="w-4 h-4 text-caution" aria-hidden="true" />
+                  ) : (
+                    <Navigation2
+                      className={`w-4 h-4 ${towardHome ? "text-danger" : "text-primary"}`}
+                      style={{ transform: `rotate(${slot.plumeBearingDeg}deg)` }}
+                      fill="currentColor"
+                      aria-hidden="true"
+                    />
+                  )}
+                  <span className={`text-xs font-bold ${towardHome ? "text-danger" : "text-ink"}`}>
+                    {slotCalm ? "ลมสงบ" : bearingToShortThaiDirection8(slot.plumeBearingDeg)}
+                  </span>
+                  <span className="text-[11px] text-ink-muted">
+                    {Math.round(slot.windSpeedKmh)} กม./ชม.
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
     </Card>
   );
 }

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
-import { Suspense } from "react";
-import { DemoShellClient } from "@/components/DemoShellClient";
+import { notFound } from "next/navigation";
+
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "ทดลองใช้ทันไฟ (ข้อมูลจำลอง)",
@@ -10,9 +11,5 @@ export const metadata: Metadata = {
 };
 
 export default function DemoPage() {
-  return (
-    <Suspense fallback={<div className="min-h-screen bg-ground" aria-busy="true" />}>
-      <DemoShellClient />
-    </Suspense>
-  );
+  notFound();
 }

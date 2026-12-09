@@ -1,15 +1,16 @@
 "use client";
 
-import { ArrowRight, Navigation2, Share2 } from "lucide-react";
+import { ArrowRight, Share2 } from "lucide-react";
 import { motion } from "motion/react";
 import { NumberTicker } from "@/components/ui/number-ticker";
 import { Skeleton } from "@/components/ui/skeleton";
-import type { PlumeAssessment } from "@/lib/plume/plumeEngine";
+import { PLUME_CONFIG, type PlumeAssessment } from "@/lib/plume/plumeEngine";
 import {
   RISK_STEP_LABELS,
   summarizeHomeRisk,
   type RiskTone,
 } from "@/lib/plume/riskLevel";
+import { describeWindStrengthTh, formatWindFromToTh } from "@/lib/plume/windDisplay";
 
 interface HomeRiskHeroProps {
   assessment: PlumeAssessment;
@@ -96,10 +97,17 @@ export function HomeRiskHero({
 }: HomeRiskHeroProps) {
   if (windLoading || hotspotsLoading) return <HomeRiskHeroSkeleton />;
 
-  const summary = summarizeHomeRisk(assessment.state, { hotspotDataOk });
+  const summary = summarizeHomeRisk(assessment.state, {
+    hotspotDataOk,
+    windSpeedKmh: assessment.windSpeedKmh,
+  });
   const tone = TONE_STYLES[summary.tone];
   const hasBearing =
     typeof assessment.plumeBearingDeg === "number" && Number.isFinite(assessment.plumeBearingDeg);
+  const isCalmWind =
+    assessment.windSpeedKmh !== null && assessment.windSpeedKmh < PLUME_CONFIG.CALM_WIND_KMH;
+  const windStrength = describeWindStrengthTh(assessment.windSpeedKmh);
+  const { fromTh, toTh } = formatWindFromToTh(assessment.windFromDeg, assessment.plumeBearingDeg);
   const updatedAt = formatBangkokTime(windObservedAtIso);
   const chipText =
     summary.level !== null
@@ -134,37 +142,120 @@ export function HomeRiskHero({
       <p className="mt-2 text-[0.95rem] leading-relaxed text-ink-muted">{assessment.reasonTh}</p>
 
       {(hasBearing || assessment.windSpeedKmh !== null) && (
-        <div className="mt-4 flex items-center gap-3 rounded-2xl bg-muted px-3.5 py-2.5">
-          <span
-            className="w-9 h-9 shrink-0 rounded-full bg-surface border border-border flex items-center justify-center"
+        <div className="mt-4 flex items-center gap-3.5 rounded-2xl bg-muted px-3.5 py-3">
+          <div
+            className="w-16 h-16 shrink-0 rounded-full bg-shell border border-shell-soft flex items-center justify-center"
             aria-hidden="true"
           >
-            <Navigation2
-              className="w-4.5 h-4.5 text-primary"
-              style={{ transform: `rotate(${hasBearing ? assessment.plumeBearingDeg : 0}deg)` }}
-              fill="currentColor"
-            />
-          </span>
-          <p className="min-w-0 text-sm text-ink leading-snug">
-            <span className="text-ink-muted">ลมพัดควันไปทาง </span>
-            <strong className="font-semibold">
-              {assessment.plumeDirectionTh ? `ทิศ${assessment.plumeDirectionTh}` : "ไม่ทราบ"}
-            </strong>
-            {assessment.windSpeedKmh !== null && (
-              <span className="tabular-nums">
-                {" "}· ลม{" "}
-                <NumberTicker
-                  value={assessment.windSpeedKmh}
-                  decimalPlaces={1}
-                  className="tracking-normal"
-                />{" "}
-                กม./ชม.
+            <svg viewBox="0 0 80 80" className="w-full h-full">
+              <circle cx="40" cy="40" r="35" fill="none" stroke="rgba(255,255,255,0.18)" strokeWidth="1" />
+              <text x="40" y="13" textAnchor="middle" fontSize="8" fontWeight="700" fill="#F8FAFC">
+                น
+              </text>
+              <text x="69" y="42.5" textAnchor="middle" fontSize="7" fontWeight="600" fill="#CBD5E1">
+                ต.อ
+              </text>
+              <text x="40" y="72" textAnchor="middle" fontSize="7" fontWeight="600" fill="#CBD5E1">
+                ต
+              </text>
+              <text x="11" y="42.5" textAnchor="middle" fontSize="7" fontWeight="600" fill="#CBD5E1">
+                ต.ต
+              </text>
+
+              {isCalmWind ? (
+                <>
+                  <circle
+                    cx="40"
+                    cy="40"
+                    r="21"
+                    fill="rgba(245, 158, 11, 0.2)"
+                    stroke="#FBBF24"
+                    strokeWidth="1.4"
+                    strokeDasharray="3 2.5"
+                  />
+                  <circle
+                    cx="40"
+                    cy="40"
+                    r="12"
+                    fill="none"
+                    stroke="#FBBF24"
+                    strokeWidth="1.2"
+                    strokeDasharray="2.5 2.5"
+                  />
+                </>
+              ) : (
+                hasBearing && (
+                  <motion.g
+                    style={{ transformOrigin: "40px 40px" }}
+                    initial={false}
+                    animate={{ rotate: assessment.plumeBearingDeg ?? 0 }}
+                    transition={{ type: "spring", stiffness: 70, damping: 16 }}
+                  >
+                    <path
+                      d="M 40 40 L 29 19 A 24 24 0 0 1 51 19 Z"
+                      fill="rgba(45, 212, 191, 0.22)"
+                    />
+                    <line
+                      x1="40"
+                      y1="50"
+                      x2="40"
+                      y2="23"
+                      stroke="#2DD4BF"
+                      strokeWidth="2.4"
+                      strokeLinecap="round"
+                    />
+                    <polygon points="40,17 34.5,25.5 45.5,25.5" fill="#2DD4BF" />
+                  </motion.g>
+                )
+              )}
+
+              <circle cx="40" cy="40" r="3" fill="#F8FAFC" />
+            </svg>
+          </div>
+
+          <div className="min-w-0 flex-1 space-y-1">
+            <div className="flex flex-wrap items-center gap-1.5 text-xs">
+              <span
+                className={`inline-flex items-center rounded-full px-2 py-0.5 font-bold ${
+                  isCalmWind
+                    ? "bg-caution-bg text-caution"
+                    : "bg-surface text-ink border border-border"
+                }`}
+              >
+                {windStrength.labelTh}
               </span>
-            )}
+              {assessment.windSpeedKmh !== null && (
+                <span className="text-ink-muted tabular-nums font-medium">
+                  ความเร็ว{" "}
+                  <NumberTicker
+                    value={assessment.windSpeedKmh}
+                    decimalPlaces={1}
+                    className="font-bold text-ink tracking-normal"
+                  />{" "}
+                  กม./ชม.
+                </span>
+              )}
+            </div>
+
+            <p className="text-sm font-semibold text-ink leading-snug">
+              {isCalmWind ? (
+                "ลมสงบ ควันอาจลอยค้างรอบ ๆ"
+              ) : fromTh && toTh ? (
+                <>
+                  <span className="text-ink-muted font-normal">พัดมาจากทิศ{fromTh} → </span>
+                  <span>พัดควันไปทางทิศ{toTh}</span>
+                </>
+              ) : toTh ? (
+                `ลมพัดควันไปทางทิศ${toTh}`
+              ) : (
+                "ไม่ทราบทิศทางลม"
+              )}
+            </p>
+
             {updatedAt && (
               <span className="block text-xs text-ink-muted tabular-nums">ข้อมูลลมเมื่อ {updatedAt}</span>
             )}
-          </p>
+          </div>
         </div>
       )}
 

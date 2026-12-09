@@ -8,7 +8,7 @@ import {
   RotateCcw,
   X,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { HomePickerModal } from "@/components/HomePickerModal";
 import { LazyPlumeMap } from "@/components/LazyPlumeMap";
 import { PasteVerifyPanel } from "@/components/PasteVerifyPanel";
@@ -42,7 +42,10 @@ import type {
   FirmsCorroboration,
   FirmsHotspot,
   PlumeAssessment,
+  WindForecastSlot,
+  WindSnapshot,
 } from "@/lib/plume/plumeEngine";
+import type { RegionalWindPoint } from "@/lib/plume/windDisplay";
 
 interface ToolOverlaySheetProps {
   activeTool: ActiveTool;
@@ -61,6 +64,10 @@ interface ToolOverlaySheetProps {
   incidentWindLoading: boolean;
   homeWindObservedAtIso: string | null;
   incidentWindObservedAtIso: string | null;
+  homeWindForecast?: readonly WindForecastSlot[];
+  incidentWindForecast?: readonly WindForecastSlot[];
+  homeWind?: WindSnapshot | null;
+  regionalWindGrid?: readonly RegionalWindPoint[];
   hotspots: readonly FirmsHotspot[];
   firmsOk: boolean;
   firmsErrorCode?: string;
@@ -75,6 +82,7 @@ interface ToolOverlaySheetProps {
   onSelectCandidatePlace: (place: GeoPlace) => void;
   onManualSelectIncidentPlace: (place: GeoPlace) => void;
   onResetIncident: () => void;
+  autoPinEditNonce?: number;
   staleDeepLinkAgeHours: number | null;
 }
 
@@ -123,6 +131,10 @@ export function ToolOverlaySheet({
   incidentWindLoading,
   homeWindObservedAtIso,
   incidentWindObservedAtIso,
+  homeWindForecast = [],
+  incidentWindForecast = [],
+  homeWind = null,
+  regionalWindGrid = [],
   hotspots,
   firmsOk,
   firmsErrorCode,
@@ -137,21 +149,28 @@ export function ToolOverlaySheet({
   onSelectCandidatePlace,
   onManualSelectIncidentPlace,
   onResetIncident,
+  autoPinEditNonce = 0,
   staleDeepLinkAgeHours,
 }: ToolOverlaySheetProps) {
   const isMobile = useIsMobileViewport();
   const [mapExpanded, setMapExpanded] = useState(false);
+  const lastHandledPinNonceRef = useRef(0);
 
   useEffect(() => {
+    if (autoPinEditNonce > 0 && autoPinEditNonce !== lastHandledPinNonceRef.current && activeTool === "wind") {
+      lastHandledPinNonceRef.current = autoPinEditNonce;
+      setMapExpanded(true);
+      return;
+    }
     setMapExpanded(false);
-  }, [activeTool, incidentPlace?.code]);
+  }, [activeTool, incidentPlace?.code, autoPinEditNonce]);
 
   const isOpen = Boolean(activeTool);
   const meta = activeTool ? TOOL_META[activeTool] : TOOL_META.wind;
   const isIncidentActive = Boolean(incidentPlace);
 
   const renderCollapsibleMap = (isIncident: boolean) => {
-    if (!homePlace && !incidentMapPlace) return null;
+    if (!homePlace && !incidentMapPlace && !(activeTool === "wind" && mapExpanded)) return null;
     return (
       <div className="space-y-2">
         <Button
@@ -180,6 +199,7 @@ export function ToolOverlaySheet({
             fireType={isIncident ? incidentFireType : "wildfire_open_burn"}
             windLoading={isIncident ? incidentWindLoading : homeWindLoading}
             onUpdateHomeCoords={onUpdateHomeCoords}
+            autoPinEditNonce={autoPinEditNonce}
           />
         )}
       </div>
@@ -236,6 +256,8 @@ export function ToolOverlaySheet({
                 assessment={incidentAssessment}
                 windLoading={incidentWindLoading}
                 windObservedAtIso={incidentWindObservedAtIso}
+                windForecast={incidentWindForecast}
+                hotspotDataOk={firmsOk}
               />
 
               {renderCollapsibleMap(true)}
@@ -249,7 +271,7 @@ export function ToolOverlaySheet({
               />
             </>
           ) : (
-            homePlace && (
+            homePlace ? (
               <>
                 <VerdictAndCompass
                   mode="home_ambient"
@@ -258,9 +280,13 @@ export function ToolOverlaySheet({
                   assessment={homeAmbientAssessment}
                   windLoading={homeWindLoading}
                   windObservedAtIso={homeWindObservedAtIso}
+                  windForecast={homeWindForecast}
+                  hotspotDataOk={firmsOk}
                 />
                 {renderCollapsibleMap(false)}
               </>
+            ) : (
+              mapExpanded && renderCollapsibleMap(false)
             )
           )}
         </>
@@ -275,6 +301,8 @@ export function ToolOverlaySheet({
           firmsCachedAtIso={firmsCachedAtIso}
           firmsLoading={firmsLoading}
           homePlace={homePlace}
+          homeWind={homeWind}
+          regionalWindGrid={regionalWindGrid}
           onRefreshFirms={onRefreshFirms}
           onSelectSituationItem={onSelectSituationItem}
         />
@@ -304,6 +332,7 @@ export function ToolOverlaySheet({
                 assessment={incidentAssessment}
                 windLoading={incidentWindLoading}
                 windObservedAtIso={incidentWindObservedAtIso}
+                windForecast={incidentWindForecast}
               />
 
               {renderCollapsibleMap(true)}

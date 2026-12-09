@@ -418,6 +418,14 @@ export async function refreshNewsSnapshot(options?: {
     return { ok: false, reason: "NO_NEWS_CANDIDATES", attempts: 0, itemCount: 0 };
   }
 
+  // Seed prior persisted AI summaries so cold serverless containers keep unaffected
+  // batches' summaries when another batch fails all Gemini retries.
+  const prevSnapshot = await readNewsSnapshot();
+  if (prevSnapshot && prevSnapshot.items.length > 0) {
+    const prevMs = Date.parse(prevSnapshot.fetchedAtIso);
+    rememberAiItems(prevSnapshot.items, Number.isFinite(prevMs) ? prevMs : Date.now());
+  }
+
   // Gemini summarizes at most MAX_GEMINI_CANDIDATES per call, so send the
   // candidates in batches; each batch gets its own retries.
   const batches: RawNewsCandidate[][] = [];

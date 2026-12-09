@@ -30,9 +30,11 @@ import {
   fetchLiveWind,
   fetchPm25History,
   fetchRegionalPm25,
+  fetchThailandWindGrid,
   type Pm25HistorySnapshot,
   type RegionalPm25Snapshot,
 } from "@/lib/clients/openMeteo";
+import type { RegionalWindPoint } from "@/lib/plume/windDisplay";
 import type { ExtractedIncident } from "@/lib/extractor/extractIncident";
 import { buildSituationFeed } from "@/lib/feed/situationFeed";
 import { buildDemoData, getDemoDefaultHome, type DemoScenarioId } from "@/lib/demo/demoScenarios";
@@ -93,6 +95,7 @@ export function AppShellClient({ demo }: AppShellClientProps = {}) {
 
   const [homePlace, setHomePlace] = useState<GeoPlace | null>(null);
   const [homeModalOpen, setHomeModalOpen] = useState(false);
+  const [mapPinRequestNonce, setMapPinRequestNonce] = useState(0);
 
   // A shared link can point at a subdistrict; also keep subdistricts ready when selecting or updating home coords.
   const tambons = useTambons(
@@ -153,6 +156,7 @@ export function AppShellClient({ demo }: AppShellClientProps = {}) {
   const [pm25, setPm25] = useState<RegionalPm25Snapshot | null>(null);
   const [pm25History, setPm25History] = useState<Pm25HistorySnapshot | null>(null);
   const [pm25HistoryLoading, setPm25HistoryLoading] = useState(false);
+  const [regionalWindGrid, setRegionalWindGrid] = useState<readonly RegionalWindPoint[]>([]);
   const [lastLoadedAtMs, setLastLoadedAtMs] = useState<number | null>(null);
   const online = useOnlineStatus();
 
@@ -268,6 +272,8 @@ export function AppShellClient({ demo }: AppShellClientProps = {}) {
   );
 
   const homeCoordKey = homePlace ? coordCacheKey(homePlace.lat, homePlace.lng) : null;
+  const homeLat = homePlace?.lat ?? null;
+  const homeLng = homePlace?.lng ?? null;
   const homeWind =
     homeCoordKey && homeWindState?.key === homeCoordKey
       ? homeWindState.snapshot
@@ -276,7 +282,7 @@ export function AppShellClient({ demo }: AppShellClientProps = {}) {
     Boolean(homePlace) && (homeWindLoading || homeWindState?.key !== homeCoordKey);
 
   useEffect(() => {
-    if (!homePlace || !homeCoordKey) {
+    if (homeLat === null || homeLng === null || !homeCoordKey) {
       setHomeWindState(null);
       setHomeWindLoading(false);
       setPm25(null);
@@ -297,21 +303,21 @@ export function AppShellClient({ demo }: AppShellClientProps = {}) {
     setPm25(null);
     setPm25HistoryLoading(true);
 
-    void fetchPm25History(homePlace.lat, homePlace.lng).then((history) => {
+    void fetchPm25History(homeLat, homeLng).then((history) => {
       if (!cancelled) {
         setPm25History(history);
         setPm25HistoryLoading(false);
       }
     });
 
-    void fetchLiveWind(homePlace.lat, homePlace.lng).then((w) => {
+    void fetchLiveWind(homeLat, homeLng).then((w) => {
       if (!cancelled) {
         setHomeWindState({ key: homeCoordKey, snapshot: w });
         setHomeWindLoading(false);
       }
     });
 
-    void fetchRegionalPm25(homePlace.lat, homePlace.lng).then((aq) => {
+    void fetchRegionalPm25(homeLat, homeLng).then((aq) => {
       if (!cancelled) {
         setPm25(aq);
       }
@@ -320,7 +326,7 @@ export function AppShellClient({ demo }: AppShellClientProps = {}) {
     return () => {
       cancelled = true;
     };
-  }, [homeCoordKey, homePlace, demoData]);
+  }, [homeCoordKey, homeLat, homeLng, demoData]);
 
   const incidentTargetCoords = useMemo(() => {
     if (!incidentPlace) return null;
@@ -363,6 +369,24 @@ export function AppShellClient({ demo }: AppShellClientProps = {}) {
       cancelled = true;
     };
   }, [incidentTargetCoordKey, incidentTargetCoords, demoData]);
+
+  useEffect(() => {
+    if (demoData) {
+      setRegionalWindGrid(demoData.regionalWindGrid);
+      return;
+    }
+    if (activeTab !== "map" && activeTool !== "firms") return;
+
+    let cancelled = false;
+    void fetchThailandWindGrid().then((gridRes) => {
+      if (!cancelled && gridRes.ok) {
+        setRegionalWindGrid(gridRes.points);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeTab, activeTool, demoData]);
 
   const enrichHomeAddressInBackground = useCallback(
     (place: GeoPlace) => {
@@ -643,6 +667,7 @@ export function AppShellClient({ demo }: AppShellClientProps = {}) {
         geoIndex: geo,
         home: homePlace,
         homeWind,
+        limit: 1000,
       }),
     [geo, homePlace, homeWind, hotspots]
   );
@@ -737,6 +762,8 @@ export function AppShellClient({ demo }: AppShellClientProps = {}) {
             firmsCachedAtIso={firmsCachedAtIso}
             firmsLoading={firmsLoading}
             homePlace={homePlace}
+            homeWind={homeWind}
+            regionalWindGrid={regionalWindGrid}
             onRefreshFirms={() => void loadFirms()}
             onSelectSituationItem={handleSelectSituationItem}
           />
@@ -806,6 +833,10 @@ export function AppShellClient({ demo }: AppShellClientProps = {}) {
         incidentWindLoading={effectiveIncidentWindLoading}
         homeWindObservedAtIso={homeWind.observedAtIso}
         incidentWindObservedAtIso={incidentWind.observedAtIso}
+        homeWindForecast={homeWind.forecastSlots ?? []}
+        incidentWindForecast={incidentWind.forecastSlots ?? []}
+        homeWind={homeWind}
+        regionalWindGrid={regionalWindGrid}
         hotspots={hotspots}
         firmsOk={firmsOk}
         firmsErrorCode={firmsErrorCode}
@@ -825,6 +856,7 @@ export function AppShellClient({ demo }: AppShellClientProps = {}) {
           setIncidentHotspotCoords(null);
           setDismissedDeepLinkBanner(true);
         }}
+        autoPinEditNonce={mapPinRequestNonce}
         staleDeepLinkAgeHours={
           deepLinkIncident?.isStale && !dismissedDeepLinkBanner
             ? deepLinkIncident.ageHours
@@ -840,9 +872,25 @@ export function AppShellClient({ demo }: AppShellClientProps = {}) {
         onClearHome={handleClearHome}
         onClose={() => setHomeModalOpen(false)}
         onOpenMapPin={() => {
+          if (drawerSwitchTimerRef.current) {
+            clearTimeout(drawerSwitchTimerRef.current);
+            drawerSwitchTimerRef.current = null;
+          }
           setHomeModalOpen(false);
-          setActiveTool("wind");
-          toast.info("แตะปุ่ม 'ย้ายหมุดบ้าน' บนแผนที่เพื่อวางจุดหน้าบ้าน");
+          setMapPinRequestNonce((n) => n + 1);
+          const isMobileViewport =
+            typeof window !== "undefined" && window.matchMedia("(max-width: 639px)").matches;
+          if (isMobileViewport) {
+            drawerSwitchTimerRef.current = setTimeout(() => {
+              drawerSwitchTimerRef.current = null;
+              if (mountedRef.current) {
+                setActiveTool("wind");
+              }
+            }, 180);
+          } else {
+            setActiveTool("wind");
+          }
+          toast.info("แตะจุดหน้าบ้านบนแผนที่ หรือลากหมุด 'บ้าน' แล้วกดบันทึก");
         }}
       />
     </div>

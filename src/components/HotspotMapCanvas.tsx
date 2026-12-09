@@ -2,8 +2,9 @@
 
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
-import { Compass, Globe, Lock, Unlock } from "lucide-react";
+import { Compass, Globe, Lock, Navigation2, Unlock, Wind } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useLeafletWindFlowLayer } from "@/components/WindFlowCanvasOverlay";
 import { findNearestPlace, getGeoIndex } from "@/lib/geo";
 import type { GeoPlace } from "@/lib/geo/types";
 import type { SituationFeedItem } from "@/lib/feed/situationFeed";
@@ -12,12 +13,21 @@ import {
   filterAndPrioritizeHotspots,
   type HotspotMapFilter,
 } from "@/lib/plume/hotspotMapUtils";
-import type { FirmsHotspot } from "@/lib/plume/plumeEngine";
+import {
+  bearingToThaiDirection8,
+  PLUME_CONFIG,
+  windFromToPlumeBearingDeg,
+  type FirmsHotspot,
+  type WindSnapshot,
+} from "@/lib/plume/plumeEngine";
+import type { RegionalWindPoint } from "@/lib/plume/windDisplay";
 
 interface HotspotMapCanvasProps {
   hotspots: readonly FirmsHotspot[];
   situationItems: readonly SituationFeedItem[];
   homePlace: GeoPlace | null;
+  homeWind?: WindSnapshot | null;
+  regionalWindGrid?: readonly RegionalWindPoint[];
   timeFilter: HotspotMapFilter;
   selectedSpotKey: string | null;
   onSelectHotspot: (
@@ -48,6 +58,8 @@ export default function HotspotMapCanvas({
   hotspots,
   situationItems,
   homePlace,
+  homeWind = null,
+  regionalWindGrid = [],
   timeFilter,
   selectedSpotKey,
   onSelectHotspot,
@@ -63,6 +75,8 @@ export default function HotspotMapCanvas({
   const prevFilterRef = useRef<HotspotMapFilter>(timeFilter);
 
   const [unlocked, setUnlocked] = useState(false);
+  const [showWindFlow, setShowWindFlow] = useState(true);
+  const [mapMountSeq, setMapMountSeq] = useState(0);
 
   useEffect(() => {
     onTileErrorRef.current = onTileError;
@@ -149,6 +163,7 @@ export default function HotspotMapCanvas({
     });
 
     tiles.addTo(map);
+    setMapMountSeq((seq) => seq + 1);
 
     return () => {
       isTearingDown = true;
@@ -240,6 +255,55 @@ export default function HotspotMapCanvas({
     }
   }, [geo, homePlace, rendered, selectedSpotKey, situationByAmphoe, timeFilter]);
 
+  const windLayerState = useMemo(() => {
+    const hasHomeWind =
+      timeFilter === "near_home_50km" &&
+      Boolean(homeWind?.windOk) &&
+      typeof homeWind?.windSpeedKmh === "number" &&
+      Number.isFinite(homeWind.windSpeedKmh) &&
+      typeof homeWind?.windDirectionFromDeg === "number" &&
+      Number.isFinite(homeWind.windDirectionFromDeg);
+
+    if (hasHomeWind && homeWind) {
+      const speedKmh = homeWind.windSpeedKmh!;
+      const plumeBearingDeg = windFromToPlumeBearingDeg(homeWind.windDirectionFromDeg!);
+      const isCalm = speedKmh < PLUME_CONFIG.CALM_WIND_KMH;
+      const dirTh = bearingToThaiDirection8(plumeBearingDeg);
+      return {
+        enabled: showWindFlow,
+        isCalm,
+        uniformWind: { speedKmh, plumeBearingDeg },
+        regionalGrid: [] as readonly RegionalWindPoint[],
+        calmCenter: homePlace ? { lat: homePlace.lat, lng: homePlace.lng } : null,
+        badgeBearing: isCalm ? null : plumeBearingDeg,
+        badgeText: isCalm
+          ? "ลมรอบบ้านสงบ · ควันอาจลอยค้าง"
+          : `ลมรอบบ้าน: ไปทางทิศ${dirTh} · ${speedKmh.toFixed(0)} กม./ชม.`,
+      };
+    }
+
+    const hasRegional = regionalWindGrid.length > 0;
+    return {
+      enabled: showWindFlow && hasRegional,
+      isCalm: false,
+      uniformWind: null,
+      regionalGrid: regionalWindGrid,
+      calmCenter: null,
+      badgeBearing: null,
+      badgeText: hasRegional ? "กระแสลมตามภาค (Open-Meteo)" : null,
+    };
+  }, [homePlace, homeWind, regionalWindGrid, showWindFlow, timeFilter]);
+
+  useLeafletWindFlowLayer({
+    mapRef,
+    enabled: windLayerState.enabled,
+    uniformWind: windLayerState.uniformWind,
+    regionalGrid: windLayerState.regionalGrid,
+    calmCenter: windLayerState.calmCenter,
+    isCalm: windLayerState.isCalm,
+    mapReadyVersion: mapMountSeq,
+  });
+
   const toggleInteract = () => {
     const map = mapRef.current;
     if (!map) return;
@@ -329,6 +393,20 @@ export default function HotspotMapCanvas({
 
         <button
           type="button"
+          onClick={() => setShowWindFlow((prev) => !prev)}
+          aria-pressed={showWindFlow}
+          className={`min-h-[40px] px-3 py-1.5 rounded-xl border text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+            showWindFlow
+              ? "bg-accent border-primary/40 text-accent-foreground hover:bg-primary/15"
+              : "bg-surface hover:bg-muted border-border text-ink-muted"
+          }`}
+        >
+          <Wind className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+          <span>{showWindFlow ? "เส้นลม: เปิด" : "เส้นลม: ปิด"}</span>
+        </button>
+
+        <button
+          type="button"
           onClick={toggleInteract}
           className={`min-h-[40px] px-3 py-1.5 rounded-xl border text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors ml-auto ${
             unlocked
@@ -353,6 +431,21 @@ export default function HotspotMapCanvas({
       {/* Isolated Map Canvas with Vaul Drag Guard */}
       <div data-vaul-no-drag="" className="isolate relative z-0 rounded-xl overflow-hidden border border-border">
         <div ref={containerRef} className="w-full h-[340px] sm:h-[380px] bg-surface-muted" />
+        {windLayerState.badgeText && (
+          <div className="pointer-events-none absolute top-2.5 right-2.5 z-[1001] max-w-[calc(100%-4.5rem)] rounded-full border border-border/80 bg-surface/92 px-3 py-1.5 text-xs font-semibold text-ink shadow-sm backdrop-blur-xs flex items-center gap-1.5">
+            {windLayerState.badgeBearing !== null ? (
+              <Navigation2
+                className="w-3.5 h-3.5 text-primary shrink-0"
+                style={{ transform: `rotate(${windLayerState.badgeBearing}deg)` }}
+                fill="currentColor"
+                aria-hidden="true"
+              />
+            ) : (
+              <Wind className="w-3.5 h-3.5 text-primary shrink-0" aria-hidden="true" />
+            )}
+            <span className="truncate tabular-nums">{windLayerState.badgeText}</span>
+          </div>
+        )}
       </div>
 
       <span className="block text-right text-xs text-ink-muted tabular-nums font-semibold">

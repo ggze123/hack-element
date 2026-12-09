@@ -2,8 +2,9 @@
 
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
-import { Check, Lock, MapPin, Unlock, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { Check, Lock, MapPin, Navigation2, Unlock, Wind, X } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useLeafletWindFlowLayer } from "@/components/WindFlowCanvasOverlay";
 import type { FireType } from "@/data/playbooks";
 import type { GeoPlace } from "@/lib/geo/types";
 import {
@@ -12,6 +13,7 @@ import {
   type FirmsHotspot,
   type PlumeAssessment,
 } from "@/lib/plume/plumeEngine";
+import { describeWindStrengthTh, projectDestinationLatLng } from "@/lib/plume/windDisplay";
 
 interface PlumeMapCanvasProps {
   homePlace: GeoPlace | null;
@@ -26,31 +28,7 @@ interface PlumeMapCanvasProps {
   firePickMode?: boolean;
   onPickFirePoint?: (lat: number, lng: number) => void;
   showHistoricalHotspots?: boolean;
-}
-
-function projectDestination(
-  latDeg: number,
-  lngDeg: number,
-  bearingDeg: number,
-  distanceKm: number
-): [number, number] {
-  const R = 6371;
-  const brng = (bearingDeg * Math.PI) / 180;
-  const lat1 = (latDeg * Math.PI) / 180;
-  const lng1 = (lngDeg * Math.PI) / 180;
-  const d = distanceKm / R;
-
-  const lat2 = Math.asin(
-    Math.sin(lat1) * Math.cos(d) + Math.cos(lat1) * Math.sin(d) * Math.cos(brng)
-  );
-  const lng2 =
-    lng1 +
-    Math.atan2(
-      Math.sin(brng) * Math.sin(d) * Math.cos(lat1),
-      Math.cos(d) - Math.sin(lat1) * Math.sin(lat2)
-    );
-
-  return [(lat2 * 180) / Math.PI, (lng2 * 180) / Math.PI];
+  autoPinEditNonce?: number;
 }
 
 function createPinIcon(fill: string, label: string, highlighted = false): L.DivIcon {
@@ -81,6 +59,7 @@ export default function PlumeMapCanvas({
   firePickMode = false,
   onPickFirePoint,
   showHistoricalHotspots = false,
+  autoPinEditNonce = 0,
 }: PlumeMapCanvasProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
@@ -92,14 +71,31 @@ export default function PlumeMapCanvas({
   const onPickFirePointRef = useRef(onPickFirePoint);
   const unlockedBeforePinRef = useRef(false);
   const skipNextAutoCameraRef = useRef(false);
+  const handledPinNonceRef = useRef(0);
+  const pinSeedRef = useRef({
+    hasHome: Boolean(homePlace),
+    lat: homePlace?.lat ?? 13.7563,
+    lng: homePlace?.lng ?? 100.5018,
+    canUpdate: Boolean(onUpdateHomeCoords),
+  });
+  pinSeedRef.current = {
+    hasHome: Boolean(homePlace),
+    lat: homePlace?.lat ?? 13.7563,
+    lng: homePlace?.lng ?? 100.5018,
+    canUpdate: Boolean(onUpdateHomeCoords),
+  };
 
   const [unlocked, setUnlocked] = useState(false);
   const [pinEditMode, setPinEditMode] = useState(false);
   const [draftHome, setDraftHome] = useState<{ lat: number; lng: number } | null>(null);
+  const [showWindFlow, setShowWindFlow] = useState(true);
+  const [mapMountSeq, setMapMountSeq] = useState(0);
 
   const initialCenter = incidentPlace ?? homePlace;
   const initialLat = initialCenter?.lat ?? 13.7563;
   const initialLng = initialCenter?.lng ?? 100.5018;
+  const windFlowIsCalm =
+    assessment.windSpeedKmh !== null && assessment.windSpeedKmh < PLUME_CONFIG.CALM_WIND_KMH;
 
   useEffect(() => {
     onTileErrorRef.current = onTileError;
@@ -190,6 +186,7 @@ export default function PlumeMapCanvas({
     });
 
     tiles.addTo(map);
+    setMapMountSeq((seq) => seq + 1);
 
     return () => {
       isTearingDown = true;
@@ -267,6 +264,7 @@ export default function PlumeMapCanvas({
         }).addTo(overlayGroup);
       } else if (
         !windLoading &&
+        !windFlowIsCalm &&
         typeof assessment.plumeBearingDeg === "number" &&
         Number.isFinite(assessment.plumeBearingDeg)
       ) {
@@ -276,7 +274,7 @@ export default function PlumeMapCanvas({
         const poly: [number, number][] = [[originLat, originLng]];
         for (let i = 0; i <= steps; i += 1) {
           const angle = assessment.plumeBearingDeg - half + (2 * half * i) / steps;
-          poly.push(projectDestination(originLat, originLng, angle, coneDistKm));
+          poly.push(projectDestinationLatLng(originLat, originLng, angle, coneDistKm));
         }
         const coneColors =
           assessment.state === "DOWNWIND_HIGH_RISK"
@@ -381,7 +379,60 @@ export default function PlumeMapCanvas({
         map.setView(boundsPoints[0], singleZoom, { animate: false });
       }
     }
-  }, [assessment, draftHome, firePickMode, fireType, homePlace, hotspots, incidentPlace, pinEditMode, showHistoricalHotspots, windLoading]);
+  }, [assessment, draftHome, firePickMode, fireType, homePlace, hotspots, incidentPlace, pinEditMode, showHistoricalHotspots, windFlowIsCalm, windLoading]);
+
+  const windFlowConfig = useMemo(() => {
+    const originLat = incidentPlace?.lat ?? assessment.selectedHotspot?.lat ?? null;
+    const originLng = incidentPlace?.lng ?? assessment.selectedHotspot?.lng ?? null;
+    const hasBearing =
+      typeof assessment.plumeBearingDeg === "number" && Number.isFinite(assessment.plumeBearingDeg);
+    const hasSpeed =
+      typeof assessment.windSpeedKmh === "number" && Number.isFinite(assessment.windSpeedKmh);
+
+    const uniformWind =
+      hasBearing && hasSpeed
+        ? { speedKmh: assessment.windSpeedKmh!, plumeBearingDeg: assessment.plumeBearingDeg! }
+        : null;
+
+    const coneColor =
+      assessment.state === "DOWNWIND_HIGH_RISK"
+        ? "#B91C1C"
+        : assessment.state === "UNLOCATED_INCIDENT_WIND"
+          ? "#B45309"
+          : "#0F766E";
+
+    const plumeOverlay =
+      originLat !== null && originLng !== null && hasBearing
+        ? {
+            originLat,
+            originLng,
+            plumeBearingDeg: assessment.plumeBearingDeg!,
+            coneDistKm: PLUME_CONFIG.MAX_RADIUS_KM[fireType],
+            color: coneColor,
+          }
+        : null;
+
+    const calmCenter =
+      originLat !== null && originLng !== null
+        ? { lat: originLat, lng: originLng }
+        : homePlace
+          ? { lat: homePlace.lat, lng: homePlace.lng }
+          : null;
+
+    return { uniformWind, plumeOverlay, calmCenter };
+  }, [assessment, fireType, homePlace, incidentPlace]);
+
+  useLeafletWindFlowLayer({
+    mapRef,
+    enabled: showWindFlow && !windLoading && assessment.state !== "DATA_UNAVAILABLE",
+    uniformWind: windFlowConfig.uniformWind,
+    plumeOverlay: windFlowConfig.plumeOverlay,
+    calmCenter: windFlowConfig.calmCenter,
+    isCalm: windFlowIsCalm,
+    mapReadyVersion: mapMountSeq,
+  });
+
+  const windStrength = describeWindStrengthTh(assessment.windSpeedKmh);
 
   const setMapInteractive = (enable: boolean) => {
     const map = mapRef.current;
@@ -403,15 +454,45 @@ export default function PlumeMapCanvas({
     setMapInteractive(!unlocked);
   };
 
-  const startPinEdit = () => {
-    if (!homePlace || !onUpdateHomeCoords) return;
+  useEffect(() => {
+    if (!autoPinEditNonce || autoPinEditNonce === handledPinNonceRef.current) return;
     const map = mapRef.current;
+    const seed = pinSeedRef.current;
+    if (!map || !seed.canUpdate) return;
+    handledPinNonceRef.current = autoPinEditNonce;
+    setDraftHome({ lat: seed.lat, lng: seed.lng });
+    setPinEditMode(true);
+    map.dragging.enable();
+    map.scrollWheelZoom.enable();
+    map.touchZoom.enable();
+    setUnlocked(true);
+    if (seed.hasHome) {
+      if (map.getZoom() < 14) {
+        map.setView([seed.lat, seed.lng], 14, { animate: false });
+      }
+    } else {
+      map.setView([seed.lat, seed.lng], 11, { animate: false });
+    }
+  }, [autoPinEditNonce, mapMountSeq]);
+
+  const startPinEdit = () => {
+    if (!onUpdateHomeCoords) return;
+    const map = mapRef.current;
+    const seed = homePlace
+      ? { lat: homePlace.lat, lng: homePlace.lng }
+      : { lat: initialLat, lng: initialLng };
     unlockedBeforePinRef.current = unlocked;
-    setDraftHome({ lat: homePlace.lat, lng: homePlace.lng });
+    setDraftHome(seed);
     setPinEditMode(true);
     setMapInteractive(true);
-    if (map && map.getZoom() < 14) {
-      map.setView([homePlace.lat, homePlace.lng], 14, { animate: false });
+    if (map) {
+      if (homePlace) {
+        if (map.getZoom() < 14) {
+          map.setView([seed.lat, seed.lng], 14, { animate: false });
+        }
+      } else {
+        map.setView([seed.lat, seed.lng], 11, { animate: false });
+      }
     }
   };
 
@@ -460,25 +541,34 @@ export default function PlumeMapCanvas({
             </div>
           </>
         ) : (
-          <div
-            className={`grid gap-2 ${
-              homePlace && onUpdateHomeCoords ? "grid-cols-2" : "grid-cols-1"
-            }`}
-          >
-            {homePlace && onUpdateHomeCoords && (
+          <div className="flex flex-wrap items-center gap-2">
+            {onUpdateHomeCoords && (
               <button
                 type="button"
                 onClick={startPinEdit}
-                className="min-h-[44px] px-3 py-2 rounded-xl bg-surface hover:bg-muted border border-border text-xs sm:text-sm font-bold text-ink inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors duration-150"
+                className="flex-1 min-w-[132px] min-h-[44px] px-3 py-2 rounded-xl bg-surface hover:bg-muted border border-border text-xs sm:text-sm font-bold text-ink inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors duration-150"
               >
                 <MapPin className="w-4 h-4 text-primary shrink-0" aria-hidden="true" />
-                <span>ย้ายหมุดบ้าน</span>
+                <span>{homePlace ? "ย้ายหมุดบ้าน" : "ปักหมุดบ้าน"}</span>
               </button>
             )}
             <button
               type="button"
-              onClick={toggleInteract}
+              onClick={() => setShowWindFlow((prev) => !prev)}
+              aria-pressed={showWindFlow}
               className={`min-h-[44px] px-3 py-2 rounded-xl border text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors duration-150 ${
+                showWindFlow
+                  ? "bg-accent border-primary/40 text-accent-foreground hover:bg-primary/15"
+                  : "bg-surface hover:bg-muted border-border text-ink-muted"
+              }`}
+            >
+              <Wind className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span>{showWindFlow ? "เส้นลม: เปิด" : "เส้นลม: ปิด"}</span>
+            </button>
+            <button
+              type="button"
+              onClick={toggleInteract}
+              className={`flex-1 min-w-[140px] min-h-[44px] px-3 py-2 rounded-xl border text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors duration-150 ${
                 unlocked
                   ? "bg-accent border-primary/40 text-accent-foreground hover:bg-primary/15"
                   : "bg-surface hover:bg-muted border-border text-ink"
@@ -513,6 +603,28 @@ export default function PlumeMapCanvas({
           ref={containerRef}
           className={`w-full h-[320px] bg-surface-muted ${firePickMode && !pinEditMode ? "cursor-crosshair" : ""}`}
         />
+        {!windLoading && assessment.state !== "DATA_UNAVAILABLE" && (
+          <div className="pointer-events-none absolute top-2.5 right-2.5 z-[1001] max-w-[calc(100%-4.5rem)] rounded-full border border-border/80 bg-surface/92 px-3 py-1.5 text-xs font-semibold text-ink shadow-sm backdrop-blur-xs flex items-center gap-1.5">
+            {windFlowIsCalm ? (
+              <span>
+                {windStrength.labelTh} · ควันอาจลอยค้าง
+              </span>
+            ) : (
+              <>
+                <Navigation2
+                  className="w-3.5 h-3.5 text-primary shrink-0"
+                  style={{ transform: `rotate(${assessment.plumeBearingDeg ?? 0}deg)` }}
+                  fill="currentColor"
+                  aria-hidden="true"
+                />
+                <span className="truncate tabular-nums">
+                  {assessment.plumeDirectionTh ? `ไปทางทิศ${assessment.plumeDirectionTh}` : windStrength.labelTh}
+                  {assessment.windSpeedKmh !== null ? ` · ${assessment.windSpeedKmh.toFixed(0)} กม./ชม.` : ""}
+                </span>
+              </>
+            )}
+          </div>
+        )}
       </div>
     </div>
   );

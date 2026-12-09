@@ -108,7 +108,10 @@ async function handleAction(action: FacebookFeedAction, config: WebhookConfig, n
 
   if (!result.ok) {
     // An edit that now breaks the rules takes the earlier version down too.
-    if (action.edited) await removeCommunityPost(storedId, nowMs);
+    if (action.edited) {
+      const removed = await removeCommunityPost(storedId, nowMs);
+      if (removed === false) return "failed";
+    }
     return "rejected";
   }
   return (await addCommunityPost(result.item, nowMs)) ? "saved" : "failed";

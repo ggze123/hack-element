@@ -52,6 +52,12 @@ const COMMON_WORD_AMPHOE_NAMES = new Set([
   "เมือง",
 ]);
 
+/**
+ * Short province names that appear verbatim inside everyday Thai words/prose
+ * (e.g. "มากเลย", "แพร่กระจาย", "ตากแดด", "น่านฟ้า"). Require จ./จังหวัด/เมือง context.
+ */
+const AMBIGUOUS_COMMON_WORD_PROVINCES = new Set(["เลย", "แพร่", "ตาก", "น่าน"]);
+
 function escapeRegExp(str: string): string {
   return str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
@@ -120,6 +126,13 @@ function findProvinceHints(text: string, geoIndex: GeoIndex): string[] {
   for (const [provinceCode, amphoes] of geoIndex.amphoesByProvinceCode.entries()) {
     const provinceTh = amphoes[0]?.provinceTh;
     if (!provinceTh) continue;
+    if (AMBIGUOUS_COMMON_WORD_PROVINCES.has(provinceTh)) {
+      const explicitRe = new RegExp(`(?:จ\\.|จังหวัด|เมือง)\\s*${escapeRegExp(provinceTh)}`);
+      if (explicitRe.test(text)) {
+        matched.push(provinceCode);
+      }
+      continue;
+    }
     const altNames =
       provinceTh === "กรุงเทพมหานคร"
         ? ["กรุงเทพมหานคร", "กรุงเทพฯ", "กรุงเทพ", "กทม"]
@@ -197,9 +210,15 @@ function collectLocationMatches(
     }
   };
 
-  // Pass 1: match all "เมือง..." districts before masking bare province names (e.g. เมืองอุทัยธานี)
+  // Pass 1: match "เมือง..." districts and districts containing a province name (e.g. ตากใบ, บ้านตาก, ศรีเชียงใหม่)
+  // BEFORE masking bare province names so province-substring masking never destroys them.
+  const isPass1Name = (nameTh: string) =>
+    nameTh !== "เมือง" &&
+    (nameTh.startsWith("เมือง") ||
+      geoIndex.provinceNames.some((prov) => prov !== nameTh && nameTh.includes(prov)));
+
   for (const [nameTh, group] of groupedNames) {
-    if (nameTh.startsWith("เมือง") && nameTh !== "เมือง") {
+    if (isPass1Name(nameTh)) {
       matchGroup(nameTh, group);
     }
   }
@@ -209,7 +228,7 @@ function collectLocationMatches(
 
   // Pass 2: match remaining districts & aliases longest-first
   for (const [nameTh, group] of groupedNames) {
-    if (!nameTh.startsWith("เมือง")) {
+    if (!isPass1Name(nameTh)) {
       matchGroup(nameTh, group);
     }
   }

@@ -1,4 +1,10 @@
-import type { WindSnapshot } from "@/lib/plume/plumeEngine";
+import {
+  bearingToThaiDirection8,
+  windFromToPlumeBearingDeg,
+  type WindForecastSlot,
+  type WindSnapshot,
+} from "@/lib/plume/plumeEngine";
+import type { RegionalWindPoint } from "@/lib/plume/windDisplay";
 
 export interface RegionalPm25Snapshot {
   readonly aqOk: boolean;
@@ -12,11 +18,38 @@ interface CacheEntry<T> {
 }
 
 const TEN_MINUTES_MS = 10 * 60 * 1000;
+const FIFTEEN_MINUTES_MS = 15 * 60 * 1000;
 const REQUEST_TIMEOUT_MS = 4000;
+const GRID_REQUEST_TIMEOUT_MS = 5000;
 const MAX_CACHE_ENTRIES = 100;
+
+export interface RegionalWindGridSnapshot {
+  readonly ok: boolean;
+  readonly points: readonly RegionalWindPoint[];
+  readonly observedAtIso: string | null;
+}
 
 const windCache = new Map<string, CacheEntry<WindSnapshot>>();
 const pm25Cache = new Map<string, CacheEntry<RegionalPm25Snapshot>>();
+let windGridCache: CacheEntry<RegionalWindGridSnapshot> | null = null;
+
+export const THAILAND_WIND_GRID_ANCHORS: ReadonlyArray<{ readonly lat: number; readonly lng: number }> = [
+  { lat: 18.79, lng: 98.99 }, // Chiang Mai
+  { lat: 19.91, lng: 99.83 }, // Chiang Rai
+  { lat: 18.29, lng: 99.49 }, // Lampang
+  { lat: 16.88, lng: 99.13 }, // Tak
+  { lat: 17.41, lng: 102.79 }, // Udon Thani
+  { lat: 16.43, lng: 102.83 }, // Khon Kaen
+  { lat: 14.97, lng: 102.1 }, // Nakhon Ratchasima
+  { lat: 15.23, lng: 104.85 }, // Ubon Ratchasima / Ubon Ratchathani
+  { lat: 15.7, lng: 100.14 }, // Nakhon Sawan
+  { lat: 14.02, lng: 99.53 }, // Kanchanaburi
+  { lat: 13.76, lng: 100.5 }, // Bangkok
+  { lat: 12.68, lng: 101.28 }, // Rayong
+  { lat: 9.14, lng: 99.33 }, // Surat Thani
+  { lat: 7.88, lng: 98.39 }, // Phuket
+  { lat: 7.01, lng: 100.47 }, // Hat Yai / Songkhla
+];
 
 function round2(n: number): number {
   const rounded = Math.round(n * 100) / 100;
@@ -58,12 +91,80 @@ export function clearOpenMeteoCaches(): void {
   windCache.clear();
   pm25Cache.clear();
   pm25HistoryCache.clear();
+  windGridCache = null;
+}
+
+const FORECAST_OFFSETS: readonly (2 | 4 | 6)[] = [2, 4, 6];
+const FORECAST_MATCH_TOLERANCE_MS = 90 * 60 * 1000;
+
+/**
+ * Picks the +2h, +4h, and +6h wind forecast entries from Open-Meteo hourly arrays.
+ */
+export function selectWindForecastSlots(
+  times: unknown,
+  speeds: unknown,
+  dirs: unknown,
+  nowMs: number
+): WindForecastSlot[] {
+  if (!Array.isArray(times) || !Array.isArray(speeds) || !Array.isArray(dirs)) {
+    return [];
+  }
+
+  const parsed: Array<{ ms: number; iso: string; speed: number; dir: number }> = [];
+  const len = Math.min(times.length, speeds.length, dirs.length);
+  for (let i = 0; i < len; i += 1) {
+    const rawTime = times[i];
+    const speed = speeds[i];
+    const dir = dirs[i];
+    if (
+      typeof rawTime !== "string" ||
+      typeof speed !== "number" ||
+      !Number.isFinite(speed) ||
+      typeof dir !== "number" ||
+      !Number.isFinite(dir)
+    ) {
+      continue;
+    }
+    const iso = normalizeOpenMeteoUtcIso(rawTime, nowMs);
+    const ms = Date.parse(iso);
+    if (!Number.isFinite(ms)) continue;
+    parsed.push({ ms, iso, speed, dir });
+  }
+
+  if (parsed.length === 0) return [];
+
+  const slots: WindForecastSlot[] = [];
+  for (const offsetHours of FORECAST_OFFSETS) {
+    const targetMs = nowMs + offsetHours * 3_600_000;
+    let best: { ms: number; iso: string; speed: number; dir: number } | null = null;
+    let bestDiff = Infinity;
+    for (const pt of parsed) {
+      const diff = Math.abs(pt.ms - targetMs);
+      if (diff <= FORECAST_MATCH_TOLERANCE_MS && diff < bestDiff) {
+        bestDiff = diff;
+        best = pt;
+      }
+    }
+    if (!best) continue;
+    const windDirectionFromDeg = ((best.dir % 360) + 360) % 360;
+    const plumeBearingDeg = windFromToPlumeBearingDeg(windDirectionFromDeg);
+    slots.push({
+      offsetHours,
+      iso: best.iso,
+      windSpeedKmh: best.speed,
+      windDirectionFromDeg,
+      plumeBearingDeg,
+      plumeDirectionTh: bearingToThaiDirection8(plumeBearingDeg),
+    });
+  }
+  return slots;
 }
 
 export async function fetchLiveWind(
   lat: number,
   lng: number,
-  fetchImpl: typeof fetch = fetch
+  fetchImpl: typeof fetch = fetch,
+  nowMs: number = Date.now()
 ): Promise<WindSnapshot> {
   if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
     return { windOk: false, windSpeedKmh: null, windDirectionFromDeg: null, observedAtIso: null };
@@ -71,16 +172,15 @@ export async function fetchLiveWind(
   const latR = round2(lat);
   const lngR = round2(lng);
   const key = coordKey(latR, lngR);
-  const now = Date.now();
 
   const hit = windCache.get(key);
-  if (hit && hit.expiresAtMs > now && hit.data.windOk) {
+  if (hit && hit.expiresAtMs > nowMs && hit.data.windOk) {
     return hit.data;
   }
 
   const url =
     `https://api.open-meteo.com/v1/forecast?latitude=${latR.toFixed(2)}&longitude=${lngR.toFixed(2)}` +
-    "&current=wind_speed_10m,wind_direction_10m&wind_speed_unit=kmh&timezone=GMT";
+    "&current=wind_speed_10m,wind_direction_10m&hourly=wind_speed_10m,wind_direction_10m&forecast_hours=8&wind_speed_unit=kmh&timezone=GMT";
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
@@ -94,6 +194,11 @@ export async function fetchLiveWind(
     const json = (await res.json()) as {
       current?: {
         time?: string;
+        wind_speed_10m?: unknown;
+        wind_direction_10m?: unknown;
+      };
+      hourly?: {
+        time?: unknown;
         wind_speed_10m?: unknown;
         wind_direction_10m?: unknown;
       };
@@ -112,23 +217,127 @@ export async function fetchLiveWind(
       return { windOk: false, windSpeedKmh: null, windDirectionFromDeg: null, observedAtIso: null };
     }
 
-    const observedAtIso = normalizeOpenMeteoUtcIso(timeRaw, now);
+    const observedAtIso = normalizeOpenMeteoUtcIso(timeRaw, nowMs);
+    const forecastSlots = selectWindForecastSlots(
+      json.hourly?.time,
+      json.hourly?.wind_speed_10m,
+      json.hourly?.wind_direction_10m,
+      nowMs
+    );
 
     const snapshot: WindSnapshot = {
       windOk: true,
       windSpeedKmh: speed,
       windDirectionFromDeg: dir,
       observedAtIso,
+      forecastSlots,
     };
 
     setBoundedCache(windCache, key, {
-      expiresAtMs: now + TEN_MINUTES_MS,
+      expiresAtMs: nowMs + TEN_MINUTES_MS,
       data: snapshot,
     });
 
     return snapshot;
   } catch {
     return { windOk: false, windSpeedKmh: null, windDirectionFromDeg: null, observedAtIso: null };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * Fetches current wind across 15 Thailand regional anchor coordinates in a single Open-Meteo call (cached 15 min).
+ */
+export async function fetchThailandWindGrid(
+  fetchImpl: typeof fetch = fetch,
+  nowMs: number = Date.now()
+): Promise<RegionalWindGridSnapshot> {
+  if (windGridCache && windGridCache.expiresAtMs > nowMs && windGridCache.data.ok) {
+    return windGridCache.data;
+  }
+
+  const lats = THAILAND_WIND_GRID_ANCHORS.map((p) => p.lat.toFixed(2)).join(",");
+  const lngs = THAILAND_WIND_GRID_ANCHORS.map((p) => p.lng.toFixed(2)).join(",");
+  const url =
+    `https://api.open-meteo.com/v1/forecast?latitude=${lats}&longitude=${lngs}` +
+    "&current=wind_speed_10m,wind_direction_10m&wind_speed_unit=kmh&timezone=GMT";
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), GRID_REQUEST_TIMEOUT_MS);
+
+  try {
+    const res = await fetchImpl(url, { method: "GET", signal: controller.signal });
+    if (!res.ok) {
+      return { ok: false, points: [], observedAtIso: null };
+    }
+
+    const rawJson: unknown = await res.json();
+    const items = Array.isArray(rawJson) ? rawJson : rawJson && typeof rawJson === "object" ? [rawJson] : [];
+    const points: RegionalWindPoint[] = [];
+    let observedAtIso: string | null = null;
+
+    items.forEach((entry, idx) => {
+      if (!entry || typeof entry !== "object") return;
+      const obj = entry as {
+        latitude?: unknown;
+        longitude?: unknown;
+        current?: {
+          time?: unknown;
+          wind_speed_10m?: unknown;
+          wind_direction_10m?: unknown;
+        };
+      };
+      const fallbackAnchor = THAILAND_WIND_GRID_ANCHORS[idx];
+      const lat =
+        typeof obj.latitude === "number" && Number.isFinite(obj.latitude)
+          ? obj.latitude
+          : fallbackAnchor?.lat;
+      const lng =
+        typeof obj.longitude === "number" && Number.isFinite(obj.longitude)
+          ? obj.longitude
+          : fallbackAnchor?.lng;
+      const speed = obj.current?.wind_speed_10m;
+      const dir = obj.current?.wind_direction_10m;
+
+      if (
+        typeof lat !== "number" ||
+        typeof lng !== "number" ||
+        typeof speed !== "number" ||
+        !Number.isFinite(speed) ||
+        typeof dir !== "number" ||
+        !Number.isFinite(dir)
+      ) {
+        return;
+      }
+
+      if (!observedAtIso && typeof obj.current?.time === "string") {
+        observedAtIso = normalizeOpenMeteoUtcIso(obj.current.time, nowMs);
+      }
+
+      const windFromDeg = ((dir % 360) + 360) % 360;
+      points.push({
+        lat,
+        lng,
+        speedKmh: speed,
+        windFromDeg,
+        plumeBearingDeg: windFromToPlumeBearingDeg(windFromDeg),
+      });
+    });
+
+    if (points.length === 0) {
+      return { ok: false, points: [], observedAtIso: null };
+    }
+
+    const snapshot: RegionalWindGridSnapshot = {
+      ok: true,
+      points,
+      observedAtIso: observedAtIso ?? new Date(nowMs).toISOString(),
+    };
+    windGridCache = { expiresAtMs: nowMs + FIFTEEN_MINUTES_MS, data: snapshot };
+    return snapshot;
+  } catch {
+    return { ok: false, points: [], observedAtIso: null };
   } finally {
     clearTimeout(timer);
   }

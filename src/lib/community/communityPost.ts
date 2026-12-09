@@ -21,7 +21,7 @@ const MAX_PARAGRAPHS = 6;
 
 /** Brand names the news pipeline already refuses (kept in step with the Gemini guard). */
 const CORPORATE_BRAND_REGEX =
-  /จำกัด|มหาชน|โรงกลั่น|บางจาก|ปตท|ไทยออยล์|เอสซีจี|ซีพี|เซ็นทรัล|โลตัส|แม็คโคร|บิ๊กซี|โฮมโปร|ไทวัสดุ|ไออาร์พีซี|ปิโตรเลียม|คอร์ปอเรชั่น|กรุ๊ป/i;
+  /(?:บริษัท|ห้างหุ้นส่วน|บ\.?จ\.?ก\.?|บ\.?ม\.?จ\.?|ห\.?จ\.?ก\.?)[^\n]{0,40}จำกัด|จำกัด\s*\(มหาชน\)|มหาชน|โรงกลั่น|ปั๊มบางจาก|โรงกลั่นบางจาก|บางจาก\s*(?:คอร์ป|กรุ๊ป|ปิโตร|จำกัด|มหาชน)|ปตท|ไทยออยล์|เอสซีจี|ซีพี|เซ็นทรัล|โลตัส|แม็คโคร|บิ๊กซี|โฮมโปร|ไทวัสดุ|ไออาร์พีซี|ปิโตรเลียม|คอร์ปอเรชั่น|กรุ๊ป/i;
 
 const URL_REGEX = /\b(?:https?:\/\/|www\.)\S+/gi;
 const EMAIL_REGEX = /[\w.+-]+@[\w-]+\.[\w.-]+/g;
@@ -86,6 +86,7 @@ export function scrubPersonalData(text: string): { text: string; removedCount: n
   ].reduce((acc, fn) => fn(acc), text);
 
   const tidy = cleaned
+    .replace(/[\u200B-\u200D\uFEFF]/g, "")
     .replace(EMOJI_REGEX, " ")
     .replace(HASHTAG_REGEX, " ")
     .split(/\r?\n/)
@@ -145,7 +146,7 @@ export function buildCommunityNewsItem(params: {
     .map((p) => p.trim())
     .filter(Boolean);
   const titleSource = paragraphs[0] ?? text;
-  const firstSentence = titleSource.split(/(?<=[.!?])\s|\s{2,}/)[0] ?? titleSource;
+  const firstSentence = titleSource.split(/(?<=[!?])\s+|\s{2,}/)[0] ?? titleSource;
   const titleTh = clip(firstSentence, TITLE_MAX);
   const rest = paragraphs.slice(1).join(" ");
   const summaryTh = clip(rest || text, SUMMARY_MAX);

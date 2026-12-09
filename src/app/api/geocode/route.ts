@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { isInsideThailandBbox } from "@/lib/geo";
 import {
   resolveShortMapsUrlServer,
   searchSoiServer,
@@ -50,7 +51,15 @@ export async function GET(
     );
   }
 
-  const payload = await searchSoiServer(queryParam);
+  const nearLatParam = searchParams.get("nearLat");
+  const nearLngParam = searchParams.get("nearLng");
+  const nearLat = nearLatParam !== null ? Number(nearLatParam) : Number.NaN;
+  const nearLng = nearLngParam !== null ? Number(nearLngParam) : Number.NaN;
+  const near = isInsideThailandBbox(nearLat, nearLng)
+    ? { lat: Math.round(nearLat * 10) / 10, lng: Math.round(nearLng * 10) / 10 }
+    : undefined;
+
+  const payload = await searchSoiServer(queryParam, near ? { near } : undefined);
   const cacheControl = payload.ok
     ? "public, s-maxage=86400, stale-while-revalidate=604800"
     : "no-store";

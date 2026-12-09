@@ -1,7 +1,7 @@
 "use client";
 
 import { Clock, Crosshair, Link2, Loader2, MapPin, Navigation, Search, X } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -34,6 +34,7 @@ import {
   searchSoiPlaces,
   type SoiSearchCandidate,
 } from "@/lib/clients/geocodeClient";
+import { useIsDemoMode } from "@/lib/demo/DemoModeContext";
 import { createExactHomePlace, findNearestPlace, getGeoIndex, resolveByCode, searchPlaces } from "@/lib/geo";
 import { parseDirectLocationInput } from "@/lib/geo/parseDirectLocation";
 import type { GeoPlace } from "@/lib/geo/types";
@@ -126,6 +127,7 @@ export function HomePickerModal({
   onOpenMapPin,
 }: HomePickerModalProps) {
   const geo = useMemo(() => getGeoIndex(), []);
+  const isDemo = useIsDemoMode();
   const isMobile = useIsMobileViewport();
   const [query, setQuery] = useState("");
   const [gpsStatus, setGpsStatus] = useState<string | null>(null);
@@ -138,9 +140,30 @@ export function HomePickerModal({
   const [manualSoiNonce, setManualSoiNonce] = useState(0);
   const tambons = useTambons(open);
 
+  const mountedRef = useRef(true);
+  const openRef = useRef(open);
+  openRef.current = open;
+  const gpsReqSeqRef = useRef(0);
+  const shortUrlAbortRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    const gpsSeqRef = gpsReqSeqRef;
+    return () => {
+      mountedRef.current = false;
+      gpsSeqRef.current += 1;
+      shortUrlAbortRef.current?.abort();
+      shortUrlAbortRef.current = null;
+    };
+  }, []);
+
   useEffect(() => {
     if (!open) {
+      gpsReqSeqRef.current += 1;
+      shortUrlAbortRef.current?.abort();
+      shortUrlAbortRef.current = null;
       setQuery("");
+      setGpsBusy(false);
       setGpsStatus(null);
       setSoiResults([]);
       setSoiLoading(false);
@@ -148,13 +171,19 @@ export function HomePickerModal({
       setShortUrlBusy(false);
       setManualSoiNonce(0);
     } else {
+      setGpsStatus(null);
       // Re-read once subdistricts arrive so a recently picked ตำบล shows up too.
-      setRecentPlaces(readRecentPlaces(geo));
+      setRecentPlaces(isDemo ? [] : readRecentPlaces(geo));
     }
-  }, [open, geo, tambons]);
+  }, [open, geo, tambons, isDemo]);
 
   const selectPlace = (place: GeoPlace) => {
-    rememberRecentPlace(place.code);
+    gpsReqSeqRef.current += 1;
+    shortUrlAbortRef.current?.abort();
+    shortUrlAbortRef.current = null;
+    if (!isDemo) {
+      rememberRecentPlace(place.code);
+    }
     onSelectHome(place);
   };
 
@@ -204,6 +233,9 @@ export function HomePickerModal({
     !shouldAutoSearchSoi &&
     manualSoiNonce === 0;
 
+  const nearLat = currentHome ? Math.round(currentHome.lat * 10) / 10 : null;
+  const nearLng = currentHome ? Math.round(currentHome.lng * 10) / 10 : null;
+
   useEffect(() => {
     const shouldRun = shouldAutoSearchSoi || (manualSoiNonce > 0 && trimmedQuery.length >= 3 && directParsed === null && !isZipQuery);
     if (!open || !shouldRun) {
@@ -218,8 +250,9 @@ export function HomePickerModal({
     setSoiLoading(true);
     setSoiError(null);
 
+    const near = nearLat !== null && nearLng !== null ? { lat: nearLat, lng: nearLng } : undefined;
     const timer = setTimeout(() => {
-      void searchSoiPlaces(trimmedQuery, controller.signal)
+      void searchSoiPlaces(trimmedQuery, controller.signal, near)
         .then((res) => {
           if (controller.signal.aborted) return;
           setSoiResults(res.results);
@@ -242,13 +275,18 @@ export function HomePickerModal({
       clearTimeout(timer);
       controller.abort();
     };
-  }, [open, trimmedQuery, directParsed, isZipQuery, shouldAutoSearchSoi, manualSoiNonce]);
+  }, [open, trimmedQuery, directParsed, isZipQuery, shouldAutoSearchSoi, manualSoiNonce, nearLat, nearLng]);
 
   const handleResolveShortUrl = async () => {
     if (directParsed?.kind !== "short_maps_url" || shortUrlBusy) return;
+    shortUrlAbortRef.current?.abort();
+    const controller = new AbortController();
+    shortUrlAbortRef.current = controller;
     setShortUrlBusy(true);
     setSoiError(null);
-    const resolved = await resolveShortMapsUrl(directParsed.url);
+    const resolved = await resolveShortMapsUrl(directParsed.url, controller.signal);
+    if (controller.signal.aborted || !mountedRef.current || !openRef.current) return;
+    shortUrlAbortRef.current = null;
     setShortUrlBusy(false);
     if (resolved.ok && typeof resolved.lat === "number" && typeof resolved.lng === "number") {
       selectCoordinates(resolved.lat, resolved.lng, "geocode", null);
@@ -268,9 +306,11 @@ export function HomePickerModal({
       return;
     }
 
+    const seq = ++gpsReqSeqRef.current;
     setGpsBusy(true);
     navigator.geolocation.getCurrentPosition(
       (pos) => {
+        if (!mountedRef.current || !openRef.current || seq !== gpsReqSeqRef.current) return;
         setGpsBusy(false);
         const nearest = findNearestPlace(pos.coords.latitude, pos.coords.longitude, 50, geo, tambons);
         if (!nearest) {
@@ -288,6 +328,7 @@ export function HomePickerModal({
         selectPlace(exactHome);
       },
       () => {
+        if (!mountedRef.current || !openRef.current || seq !== gpsReqSeqRef.current) return;
         setGpsBusy(false);
         setGpsStatus("ยังไม่ได้อนุญาตให้ใช้ตำแหน่ง พิมพ์ชื่อซอย ตำบล อำเภอ หรือปักหมุดบนแผนที่แทนได้");
       },
@@ -304,6 +345,9 @@ export function HomePickerModal({
   );
 
   const handleQueryChange = (next: string) => {
+    shortUrlAbortRef.current?.abort();
+    shortUrlAbortRef.current = null;
+    setShortUrlBusy(false);
     setQuery(next);
     setManualSoiNonce(0);
   };
@@ -365,7 +409,7 @@ export function HomePickerModal({
                 <button
                   type="button"
                   onClick={() => {
-                    clearRecentPlaces();
+                    if (!isDemo) clearRecentPlaces();
                     setRecentPlaces([]);
                   }}
                   className="min-h-[36px] px-2 text-xs font-semibold text-ink-muted hover:text-ink underline underline-offset-4 cursor-pointer"

@@ -8,7 +8,8 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { SituationFeedItem } from "@/lib/feed/situationFeed";
 import type { GeoPlace } from "@/lib/geo/types";
-import type { FirmsHotspot } from "@/lib/plume/plumeEngine";
+import type { FirmsHotspot, WindSnapshot } from "@/lib/plume/plumeEngine";
+import type { RegionalWindPoint } from "@/lib/plume/windDisplay";
 
 const DynamicHotspotMapCanvas = dynamic(() => import("./HotspotMapCanvas"), {
   ssr: false,
@@ -23,6 +24,8 @@ interface LazyHotspotMapProps {
   hotspots: readonly FirmsHotspot[];
   situationItems: readonly SituationFeedItem[];
   homePlace: GeoPlace | null;
+  homeWind?: WindSnapshot | null;
+  regionalWindGrid?: readonly RegionalWindPoint[];
   timeFilter: HotspotMapFilter;
   selectedSpotKey: string | null;
   onSelectHotspot: (
@@ -37,6 +40,8 @@ export function LazyHotspotMap({
   hotspots,
   situationItems,
   homePlace,
+  homeWind,
+  regionalWindGrid,
   timeFilter,
   selectedSpotKey,
   onSelectHotspot,
@@ -78,6 +83,8 @@ export function LazyHotspotMap({
       hotspots={hotspots}
       situationItems={situationItems}
       homePlace={homePlace}
+      homeWind={homeWind}
+      regionalWindGrid={regionalWindGrid}
       timeFilter={timeFilter}
       selectedSpotKey={selectedSpotKey}
       onSelectHotspot={onSelectHotspot}

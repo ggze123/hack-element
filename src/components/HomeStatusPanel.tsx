@@ -13,7 +13,7 @@ import type { Pm25HistorySnapshot, RegionalPm25Snapshot } from "@/lib/clients/op
 import type { SituationFeedItem } from "@/lib/feed/situationFeed";
 import { findNearestPlace } from "@/lib/geo";
 import type { GeoIndex, GeoPlace } from "@/lib/geo/types";
-import type { FirmsHotspot, PlumeAssessment } from "@/lib/plume/plumeEngine";
+import { haversineDistanceKm, type FirmsHotspot, type PlumeAssessment } from "@/lib/plume/plumeEngine";
 import { PM25_BAND_LABEL, pm25Band, summarizeHomeRisk } from "@/lib/plume/riskLevel";
 import type { StatusCardData } from "@/lib/share/statusCard";
 
@@ -276,7 +276,6 @@ export function HomeStatusPanel(props: HomeStatusPanelProps) {
     hotspots,
     firmsOk,
     firmsLoading,
-    situationFeed,
     latestNews,
     newsLoading,
     onOpenHomePicker,
@@ -287,12 +286,28 @@ export function HomeStatusPanel(props: HomeStatusPanelProps) {
 
   const [shareOpenedAtIso, setShareOpenedAtIso] = useState<string | null>(null);
 
-  const nearestHotspotKm = useMemo(() => {
-    const distances = situationFeed
-      .map((item) => item.distanceKm)
-      .filter((d): d is number => typeof d === "number" && Number.isFinite(d));
-    return distances.length > 0 ? Math.min(...distances) : null;
-  }, [situationFeed]);
+  const nearestHotspotInfo = useMemo<{
+    readonly km: number;
+    readonly ageTier: FirmsHotspot["ageTier"];
+  } | null>(() => {
+    if (!homePlace || !firmsOk) return null;
+    let bestKm = Infinity;
+    let bestTier: FirmsHotspot["ageTier"] = "active_6h";
+    for (const hs of hotspots) {
+      if (hs.confidence === "l") continue;
+      const dist = haversineDistanceKm(homePlace.lat, homePlace.lng, hs.lat, hs.lng);
+      if (!Number.isFinite(dist)) continue;
+      if (
+        dist < bestKm ||
+        (dist === bestKm && hs.ageTier === "active_6h" && bestTier !== "active_6h")
+      ) {
+        bestKm = dist;
+        bestTier = hs.ageTier;
+      }
+    }
+    return Number.isFinite(bestKm) ? { km: bestKm, ageTier: bestTier } : null;
+  }, [firmsOk, homePlace, hotspots]);
+  const nearestHotspotKm = nearestHotspotInfo?.km ?? null;
 
   const pm = pm25?.aqOk && typeof pm25.pm25 === "number" ? pm25.pm25 : null;
   const pmBand = pm !== null ? pm25Band(pm) : null;
@@ -300,7 +315,10 @@ export function HomeStatusPanel(props: HomeStatusPanelProps) {
 
   const shareData = useMemo<Omit<StatusCardData, "placeName"> | null>(() => {
     if (!shareOpenedAtIso) return null;
-    const risk = summarizeHomeRisk(assessment.state, { hotspotDataOk: firmsOk });
+    const risk = summarizeHomeRisk(assessment.state, {
+      hotspotDataOk: firmsOk,
+      windSpeedKmh: assessment.windSpeedKmh,
+    });
     return {
       level: risk.level,
       tone: risk.tone,
@@ -312,9 +330,12 @@ export function HomeStatusPanel(props: HomeStatusPanelProps) {
       checkedAtIso: shareOpenedAtIso,
       siteUrl: typeof window !== "undefined" ? window.location.origin : "https://thunfire.vercel.app",
     };
-  }, [assessment.state, firmsOk, nearestHotspotKm, pm, pmBand, shareOpenedAtIso]);
+  }, [assessment.state, assessment.windSpeedKmh, firmsOk, nearestHotspotKm, pm, pmBand, shareOpenedAtIso]);
 
-  const nationwide = firmsOk ? hotspots.length : null;
+  const nationwide = useMemo(
+    () => (firmsOk ? hotspots.filter((hs) => hs.confidence !== "l").length : null),
+    [firmsOk, hotspots]
+  );
   const newsPreview = latestNews.slice(0, 2);
 
   if (!homePlace) {
@@ -395,6 +416,13 @@ export function HomeStatusPanel(props: HomeStatusPanelProps) {
           }
           decimals={nearestHotspotKm !== null && nearestHotspotKm < 10 ? 1 : 0}
           unit="กม."
+          note={
+            nearestHotspotInfo
+              ? nearestHotspotInfo.ageTier === "active_6h"
+                ? "ใน 6 ชม."
+                : "6–24 ชม."
+              : undefined
+          }
         />
         <StatCard label="สัญญาณไฟไหม้ทั่วไทย" loading={firmsLoading} value={nationwide} unit="จุด" note="24 ชม." />
       </dl>

@@ -1,10 +1,12 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   buildCommunityNewsItem,
   normalizeFacebookPostUrl,
   scrubPersonalData,
 } from "@/lib/community/communityPost";
 import { getGeoIndex } from "@/lib/geo";
+import { mergeAndSortNews } from "@/lib/news/newsFilter";
+import { resetCommunityRateLimitForTest } from "@/lib/server/communityStore";
 import { DELETE, GET, POST } from "@/app/api/community/route";
 
 const geo = getGeoIndex();
@@ -52,19 +54,77 @@ describe("buildCommunityNewsItem", () => {
     const res = buildCommunityNewsItem({ text: "ไฟไหม้โกดังของบริษัทแห่งหนึ่ง อ.บางพลี", geo, nowMs: now, id: "t2" });
     expect(res).toEqual({ ok: false, code: "FORBIDDEN_ENTITY" });
   });
+
+  it("preserves Thai abbreviation headlines, allows benign words, catches obfuscated entities, and never dedups distinct community posts", () => {
+    const abbrev1 = buildCommunityNewsItem({
+      text: "เวลา 14.30 น. ปภ. แจ้งเหตุไฟไหม้ป่า อ.แม่ริม จ.เชียงใหม่ กำลังจำกัดวงเพลิง",
+      geo,
+      nowMs: now,
+      id: "abbrev-1",
+    });
+    expect(abbrev1.ok).toBe(true);
+    if (abbrev1.ok) {
+      expect(abbrev1.item.titleTh).toContain("ไฟไหม้ป่า");
+      expect(abbrev1.item.titleTh).not.toBe("เวลา 14.30 น.");
+    }
+
+    const benignSubdistrict = buildCommunityNewsItem({
+      text: "ไฟไหม้หญ้าข้างทาง แขวงบางจาก เขตพระโขนง ความเสียหายมหาศาล ศาลพระภูมิไหม้เสียหาย",
+      geo,
+      nowMs: now + 1000,
+      id: "benign-1",
+    });
+    expect(benignSubdistrict.ok).toBe(true);
+
+    const zeroWidthBypass = buildCommunityNewsItem({
+      text: "ไฟไหม้โกดัง บริ\u200Bษัท ตัวอย่าง อ.บางพลี",
+      geo,
+      nowMs: now,
+      id: "zw-1",
+    });
+    expect(zeroWidthBypass).toEqual({ ok: false, code: "FORBIDDEN_ENTITY" });
+
+    // Distinct community reports with matching headlines must both survive mergeAndSortNews
+    const commA = buildCommunityNewsItem({
+      text: "ปภ. แจ้งเหตุไฟไหม้ป่า อ.แม่ริม จ.เชียงใหม่",
+      geo,
+      nowMs: now,
+      id: "comm-a",
+    });
+    const commB = buildCommunityNewsItem({
+      text: "ปภ. แจ้งเหตุไฟไหม้ป่า อ.แม่ริม จ.เชียงใหม่",
+      geo,
+      nowMs: now + 60_000,
+      id: "comm-b",
+    });
+    expect(commA.ok && commB.ok).toBe(true);
+    if (commA.ok && commB.ok) {
+      const merged = mergeAndSortNews([commA.item, commB.item], []);
+      expect(merged).toHaveLength(2);
+    }
+  });
 });
 
 describe("/api/community", () => {
   const prev = process.env.COMMUNITY_SUBMIT_CODE;
+  beforeEach(() => {
+    resetCommunityRateLimitForTest();
+  });
   afterEach(() => {
+    resetCommunityRateLimitForTest();
     process.env.COMMUNITY_SUBMIT_CODE = prev;
   });
-  const req = (method: string, body: unknown) =>
-    new Request("http://t.test/api/community", { method, body: JSON.stringify(body) });
+  const req = (method: string, body: unknown, ip = "198.51.100.1") =>
+    new Request("http://t.test/api/community", {
+      method,
+      headers: { "x-forwarded-for": ip },
+      body: JSON.stringify(body),
+    });
 
-  it("is closed when no code is set", async () => {
+  it("is closed when no code is set for both POST and DELETE", async () => {
     delete process.env.COMMUNITY_SUBMIT_CODE;
     expect((await POST(req("POST", { code: "x", text: "ไฟไหม้ป่า อ.แม่ริม เชียงใหม่" }))).status).toBe(503);
+    expect((await DELETE(req("DELETE", { code: "x", id: "community-1" }))).status).toBe(503);
   });
 
   it("rejects a wrong code, posts with the right one, then deletes", async () => {
@@ -80,5 +140,17 @@ describe("/api/community", () => {
     expect((await DELETE(req("DELETE", { code: "test-code-123", id: item.id }))).status).toBe(200);
     const after = (await (await GET()).json()) as { items: { id: string }[] };
     expect(after.items.some((i) => i.id === item.id)).toBe(false);
+  });
+
+  it("rate-limits after 10 wrong codes on /api/community", async () => {
+    process.env.COMMUNITY_SUBMIT_CODE = "test-code-123";
+    for (let i = 0; i < 10; i += 1) {
+      const r = await POST(req("POST", { code: "wrong", text: "ไฟไหม้ป่า อ.แม่ริม" }, "203.0.113.88"));
+      expect(r.status).toBe(401);
+    }
+    const locked = await POST(
+      req("POST", { code: "test-code-123", text: "ไฟไหม้ป่า อ.แม่ริม" }, "203.0.113.88")
+    );
+    expect(locked.status).toBe(429);
   });
 });

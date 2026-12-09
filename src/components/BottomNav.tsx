@@ -81,7 +81,7 @@ export function EmergencyCallButton() {
   const [open, setOpen] = useState(false);
 
   return (
-    <div className="fixed right-4 z-50 bottom-[calc(92px+env(safe-area-inset-bottom))] flex flex-col items-end gap-2">
+    <div className="fixed right-4 z-40 bottom-[calc(92px+env(safe-area-inset-bottom))] flex flex-col items-end gap-2">
       {open && (
         <ul
           id="emergency-numbers"

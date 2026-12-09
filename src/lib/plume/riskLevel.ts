@@ -1,4 +1,4 @@
-import type { PlumeExposureState } from "@/lib/plume/plumeEngine";
+import { PLUME_CONFIG, type PlumeExposureState } from "@/lib/plume/plumeEngine";
 
 export type RiskLevel = 1 | 2 | 3 | 4;
 export type RiskTone = "monitor" | "caution" | "danger" | "neutral";
@@ -23,7 +23,7 @@ export interface HomeRiskSummary {
  */
 export function summarizeHomeRisk(
   state: PlumeExposureState,
-  options: { readonly hotspotDataOk?: boolean } = {}
+  options: { readonly hotspotDataOk?: boolean; readonly windSpeedKmh?: number | null } = {}
 ): HomeRiskSummary {
   // When the satellite feed failed, "no hotspot nearby" only means nothing was checked.
   if (options.hotspotDataOk === false && state === "NO_NEARBY_HOTSPOT_DETECTED") {
@@ -56,13 +56,20 @@ export function summarizeHomeRisk(
         label: "เฝ้าระวัง",
         headline: "มีสัญญาณไฟไหม้ใกล้บ้าน แต่ลมพัดควันไปทางอื่น",
       };
-    case "CALM_OR_NEAR_RADIAL_CAUTION":
+    case "CALM_OR_NEAR_RADIAL_CAUTION": {
+      const isActuallyCalm =
+        typeof options.windSpeedKmh !== "number" ||
+        !Number.isFinite(options.windSpeedKmh) ||
+        options.windSpeedKmh < PLUME_CONFIG.CALM_WIND_KMH;
       return {
         level: 3,
         tone: "caution",
         label: "ระวังมาก",
-        headline: "ลมแทบไม่พัด ควันอาจลอยค้างรอบบ้าน",
+        headline: isActuallyCalm
+          ? "ลมแทบไม่พัด ควันอาจลอยค้างรอบบ้าน"
+          : "ไฟไหม้อยู่ใกล้บ้าน ควันอาจกระจายมาได้ทุกทาง",
       };
+    }
     case "DOWNWIND_HIGH_RISK":
       return {
         level: 4,

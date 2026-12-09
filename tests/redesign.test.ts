@@ -68,6 +68,16 @@ describe("summarizeHomeRisk", () => {
     expect(summarizeHomeRisk("DOWNWIND_HIGH_RISK", { hotspotDataOk: false }).level).toBe(4);
   });
 
+  it("distinguishes calm wind from strong-wind proximity in CALM_OR_NEAR_RADIAL_CAUTION", () => {
+    const calm = summarizeHomeRisk("CALM_OR_NEAR_RADIAL_CAUTION", { windSpeedKmh: 2.0 });
+    expect(calm.headline).toContain("ลมแทบไม่พัด");
+
+    const nearbyStrongWind = summarizeHomeRisk("CALM_OR_NEAR_RADIAL_CAUTION", { windSpeedKmh: 22.0 });
+    expect(nearbyStrongWind.level).toBe(3);
+    expect(nearbyStrongWind.headline).toContain("ใกล้บ้าน");
+    expect(nearbyStrongWind.headline).not.toContain("ลมแทบไม่พัด");
+  });
+
   it("never claims the area is safe", () => {
     for (const state of ALL_STATES) {
       const s = summarizeHomeRisk(state);

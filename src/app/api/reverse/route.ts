@@ -34,7 +34,7 @@ export async function GET(req: NextRequest): Promise<NextResponse<ReverseGeocode
   const cacheControl =
     payload.ok && payload.detailAddressTh
       ? "public, s-maxage=86400, stale-while-revalidate=604800"
-      : "public, s-maxage=60";
+      : "no-store";
 
   return NextResponse.json(payload, {
     status: 200,

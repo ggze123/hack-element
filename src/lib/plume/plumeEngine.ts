@@ -46,11 +46,21 @@ export type PlumeExposureState =
   | "UNLOCATED_INCIDENT_WIND"
   | "DATA_UNAVAILABLE";
 
+export interface WindForecastSlot {
+  readonly offsetHours: 2 | 4 | 6;
+  readonly iso: string;
+  readonly windSpeedKmh: number;
+  readonly windDirectionFromDeg: number;
+  readonly plumeBearingDeg: number;
+  readonly plumeDirectionTh: ThaiDirection8;
+}
+
 export interface WindSnapshot {
   readonly windOk: boolean;
   readonly windSpeedKmh: number | null;
   readonly windDirectionFromDeg: number | null;
   readonly observedAtIso: string | null;
+  readonly forecastSlots?: readonly WindForecastSlot[];
 }
 
 export interface FirmsHotspot {
