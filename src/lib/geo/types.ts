@@ -1,5 +1,5 @@
 export type GeoLevel = "amphoe" | "alias" | "tambon";
-export type HomeCoordSource = "catalog" | "gps" | "pin";
+export type HomeCoordSource = "catalog" | "gps" | "pin" | "geocode";
 
 /**
  * Compact tuple representation emitted by scripts/build-thai-geo.mjs
@@ -43,6 +43,8 @@ export interface GeoPlace {
   readonly fullLabelTh: string;
   readonly coordSource?: HomeCoordSource;
   readonly accuracyMeters?: number | null;
+  /** Soi/street-level label kept locally on this device only (never shared externally). */
+  readonly detailAddressTh?: string | null;
 }
 
 export interface GeoIndex {

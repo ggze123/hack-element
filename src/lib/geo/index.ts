@@ -20,12 +20,20 @@ export function isInsideThailandBbox(lat: number, lng: number): boolean {
   );
 }
 
+export function sanitizeDetailAddressTh(raw: string | null | undefined): string | null {
+  if (typeof raw !== "string") return null;
+  const trimmed = raw.replace(/\s+/g, " ").trim();
+  if (!trimmed) return null;
+  return trimmed.slice(0, 100);
+}
+
 export function createExactHomePlace(
   basePlace: GeoPlace,
   lat: number,
   lng: number,
   coordSource: Exclude<HomeCoordSource, "catalog">,
-  accuracyMeters: number | null = null
+  accuracyMeters: number | null = null,
+  detailAddressTh: string | null = null
 ): GeoPlace | null {
   if (!isInsideThailandBbox(lat, lng)) {
     return null;
@@ -36,6 +44,7 @@ export function createExactHomePlace(
     typeof accuracyMeters === "number" && Number.isFinite(accuracyMeters) && accuracyMeters >= 0
       ? Math.round(accuracyMeters)
       : null;
+  const cleanDetailAddress = sanitizeDetailAddressTh(detailAddressTh);
 
   return {
     ...basePlace,
@@ -43,6 +52,7 @@ export function createExactHomePlace(
     lng: roundedLng,
     coordSource,
     accuracyMeters: cleanAccuracy,
+    ...(cleanDetailAddress ? { detailAddressTh: cleanDetailAddress } : { detailAddressTh: null }),
   };
 }
 
@@ -374,10 +384,26 @@ export function findNearestPlace(
   lat: number,
   lng: number,
   maxDistanceKm = 50,
-  geoIndex: GeoIndex = getGeoIndex()
+  geoIndex: GeoIndex = getGeoIndex(),
+  tambons: TambonIndex | null = null
 ): GeoPlace | null {
   if (!isInsideThailandBbox(lat, lng)) {
     return null;
+  }
+
+  if (tambons && tambons.places.length > 0) {
+    let bestTambon: GeoPlace | null = null;
+    let bestTambonDist = Infinity;
+    for (const tambon of tambons.places) {
+      const dist = quickDistanceKm(lat, lng, tambon.lat, tambon.lng);
+      if (dist < bestTambonDist) {
+        bestTambonDist = dist;
+        bestTambon = tambon;
+      }
+    }
+    if (bestTambon && bestTambonDist <= Math.min(maxDistanceKm, 25)) {
+      return bestTambon;
+    }
   }
 
   let bestAmphoe: GeoPlace | null = null;

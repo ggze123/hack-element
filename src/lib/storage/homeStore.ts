@@ -1,4 +1,10 @@
-import { getGeoIndex, isInsideThailandBbox, isTambonCode, resolveByCode } from "@/lib/geo";
+import {
+  getGeoIndex,
+  isInsideThailandBbox,
+  isTambonCode,
+  resolveByCode,
+  sanitizeDetailAddressTh,
+} from "@/lib/geo";
 import type { GeoIndex, GeoPlace, HomeCoordSource } from "@/lib/geo/types";
 
 export const HOME_STORAGE_KEY = "fire_plume_home_v1";
@@ -15,6 +21,7 @@ interface StoredHomeV1 {
   lng: number;
   coordSource?: HomeCoordSource;
   accuracyMeters?: number | null;
+  detailAddressTh?: string | null;
   updatedAt: string;
 }
 
@@ -95,7 +102,9 @@ export function readHomeState(geoIndex: GeoIndex = getGeoIndex()): GeoPlace | nu
     }
 
     if (
-      (parsed.coordSource === "gps" || parsed.coordSource === "pin") &&
+      (parsed.coordSource === "gps" ||
+        parsed.coordSource === "pin" ||
+        parsed.coordSource === "geocode") &&
       typeof parsed.lat === "number" &&
       typeof parsed.lng === "number" &&
       isInsideThailandBbox(parsed.lat, parsed.lng)
@@ -106,6 +115,7 @@ export function readHomeState(geoIndex: GeoIndex = getGeoIndex()): GeoPlace | nu
         parsed.accuracyMeters >= 0
           ? Math.round(parsed.accuracyMeters)
           : null;
+      const cleanDetailAddress = sanitizeDetailAddressTh(parsed.detailAddressTh);
 
       return {
         ...resolved,
@@ -113,6 +123,7 @@ export function readHomeState(geoIndex: GeoIndex = getGeoIndex()): GeoPlace | nu
         lng: parsed.lng,
         coordSource: parsed.coordSource,
         accuracyMeters: cleanAccuracy,
+        detailAddressTh: cleanDetailAddress,
       };
     }
 
@@ -139,6 +150,7 @@ export function saveHomeState(place: GeoPlace): boolean {
       lng: place.lng,
       coordSource: place.coordSource ?? "catalog",
       accuracyMeters: place.accuracyMeters ?? null,
+      detailAddressTh: sanitizeDetailAddressTh(place.detailAddressTh),
       updatedAt: new Date().toISOString(),
     };
     window.localStorage.setItem(HOME_STORAGE_KEY, JSON.stringify(payload));

@@ -1,6 +1,6 @@
 "use client";
 
-import { Clock, Crosshair, MapPin, Search, X } from "lucide-react";
+import { Clock, Crosshair, Link2, Loader2, MapPin, Navigation, Search, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -8,7 +8,6 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import {
   Command,
-  CommandEmpty,
   CommandGroup,
   CommandInput,
   CommandItem,
@@ -30,7 +29,13 @@ import {
   DrawerHeader,
   DrawerTitle,
 } from "@/components/ui/drawer";
+import {
+  resolveShortMapsUrl,
+  searchSoiPlaces,
+  type SoiSearchCandidate,
+} from "@/lib/clients/geocodeClient";
 import { createExactHomePlace, findNearestPlace, getGeoIndex, resolveByCode, searchPlaces } from "@/lib/geo";
+import { parseDirectLocationInput } from "@/lib/geo/parseDirectLocation";
 import type { GeoPlace } from "@/lib/geo/types";
 import { useTambons } from "@/lib/geo/useTambons";
 import {
@@ -89,6 +94,7 @@ interface HomePickerModalProps {
   onSelectHome: (place: GeoPlace) => void;
   onClearHome?: () => void;
   onClose?: () => void;
+  onOpenMapPin?: () => void;
 }
 
 const STARTER_CODES = ["1103", "alias:map_ta_phut", "5007", "1047"] as const;
@@ -107,6 +113,9 @@ function useIsMobileViewport(): boolean {
   return isMobile;
 }
 
+const STREET_HINT_REGEX =
+  /(?:ซอย|ซ\.|ถนน|ถ\.|หมู่บ้าน|ม\.|คอนโด|แยก|ตลาด|วัด|รพ\.|โรงพยาบาล|โรงเรียน|soi|rd|road|\d)/i;
+
 export function HomePickerModal({
   mode,
   open = true,
@@ -114,6 +123,7 @@ export function HomePickerModal({
   onSelectHome,
   onClearHome,
   onClose,
+  onOpenMapPin,
 }: HomePickerModalProps) {
   const geo = useMemo(() => getGeoIndex(), []);
   const isMobile = useIsMobileViewport();
@@ -121,12 +131,22 @@ export function HomePickerModal({
   const [gpsStatus, setGpsStatus] = useState<string | null>(null);
   const [gpsBusy, setGpsBusy] = useState(false);
   const [recentPlaces, setRecentPlaces] = useState<GeoPlace[]>([]);
+  const [soiResults, setSoiResults] = useState<readonly SoiSearchCandidate[]>([]);
+  const [soiLoading, setSoiLoading] = useState(false);
+  const [soiError, setSoiError] = useState<string | null>(null);
+  const [shortUrlBusy, setShortUrlBusy] = useState(false);
+  const [manualSoiNonce, setManualSoiNonce] = useState(0);
   const tambons = useTambons(open);
 
   useEffect(() => {
     if (!open) {
       setQuery("");
       setGpsStatus(null);
+      setSoiResults([]);
+      setSoiLoading(false);
+      setSoiError(null);
+      setShortUrlBusy(false);
+      setManualSoiNonce(0);
     } else {
       // Re-read once subdistricts arrive so a recently picked ตำบล shows up too.
       setRecentPlaces(readRecentPlaces(geo));
@@ -138,6 +158,22 @@ export function HomePickerModal({
     onSelectHome(place);
   };
 
+  const selectCoordinates = (
+    lat: number,
+    lng: number,
+    coordSource: "geocode" | "pin",
+    detailAddressTh: string | null = null
+  ) => {
+    const nearest = findNearestPlace(lat, lng, 50, geo, tambons);
+    if (!nearest) {
+      setGpsStatus("ตำแหน่งนี้อยู่นอกประเทศไทย ลองพิมพ์ชื่อซอย ตำบล หรืออำเภอแทน");
+      return;
+    }
+    const exactHome =
+      createExactHomePlace(nearest, lat, lng, coordSource, null, detailAddressTh) ?? nearest;
+    selectPlace(exactHome);
+  };
+
   const starterPlaces = useMemo(
     () =>
       STARTER_CODES.map((code) => resolveByCode(code, geo)).filter(
@@ -146,16 +182,89 @@ export function HomePickerModal({
     [geo]
   );
 
+  const trimmedQuery = query.trim();
+  const directParsed = useMemo(() => parseDirectLocationInput(trimmedQuery), [trimmedQuery]);
+  const isZipQuery = /^\d{3,5}$/.test(trimmedQuery);
+
   const results = useMemo(() => {
-    const trimmed = query.trim();
-    if (!trimmed) return [];
-    return searchPlaces(trimmed, 8, geo, tambons);
-  }, [query, geo, tambons]);
+    if (!trimmedQuery || directParsed !== null) return [];
+    return searchPlaces(trimmedQuery, 8, geo, tambons);
+  }, [trimmedQuery, directParsed, geo, tambons]);
+
+  const shouldAutoSearchSoi =
+    trimmedQuery.length >= 3 &&
+    directParsed === null &&
+    !isZipQuery &&
+    (results.length === 0 || STREET_HINT_REGEX.test(trimmedQuery));
+
+  const canOfferManualSoiSearch =
+    trimmedQuery.length >= 3 &&
+    directParsed === null &&
+    !isZipQuery &&
+    !shouldAutoSearchSoi &&
+    manualSoiNonce === 0;
+
+  useEffect(() => {
+    const shouldRun = shouldAutoSearchSoi || (manualSoiNonce > 0 && trimmedQuery.length >= 3 && directParsed === null && !isZipQuery);
+    if (!open || !shouldRun) {
+      setSoiResults([]);
+      setSoiLoading(false);
+      setSoiError(null);
+      return;
+    }
+
+    const controller = new AbortController();
+    const delayMs = manualSoiNonce > 0 ? 0 : 600;
+    setSoiLoading(true);
+    setSoiError(null);
+
+    const timer = setTimeout(() => {
+      void searchSoiPlaces(trimmedQuery, controller.signal)
+        .then((res) => {
+          if (controller.signal.aborted) return;
+          setSoiResults(res.results);
+          setSoiError(
+            !res.ok && res.results.length === 0
+              ? "ระบบค้นหาชื่อซอยชั่วคราวไม่ว่าง ใช้ตำบล/อำเภอหรือปักหมุดบนแผนที่แทนได้"
+              : null
+          );
+          setSoiLoading(false);
+        })
+        .catch((err: unknown) => {
+          if (err instanceof Error && err.name === "AbortError") return;
+          setSoiResults([]);
+          setSoiError("ค้นหาชื่อซอยไม่สำเร็จ ลองเลือกตำบลหรือปักหมุดบนแผนที่");
+          setSoiLoading(false);
+        });
+    }, delayMs);
+
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [open, trimmedQuery, directParsed, isZipQuery, shouldAutoSearchSoi, manualSoiNonce]);
+
+  const handleResolveShortUrl = async () => {
+    if (directParsed?.kind !== "short_maps_url" || shortUrlBusy) return;
+    setShortUrlBusy(true);
+    setSoiError(null);
+    const resolved = await resolveShortMapsUrl(directParsed.url);
+    setShortUrlBusy(false);
+    if (resolved.ok && typeof resolved.lat === "number" && typeof resolved.lng === "number") {
+      selectCoordinates(resolved.lat, resolved.lng, "geocode", null);
+      return;
+    }
+    setSoiError(
+      resolved.errorCode === "OUT_OF_THAILAND"
+        ? "พิกัดในลิงก์นี้อยู่นอกประเทศไทย"
+        : "แกะพิกัดจากลิงก์ย่อไม่สำเร็จ ลองก๊อปปี้ตัวเลขพิกัดจาก Google Maps หรือปักหมุดเองแทน"
+    );
+  };
 
   const handleUseGps = () => {
     setGpsStatus(null);
     if (typeof navigator === "undefined" || !navigator.geolocation) {
-      setGpsStatus("เครื่องนี้หาตำแหน่งไม่ได้ พิมพ์ชื่อตำบล อำเภอ หรือรหัสไปรษณีย์แทนได้เลย");
+      setGpsStatus("เครื่องนี้หาตำแหน่งไม่ได้ พิมพ์ชื่อซอย ตำบล อำเภอ หรือรหัสไปรษณีย์แทนได้เลย");
       return;
     }
 
@@ -163,7 +272,7 @@ export function HomePickerModal({
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         setGpsBusy(false);
-        const nearest = findNearestPlace(pos.coords.latitude, pos.coords.longitude, 50, geo);
+        const nearest = findNearestPlace(pos.coords.latitude, pos.coords.longitude, 50, geo, tambons);
         if (!nearest) {
           setGpsStatus("ตำแหน่งของคุณอยู่นอกประเทศไทย พิมพ์ชื่อตำบลหรืออำเภอด้านล่างแทนได้เลย");
           return;
@@ -180,10 +289,23 @@ export function HomePickerModal({
       },
       () => {
         setGpsBusy(false);
-        setGpsStatus("ยังไม่ได้อนุญาตให้ใช้ตำแหน่ง พิมพ์ชื่อตำบล อำเภอ หรือรหัสไปรษณีย์ด้านล่างแทนได้");
+        setGpsStatus("ยังไม่ได้อนุญาตให้ใช้ตำแหน่ง พิมพ์ชื่อซอย ตำบล อำเภอ หรือปักหมุดบนแผนที่แทนได้");
       },
       { enableHighAccuracy: true, timeout: 10000, maximumAge: 15000 }
     );
+  };
+
+  const directCoordsNearest = useMemo(
+    () =>
+      directParsed?.kind === "coords"
+        ? findNearestPlace(directParsed.lat, directParsed.lng, 50, geo, tambons)
+        : null,
+    [directParsed, geo, tambons]
+  );
+
+  const handleQueryChange = (next: string) => {
+    setQuery(next);
+    setManualSoiNonce(0);
   };
 
   const modalTitle =
@@ -191,18 +313,41 @@ export function HomePickerModal({
       ? "บ้านของคุณอยู่ที่ไหน"
       : "บ้านของคุณอยู่ที่ไหน";
 
+  const showEmptyMessage =
+    trimmedQuery.length > 0 &&
+    directParsed === null &&
+    results.length === 0 &&
+    soiResults.length === 0 &&
+    !soiLoading &&
+    !soiError &&
+    !canOfferManualSoiSearch;
+
   const pickerControls = (
     <div className="min-w-0 space-y-4">
       <div className="min-w-0 space-y-2.5">
-        <Button
-          type="button"
-          onClick={handleUseGps}
-          disabled={gpsBusy}
-          className="w-full min-h-[46px] px-4 py-2.5 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground font-semibold text-sm gap-2 cursor-pointer"
-        >
-          <Crosshair className="w-4 h-4 shrink-0" aria-hidden="true" />
-          <span>{gpsBusy ? "กำลังหาตำแหน่งของคุณ..." : "ใช้ตำแหน่งที่ฉันอยู่ตอนนี้"}</span>
-        </Button>
+        <div className="grid gap-2">
+          <Button
+            type="button"
+            onClick={handleUseGps}
+            disabled={gpsBusy}
+            className="w-full min-h-[46px] px-4 py-2.5 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground font-semibold text-sm gap-2 cursor-pointer"
+          >
+            <Crosshair className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span>{gpsBusy ? "กำลังหาตำแหน่งของคุณ..." : "ใช้ตำแหน่งที่ฉันอยู่ตอนนี้"}</span>
+          </Button>
+
+          {onOpenMapPin && (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={onOpenMapPin}
+              className="w-full min-h-[44px] px-4 py-2 rounded-xl border-border bg-ground hover:bg-muted text-ink font-semibold text-sm gap-2 cursor-pointer"
+            >
+              <MapPin className="w-4 h-4 text-primary shrink-0" aria-hidden="true" />
+              <span>ปักหมุดหน้าบ้านบนแผนที่</span>
+            </Button>
+          )}
+        </div>
 
         {gpsStatus && (
           <Alert className="rounded-xl bg-caution-bg border-caution-border text-caution">
@@ -214,9 +359,9 @@ export function HomePickerModal({
           <div className="min-w-0 space-y-1.5">
             <div className="flex items-end justify-between gap-2">
               <label htmlFor="home-place-command" className="block text-sm font-semibold text-ink">
-                หรือพิมพ์ชื่อตำบล อำเภอ หรือรหัสไปรษณีย์
+                หรือพิมพ์ซอย ถนน ตำบล รหัสไปรษณีย์ หรือวางพิกัด
               </label>
-              {query.trim().length === 0 && recentPlaces.length > 0 && (
+              {trimmedQuery.length === 0 && recentPlaces.length > 0 && (
                 <button
                   type="button"
                   onClick={() => {
@@ -233,21 +378,69 @@ export function HomePickerModal({
               <CommandInput
                 id="home-place-command"
                 value={query}
-                onValueChange={setQuery}
+                onValueChange={handleQueryChange}
                 showClear={query.length > 0}
-                onClear={() => setQuery("")}
-                placeholder="เช่น สุเทพ แม่ริม หรือ 10540"
+                onClear={() => handleQueryChange("")}
+                placeholder="เช่น ซอยลาดพร้าว 101, สุเทพ, 10540 หรือวางลิงก์ Maps"
                 className="text-base"
               />
-              {query.trim().length > 0 ? (
-                <CommandList className="max-h-64">
-                  <CommandEmpty className="px-4 py-3 text-sm text-ink-muted text-left">
-                    ไม่เจอชื่อนี้ ลองพิมพ์แค่ชื่อตำบลหรืออำเภอ หรือรหัสไปรษณีย์ 5 หลัก
-                  </CommandEmpty>
+              {trimmedQuery.length > 0 ? (
+                <CommandList className="max-h-72">
+                  {directParsed?.kind === "coords" && (
+                    <CommandGroup heading="พิกัดที่วาง (ไม่เสียโควตา)" className="p-1.5">
+                      <CommandItem
+                        value={`direct-${directParsed.lat}-${directParsed.lng}`}
+                        onSelect={() => selectCoordinates(directParsed.lat, directParsed.lng, "geocode", null)}
+                        className="min-h-[52px] w-full min-w-0 px-3 py-2 flex items-center gap-3 rounded-xl text-ink data-selected:bg-muted cursor-pointer"
+                      >
+                        <Navigation className="w-4 h-4 shrink-0 text-primary" aria-hidden="true" />
+                        <div className="min-w-0 flex-1">
+                          <div className="text-[0.95rem] font-semibold text-ink truncate">
+                            ใช้พิกัดจาก{directParsed.sourceLabelTh}
+                          </div>
+                          <div className="text-xs text-ink-muted tabular-nums truncate">
+                            {directCoordsNearest ? `ใกล้ ${directCoordsNearest.fullLabelTh} · ` : ""}
+                            {directParsed.lat.toFixed(4)}, {directParsed.lng.toFixed(4)}
+                          </div>
+                        </div>
+                        <Badge className="shrink-0 h-auto px-2.5 py-1 text-xs font-semibold border-transparent bg-primary text-primary-foreground">
+                          เลือกจุดนี้
+                        </Badge>
+                      </CommandItem>
+                    </CommandGroup>
+                  )}
+
+                  {directParsed?.kind === "short_maps_url" && (
+                    <div className="p-2">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        disabled={shortUrlBusy}
+                        onClick={() => void handleResolveShortUrl()}
+                        className="w-full min-h-[46px] px-3 py-2 rounded-xl border-primary/40 bg-ground hover:bg-muted text-sm font-semibold text-ink gap-2 cursor-pointer"
+                      >
+                        {shortUrlBusy ? (
+                          <Loader2 className="w-4 h-4 animate-spin text-primary shrink-0" aria-hidden="true" />
+                        ) : (
+                          <Link2 className="w-4 h-4 text-primary shrink-0" aria-hidden="true" />
+                        )}
+                        <span>
+                          {shortUrlBusy ? "กำลังแกะพิกัดจากลิงก์..." : "แกะพิกัดจากลิงก์ Google Maps นี้"}
+                        </span>
+                      </Button>
+                    </div>
+                  )}
+
+                  {directParsed?.kind === "out_of_thailand" && (
+                    <div className="px-4 py-3 text-sm text-caution">
+                      พิกัดนี้อยู่นอกประเทศไทย กรุณาเลือกพื้นที่ภายในประเทศไทย
+                    </div>
+                  )}
+
                   {results.length > 0 && (
-                    <CommandGroup heading="ผลการค้นหา" className="p-1.5">
+                    <CommandGroup heading="ตำบล / อำเภอ (ออฟไลน์)" className="p-1.5">
                       {results.map((place) => {
-                        const isSelected = currentHome?.code === place.code;
+                        const isSelected = currentHome?.code === place.code && !currentHome.detailAddressTh;
                         return (
                           <CommandItem
                             key={place.code}
@@ -266,6 +459,59 @@ export function HomePickerModal({
                       })}
                     </CommandGroup>
                   )}
+
+                  {soiLoading && (
+                    <div className="px-4 py-3 flex items-center gap-2 text-sm text-ink-muted">
+                      <Loader2 className="w-4 h-4 animate-spin text-primary shrink-0" aria-hidden="true" />
+                      <span>กำลังค้นหาซอย / ถนน / สถานที่...</span>
+                    </div>
+                  )}
+
+                  {!soiLoading && soiResults.length > 0 && (
+                    <CommandGroup heading="ซอย / ถนน / สถานที่" className="p-1.5">
+                      {soiResults.map((item) => (
+                        <CommandItem
+                          key={item.id}
+                          value={`soi-${item.id}-${item.labelTh}`}
+                          onSelect={() => selectCoordinates(item.lat, item.lng, "geocode", item.labelTh)}
+                          className="min-h-[52px] w-full min-w-0 px-3 py-2 flex items-center gap-3 rounded-xl text-ink data-selected:bg-muted cursor-pointer"
+                        >
+                          <MapPin className="w-4 h-4 shrink-0 text-primary" aria-hidden="true" />
+                          <div className="min-w-0 flex-1">
+                            <div className="text-[0.95rem] font-semibold text-ink truncate">
+                              {item.labelTh}
+                            </div>
+                            <div className="text-xs text-ink-muted truncate">
+                              {item.sublabelTh || `${item.lat.toFixed(4)}, ${item.lng.toFixed(4)}`}
+                            </div>
+                          </div>
+                        </CommandItem>
+                      ))}
+                    </CommandGroup>
+                  )}
+
+                  {!soiLoading && soiError && (
+                    <div className="px-4 py-2.5 text-xs text-caution">{soiError}</div>
+                  )}
+
+                  {canOfferManualSoiSearch && (
+                    <div className="p-2 border-t border-border">
+                      <button
+                        type="button"
+                        onClick={() => setManualSoiNonce((n) => n + 1)}
+                        className="w-full min-h-[44px] px-3 py-2 rounded-xl text-sm font-semibold text-primary hover:bg-muted inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                      >
+                        <Search className="w-4 h-4 shrink-0" aria-hidden="true" />
+                        <span>ค้นหาซอย / ถนนชื่อ &ldquo;{trimmedQuery}&rdquo; เพิ่มเติม</span>
+                      </button>
+                    </div>
+                  )}
+
+                  {showEmptyMessage && (
+                    <div className="px-4 py-3 text-sm text-ink-muted text-left">
+                      ไม่เจอชื่อนี้ ลองพิมพ์ชื่อซอย ถนน ตำบล รหัสไปรษณีย์ 5 หลัก หรือวางพิกัดจาก Google Maps
+                    </div>
+                  )}
                 </CommandList>
               ) : (
                 recentPlaces.length > 0 && (
@@ -280,7 +526,7 @@ export function HomePickerModal({
                         >
                           <Clock className="w-4 h-4 shrink-0 text-ink-muted" aria-hidden="true" />
                           <PlaceRowText place={place} query="" />
-                          {currentHome?.code === place.code && (
+                          {currentHome?.code === place.code && !currentHome.detailAddressTh && (
                             <Badge className="shrink-0 h-auto px-2.5 py-1 text-xs font-semibold border-transparent bg-primary text-primary-foreground">
                               กำลังใช้
                             </Badge>
@@ -296,7 +542,7 @@ export function HomePickerModal({
         ) : (
           <div className="relative min-w-0">
             <label htmlFor="home-place-search" className="block text-sm font-semibold text-ink mb-1.5">
-              หรือพิมพ์ชื่อตำบล อำเภอ หรือรหัสไปรษณีย์
+              หรือพิมพ์ซอย ถนน ตำบล รหัสไปรษณีย์ หรือวางพิกัด
             </label>
             <div className="relative flex items-center">
               <Search className="w-4 h-4 text-ink-muted absolute left-3.5 pointer-events-none" aria-hidden="true" />
@@ -304,15 +550,15 @@ export function HomePickerModal({
                 id="home-place-search"
                 type="text"
                 value={query}
-                onChange={(e) => setQuery(e.target.value)}
+                onChange={(e) => handleQueryChange(e.target.value)}
                 autoComplete="off"
-                placeholder="เช่น สุเทพ แม่ริม หรือ 10540"
+                placeholder="เช่น ซอยลาดพร้าว 101, สุเทพ, 10540 หรือวางลิงก์ Maps"
                 className="w-full min-h-[46px] pl-10 pr-10 py-2.5 rounded-xl bg-surface border border-border text-base text-ink placeholder:text-ink-muted outline-none! focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-primary/25"
               />
               {query && (
                 <button
                   type="button"
-                  onClick={() => setQuery("")}
+                  onClick={() => handleQueryChange("")}
                   aria-label="ล้างคำค้นหา"
                   className="absolute right-1.5 min-h-[40px] min-w-[40px] inline-flex items-center justify-center rounded-lg text-ink-muted hover:text-ink cursor-pointer"
                 >
@@ -321,16 +567,60 @@ export function HomePickerModal({
               )}
             </div>
 
-            {query.trim().length > 0 && (
-              <div className="mt-2 rounded-xl border border-border bg-surface overflow-hidden">
-                {results.length === 0 ? (
-                  <div className="px-4 py-3 text-sm text-ink-muted">
-                    ไม่เจอชื่อนี้ ลองพิมพ์แค่ชื่อตำบลหรืออำเภอ หรือรหัสไปรษณีย์ 5 หลัก
+            {trimmedQuery.length > 0 && (
+              <div className="mt-2 rounded-xl border border-border bg-surface overflow-hidden divide-y divide-border">
+                {directParsed?.kind === "coords" && (
+                  <button
+                    type="button"
+                    onClick={() => selectCoordinates(directParsed.lat, directParsed.lng, "geocode", null)}
+                    className="w-full min-h-[52px] px-4 py-2.5 text-left flex items-center justify-between gap-3 hover:bg-muted cursor-pointer transition-colors"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="text-sm font-semibold text-ink truncate">
+                        ใช้พิกัดจาก{directParsed.sourceLabelTh}
+                      </div>
+                      <div className="text-xs text-ink-muted tabular-nums truncate">
+                        {directCoordsNearest ? `ใกล้ ${directCoordsNearest.fullLabelTh} · ` : ""}
+                        {directParsed.lat.toFixed(4)}, {directParsed.lng.toFixed(4)}
+                      </div>
+                    </div>
+                    <Badge className="shrink-0 h-auto px-2.5 py-1 text-xs font-semibold border-transparent bg-primary text-primary-foreground">
+                      เลือกจุดนี้
+                    </Badge>
+                  </button>
+                )}
+
+                {directParsed?.kind === "short_maps_url" && (
+                  <div className="p-2.5">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={shortUrlBusy}
+                      onClick={() => void handleResolveShortUrl()}
+                      className="w-full min-h-[44px] rounded-xl border-primary/40 bg-ground hover:bg-muted text-sm font-semibold text-ink gap-2 cursor-pointer"
+                    >
+                      {shortUrlBusy ? (
+                        <Loader2 className="w-4 h-4 animate-spin text-primary shrink-0" aria-hidden="true" />
+                      ) : (
+                        <Link2 className="w-4 h-4 text-primary shrink-0" aria-hidden="true" />
+                      )}
+                      <span>
+                        {shortUrlBusy ? "กำลังแกะพิกัดจากลิงก์..." : "แกะพิกัดจากลิงก์ Google Maps นี้"}
+                      </span>
+                    </Button>
                   </div>
-                ) : (
-                  <ul className="divide-y divide-border" aria-label="ผลค้นหาพื้นที่">
+                )}
+
+                {directParsed?.kind === "out_of_thailand" && (
+                  <div className="px-4 py-3 text-sm text-caution">
+                    พิกัดนี้อยู่นอกประเทศไทย กรุณาเลือกพื้นที่ภายในประเทศไทย
+                  </div>
+                )}
+
+                {results.length > 0 && (
+                  <ul className="divide-y divide-border" aria-label="ผลค้นหาพื้นที่ออฟไลน์">
                     {results.map((place) => {
-                      const isSelected = currentHome?.code === place.code;
+                      const isSelected = currentHome?.code === place.code && !currentHome.detailAddressTh;
                       return (
                         <li key={place.code}>
                           <button
@@ -365,6 +655,60 @@ export function HomePickerModal({
                       );
                     })}
                   </ul>
+                )}
+
+                {soiLoading && (
+                  <div className="px-4 py-3 flex items-center gap-2 text-sm text-ink-muted">
+                    <Loader2 className="w-4 h-4 animate-spin text-primary shrink-0" aria-hidden="true" />
+                    <span>กำลังค้นหาซอย / ถนน / สถานที่...</span>
+                  </div>
+                )}
+
+                {!soiLoading && soiResults.length > 0 && (
+                  <ul className="divide-y divide-border" aria-label="ผลค้นหาระดับซอยและถนน">
+                    {soiResults.map((item) => (
+                      <li key={item.id}>
+                        <button
+                          type="button"
+                          onClick={() => selectCoordinates(item.lat, item.lng, "geocode", item.labelTh)}
+                          className="w-full min-h-[48px] px-4 py-2.5 text-left flex items-center justify-between gap-3 hover:bg-muted cursor-pointer transition-colors"
+                        >
+                          <div className="min-w-0 flex-1">
+                            <div className="text-sm font-semibold text-ink truncate">
+                              {item.labelTh}
+                            </div>
+                            <div className="text-xs text-ink-muted truncate">
+                              {item.sublabelTh || `${item.lat.toFixed(4)}, ${item.lng.toFixed(4)}`}
+                            </div>
+                          </div>
+                          <Badge className="shrink-0 h-auto px-2.5 py-1 text-xs font-semibold border-transparent bg-muted text-ink">
+                            เลือกซอยนี้
+                          </Badge>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+
+                {!soiLoading && soiError && (
+                  <div className="px-4 py-2.5 text-xs text-caution">{soiError}</div>
+                )}
+
+                {canOfferManualSoiSearch && (
+                  <button
+                    type="button"
+                    onClick={() => setManualSoiNonce((n) => n + 1)}
+                    className="w-full min-h-[44px] px-4 py-2 text-sm font-semibold text-primary hover:bg-muted inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                  >
+                    <Search className="w-4 h-4 shrink-0" aria-hidden="true" />
+                    <span>ค้นหาซอย / ถนนชื่อ &ldquo;{trimmedQuery}&rdquo; เพิ่มเติม</span>
+                  </button>
+                )}
+
+                {showEmptyMessage && (
+                  <div className="px-4 py-3 text-sm text-ink-muted">
+                    ไม่เจอชื่อนี้ ลองพิมพ์ชื่อซอย ถนน ตำบล รหัสไปรษณีย์ 5 หลัก หรือวางพิกัดจาก Google Maps
+                  </div>
                 )}
               </div>
             )}

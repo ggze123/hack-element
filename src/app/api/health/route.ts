@@ -6,6 +6,8 @@ export async function GET() {
   const firmsKeyConfigured = Boolean(process.env.FIRMS_MAP_KEY?.trim());
   const cartoKeyConfigured = Boolean(process.env.NEXT_PUBLIC_CARTO_API_KEY?.trim());
   const geminiKeyConfigured = Boolean(process.env.GEMINI_API_KEY?.trim());
+  const longdoKeyConfigured = Boolean(process.env.LONGDO_MAP_API_KEY?.trim());
+  const mapboxKeyConfigured = Boolean(process.env.MAPBOX_ACCESS_TOKEN?.trim());
 
   return NextResponse.json(
     {
@@ -13,6 +15,8 @@ export async function GET() {
       firmsKeyConfigured,
       cartoKeyConfigured,
       geminiKeyConfigured,
+      longdoKeyConfigured,
+      mapboxKeyConfigured,
       timestamp: new Date().toISOString(),
     },
     {

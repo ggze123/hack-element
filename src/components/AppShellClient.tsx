@@ -24,6 +24,7 @@ import type { ActiveTool } from "@/components/ToolsMenu";
 import { CURATED_FIRE_NEWS, type NewsItem } from "@/data/fireNewsArchive";
 import type { FireType } from "@/data/playbooks";
 import { fetchThailandHotspots } from "@/lib/clients/firmsClient";
+import { reverseGeocodePoint } from "@/lib/clients/geocodeClient";
 import { fetchCommunityNews, fetchLiveFireNews } from "@/lib/clients/newsClient";
 import {
   fetchLiveWind,
@@ -90,15 +91,17 @@ export function AppShellClient({ demo }: AppShellClientProps = {}) {
   const demoScenarioId = demo?.scenarioId ?? null;
   const [demoEpochMs] = useState(() => Date.now());
 
-  // A shared link can point at a subdistrict; fetch that list first so the link still resolves.
-  const tambons = useTambons(isTambonCode(searchParams.get("l") ?? ""));
+  const [homePlace, setHomePlace] = useState<GeoPlace | null>(null);
+  const [homeModalOpen, setHomeModalOpen] = useState(false);
+
+  // A shared link can point at a subdistrict; also keep subdistricts ready when selecting or updating home coords.
+  const tambons = useTambons(
+    Boolean(homePlace) || homeModalOpen || isTambonCode(searchParams.get("l") ?? "")
+  );
   const deepLinkIncident = useMemo(
     () => parseIncidentDeepLink(searchParams, geo, Date.now(), tambons),
     [searchParams, geo, tambons]
   );
-
-  const [homePlace, setHomePlace] = useState<GeoPlace | null>(null);
-  const [homeModalOpen, setHomeModalOpen] = useState(false);
 
   const [activeTab, setActiveTab] = useState<MainTab>("home");
   const [activeTool, setActiveTool] = useState<ActiveTool>(
@@ -178,6 +181,7 @@ export function AppShellClient({ demo }: AppShellClientProps = {}) {
   const mountedRef = useRef(true);
   const firmsRequestSeqRef = useRef(0);
   const newsRequestSeqRef = useRef(0);
+  const reverseHomeSeqRef = useRef(0);
   const drawerSwitchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
@@ -360,30 +364,57 @@ export function AppShellClient({ demo }: AppShellClientProps = {}) {
     };
   }, [incidentTargetCoordKey, incidentTargetCoords, demoData]);
 
+  const enrichHomeAddressInBackground = useCallback(
+    (place: GeoPlace) => {
+      const seq = ++reverseHomeSeqRef.current;
+      if (isDemo || place.detailAddressTh) return;
+      if (place.coordSource !== "gps" && place.coordSource !== "pin" && place.coordSource !== "geocode") {
+        return;
+      }
+      void reverseGeocodePoint(place.lat, place.lng).then((detailAddressTh) => {
+        if (!mountedRef.current || seq !== reverseHomeSeqRef.current || !detailAddressTh) return;
+        setHomePlace((prev) => {
+          if (!prev || prev.lat !== place.lat || prev.lng !== place.lng) return prev;
+          const updated: GeoPlace = { ...prev, detailAddressTh };
+          saveHomeState(updated);
+          return updated;
+        });
+      });
+    },
+    [isDemo]
+  );
+
   const handleSelectHome = (place: GeoPlace) => {
+    ++reverseHomeSeqRef.current;
     if (!isDemo) saveHomeState(place);
     setHomePlace(place);
     setHomeModalOpen(false);
+    enrichHomeAddressInBackground(place);
+
+    const displayLabel = place.detailAddressTh || place.nameTh;
     if (isDemo) {
-      toast.success(`ย้ายบ้านจำลองไปที่ ${place.nameTh} แล้ว (โหมดทดลองไม่บันทึกอะไรไว้)`);
+      toast.success(`ย้ายบ้านจำลองไปที่ ${displayLabel} แล้ว (โหมดทดลองไม่บันทึกอะไรไว้)`);
+    } else if (place.coordSource === "geocode") {
+      toast.success(`บันทึกบ้านที่ ${displayLabel} แล้ว (เก็บไว้ในเครื่องนี้เท่านั้น)`);
     } else if (place.coordSource === "pin") {
-      toast.success(`บันทึกบ้านที่ ${place.nameTh} แล้ว (เก็บไว้ในเครื่องนี้เท่านั้น)`);
+      toast.success(`บันทึกบ้านที่ ${displayLabel} แล้ว (เก็บไว้ในเครื่องนี้เท่านั้น)`);
     } else if (place.coordSource === "gps" && place.accuracyMeters && place.accuracyMeters > 300) {
       toast.info(
-        `ตั้งบ้านใกล้ ${place.nameTh} แล้ว (ตำแหน่งอาจคลาดได้ราว ${(place.accuracyMeters / 1000).toFixed(1)} กม.)`
+        `ตั้งบ้านใกล้ ${displayLabel} แล้ว (ตำแหน่งอาจคลาดได้ราว ${(place.accuracyMeters / 1000).toFixed(1)} กม.)`
       );
     } else if (place.coordSource === "gps") {
       toast.success(
-        `ใช้ตำแหน่งตอนนี้ที่ ${place.nameTh} แล้ว${place.accuracyMeters ? ` (คลาดได้ราว ${place.accuracyMeters} ม.)` : ""}`
+        `ใช้ตำแหน่งตอนนี้ที่ ${displayLabel} แล้ว${place.accuracyMeters ? ` (คลาดได้ราว ${place.accuracyMeters} ม.)` : ""}`
       );
     } else {
-      toast.success(`ตั้งบ้านเป็น ${place.nameTh} แล้ว`);
+      toast.success(`ตั้งบ้านเป็น ${displayLabel} แล้ว`);
     }
   };
 
   const handleUpdateHomeCoords = useCallback(
     (lat: number, lng: number) => {
-      const nearest = findNearestPlace(lat, lng, 50, geo);
+      ++reverseHomeSeqRef.current;
+      const nearest = findNearestPlace(lat, lng, 50, geo, tambons);
       const pinned = nearest ? createExactHomePlace(nearest, lat, lng, "pin") : null;
       if (!pinned) {
         toast.error("เลือกได้เฉพาะจุดในประเทศไทย");
@@ -391,16 +422,18 @@ export function AppShellClient({ demo }: AppShellClientProps = {}) {
       }
       if (!isDemo) saveHomeState(pinned);
       setHomePlace(pinned);
+      enrichHomeAddressInBackground(pinned);
       toast.success(
         isDemo
           ? `ย้ายหมุดบ้านจำลองแล้ว (${pinned.nameTh})`
           : `ย้ายหมุดบ้านแล้ว (${pinned.nameTh} · เก็บไว้ในเครื่องนี้เท่านั้น)`
       );
     },
-    [geo, isDemo]
+    [enrichHomeAddressInBackground, geo, isDemo, tambons]
   );
 
   const handleClearHome = () => {
+    ++reverseHomeSeqRef.current;
     if (!isDemo) clearHomeState();
     setHomePlace(null);
     setHomeWindState(null);
@@ -639,12 +672,16 @@ export function AppShellClient({ demo }: AppShellClientProps = {}) {
           <button
             type="button"
             onClick={() => setHomeModalOpen(true)}
-            aria-label={homePlace ? `บ้านของคุณ: ${homePlace.nameTh} แตะเพื่อเปลี่ยน` : "เลือกบ้านของคุณ"}
-            className="min-h-[44px] max-w-[150px] sm:max-w-[220px] pl-3 pr-3.5 rounded-full border border-border bg-surface text-ink inline-flex items-center gap-1.5 hover:bg-muted transition-colors duration-150 cursor-pointer"
+            aria-label={
+              homePlace
+                ? `บ้านของคุณ: ${homePlace.detailAddressTh || homePlace.nameTh} แตะเพื่อเปลี่ยน`
+                : "เลือกบ้านของคุณ"
+            }
+            className="min-h-[44px] max-w-[165px] sm:max-w-[240px] pl-3 pr-3.5 rounded-full border border-border bg-surface text-ink inline-flex items-center gap-1.5 hover:bg-muted transition-colors duration-150 cursor-pointer"
           >
             <MapPin className="w-4 h-4 text-primary shrink-0" aria-hidden="true" />
             <span className="text-sm font-semibold truncate">
-              {homePlace ? homePlace.nameTh : "เลือกบ้าน"}
+              {homePlace ? homePlace.detailAddressTh || homePlace.nameTh : "เลือกบ้าน"}
             </span>
           </button>
           <ThemeToggle />
@@ -802,6 +839,11 @@ export function AppShellClient({ demo }: AppShellClientProps = {}) {
         onSelectHome={handleSelectHome}
         onClearHome={handleClearHome}
         onClose={() => setHomeModalOpen(false)}
+        onOpenMapPin={() => {
+          setHomeModalOpen(false);
+          setActiveTool("wind");
+          toast.info("แตะปุ่ม 'ย้ายหมุดบ้าน' บนแผนที่เพื่อวางจุดหน้าบ้าน");
+        }}
       />
     </div>
   );
