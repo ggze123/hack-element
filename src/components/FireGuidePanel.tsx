@@ -62,12 +62,12 @@ const GUIDE_TOPICS: ReadonlyArray<GuideTopicMeta> = [
   },
   {
     id: "respond",
-    titleTh: "วิธีรับมือ 1-2-3",
+    titleTh: "วิธีรับมือ",
     Icon: ShieldCheck,
   },
   {
     id: "prepare",
-    titleTh: "เตรียมพร้อม & ฉุกเฉิน",
+    titleTh: "เตรียมพร้อม",
     Icon: Phone,
   },
 ];
@@ -405,7 +405,7 @@ export function FireGuidePanel({
                 tabIndex={active ? 0 : -1}
                 onClick={() => selectTopic(topic.id)}
                 onKeyDown={(e) => handleTabKeyDown(e, idx)}
-                className={`relative z-10 w-full min-h-[46px] px-2.5 sm:px-3.5 py-2 rounded-xl flex items-center justify-center sm:justify-start gap-2 text-left cursor-pointer transition-colors duration-150 ${
+                className={`relative z-10 w-full min-h-[46px] px-2.5 sm:px-3.5 py-2 rounded-xl flex items-center justify-center gap-2 text-center cursor-pointer transition-colors duration-150 ${
                   active
                     ? "text-ink font-bold"
                     : "text-ink-muted hover:text-ink font-medium"
