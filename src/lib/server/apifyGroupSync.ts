@@ -28,6 +28,10 @@ const MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
 const APIFY_TIMEOUT_MS = 15_000;
 const MAX_AI_ITEMS_PER_SYNC = 24;
 
+export const APIFY_MIN_POSTS = 1;
+export const APIFY_MAX_POSTS = 50;
+export const APIFY_DEFAULT_POSTS = 10;
+
 export interface ApifySyncSummary {
   readonly fetched: number;
   readonly irrelevant: number;
@@ -60,9 +64,9 @@ export function getApifyConfig(): ApifyConfig | null {
 }
 
 function clampResultsLimit(raw: unknown): number {
-  const n = typeof raw === "number" ? Math.round(raw) : 20;
-  if (!Number.isFinite(n)) return 20;
-  return Math.min(50, Math.max(5, n));
+  const n = typeof raw === "number" ? Math.round(raw) : APIFY_DEFAULT_POSTS;
+  if (!Number.isFinite(n)) return APIFY_DEFAULT_POSTS;
+  return Math.min(APIFY_MAX_POSTS, Math.max(APIFY_MIN_POSTS, n));
 }
 
 function toSafeCommunityDraftId(postId: string): string {
@@ -335,6 +339,7 @@ export async function ingestApifyDataset(
     nowMs?: number;
     fetchImpl?: typeof fetch;
     geminiApiKey?: string;
+    maxPosts?: number;
   }
 ): Promise<
   | { readonly ok: true; readonly summary: ApifySyncSummary }
@@ -350,11 +355,12 @@ export async function ingestApifyDataset(
 
   const nowMs = options?.nowMs ?? Date.now();
   const fetchImpl = options?.fetchImpl ?? fetch;
+  const datasetLimit = clampResultsLimit(options?.maxPosts ?? APIFY_MAX_POSTS);
 
   let rawItems: unknown[];
   try {
     const res = await fetchImpl(
-      `${APIFY_API_BASE}/datasets/${encodeURIComponent(datasetId)}/items?clean=true&limit=50`,
+      `${APIFY_API_BASE}/datasets/${encodeURIComponent(datasetId)}/items?clean=true&limit=${datasetLimit}`,
       {
         method: "GET",
         signal: AbortSignal.timeout(APIFY_TIMEOUT_MS),

@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import {
+  APIFY_MAX_POSTS,
+  APIFY_MIN_POSTS,
   getApifyRunStatus,
   getLatestSucceededApifyDatasetId,
   ingestApifyDataset,
@@ -37,10 +39,26 @@ export async function POST(req: Request) {
     return failJson(400, "โหมดการดึงข้อมูลไม่ถูกต้อง");
   }
 
+  let maxPosts: number | undefined;
+  if (body.maxPosts !== undefined) {
+    if (
+      typeof body.maxPosts !== "number" ||
+      !Number.isInteger(body.maxPosts) ||
+      body.maxPosts < APIFY_MIN_POSTS ||
+      body.maxPosts > APIFY_MAX_POSTS
+    ) {
+      return failJson(
+        400,
+        `จำนวนโพสต์ต้องเป็นตัวเลขระหว่าง ${APIFY_MIN_POSTS} ถึง ${APIFY_MAX_POSTS} โพสต์`
+      );
+    }
+    maxPosts = body.maxPosts;
+  }
+
   if (mode === "latest") {
     const latest = await getLatestSucceededApifyDatasetId();
     if (!latest.ok) return failJson(latest.status, latest.messageTh);
-    const ingested = await ingestApifyDataset(latest.datasetId);
+    const ingested = await ingestApifyDataset(latest.datasetId, { maxPosts });
     if (!ingested.ok) return failJson(ingested.status, ingested.messageTh);
     return NextResponse.json(
       { ok: true, status: "SUCCEEDED", summary: ingested.summary },
@@ -48,7 +66,6 @@ export async function POST(req: Request) {
     );
   }
 
-  const maxPosts = typeof body.maxPosts === "number" ? body.maxPosts : undefined;
   const started = await startApifyGroupRun({ maxPosts });
   if (!started.ok) return failJson(started.status, started.messageTh);
   return NextResponse.json(

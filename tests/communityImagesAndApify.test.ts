@@ -311,11 +311,16 @@ describe("apifyGroupSync & /api/apify/sync", () => {
     const startRes = await apifyPOST(
       new Request("http://t.test/api/apify/sync", {
         method: "POST",
-        body: JSON.stringify({ code: "admin-code-999", mode: "run" }),
+        body: JSON.stringify({ code: "admin-code-999", mode: "run", maxPosts: 12 }),
       })
     );
     expect(startRes.status).toBe(200);
     expect(await startRes.json()).toMatchObject({ ok: true, runId: "runABC123", status: "READY" });
+    const startInit = fetchSpy.mock.calls[0]?.[1] as { body?: string } | undefined;
+    expect(JSON.parse(startInit?.body ?? "{}")).toMatchObject({
+      resultsLimit: 12,
+      viewOption: "CHRONOLOGICAL",
+    });
 
     const runningRes = await apifyGET(
       new Request("http://t.test/api/apify/sync?runId=runABC123", {
@@ -335,6 +340,16 @@ describe("apifyGroupSync & /api/apify/sync", () => {
       summary: { imported: 1 },
     });
     expect(fetchSpy).toHaveBeenCalled();
+
+    for (const badCount of [0, 51, 10.5]) {
+      const badRes = await apifyPOST(
+        new Request("http://t.test/api/apify/sync", {
+          method: "POST",
+          body: JSON.stringify({ code: "admin-code-999", mode: "run", maxPosts: badCount }),
+        })
+      );
+      expect(badRes.status).toBe(400);
+    }
   });
 });
 

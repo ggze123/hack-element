@@ -240,7 +240,7 @@ function PreviewCard({ item }: { item: NewsItem }) {
 
 /** Page where admins post news with photos, sync Facebook group posts via Apify, and moderate the queue. */
 export function CommunitySubmitClient() {
-  const ids = { code: useId(), text: useId(), url: useId() };
+  const ids = { code: useId(), text: useId(), url: useId(), maxPosts: useId() };
   const [code, setCode] = useState("");
   const [text, setText] = useState("");
   const [postUrl, setPostUrl] = useState("");
@@ -258,6 +258,7 @@ export function CommunitySubmitClient() {
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
   const [syncState, setSyncState] = useState<"idle" | "starting" | "polling" | "latest">("idle");
+  const [maxPostsInput, setMaxPostsInput] = useState("10");
   const [syncStatusLabel, setSyncStatusLabel] = useState<string | null>(null);
   const [syncSummary, setSyncSummary] = useState<ApifySyncSummary | null>(null);
   const [syncError, setSyncError] = useState<string | null>(null);
@@ -485,6 +486,11 @@ export function CommunitySubmitClient() {
       setSyncError("ใส่รหัสสำหรับส่งข่าวก่อนสั่งดึงโพสต์");
       return;
     }
+    const parsedMaxPosts = Number(maxPostsInput.trim());
+    if (!Number.isInteger(parsedMaxPosts) || parsedMaxPosts < 1 || parsedMaxPosts > 50) {
+      setSyncError("กรุณาใส่จำนวนโพสต์เป็นตัวเลข 1 ถึง 50");
+      return;
+    }
     if (pollTimerRef.current) {
       clearTimeout(pollTimerRef.current);
       pollTimerRef.current = null;
@@ -493,11 +499,15 @@ export function CommunitySubmitClient() {
     const trimmedCode = code.trim();
     sessionStorage.setItem(CODE_KEY, trimmedCode);
     setSyncState(mode === "run" ? "starting" : "latest");
-    setSyncStatusLabel(mode === "run" ? "กำลังสั่งรัน Apify…" : "กำลังนำเข้าจากรอบล่าสุดของ Apify…");
+    setSyncStatusLabel(
+      mode === "run"
+        ? `กำลังสั่งรัน Apify (ดึง ${parsedMaxPosts} โพสต์ล่าสุด)…`
+        : `กำลังนำเข้าสูงสุด ${parsedMaxPosts} โพสต์จากรอบล่าสุดของ Apify…`
+    );
 
     const res = await callCommunityJson<ApifySyncResponse>(
       "POST",
-      { code: trimmedCode, mode },
+      { code: trimmedCode, mode, maxPosts: parsedMaxPosts },
       "/api/apify/sync"
     );
     if (!mountedRef.current) return;
@@ -681,6 +691,37 @@ export function CommunitySubmitClient() {
             <p className="text-sm text-ink-muted leading-relaxed">
               ระบบคัดเฉพาะโพสต์เกี่ยวกับไฟไหม้/ฝุ่น กันโพสต์ซ้ำ ลบเบอร์โทร/ไลน์ และให้ AI ช่วยสรุปตัดชื่อบริษัทก่อนเข้าคิวรออนุมัติ (ไม่ดูดรูปจาก Facebook)
             </p>
+          </div>
+
+          <div className="space-y-1.5">
+            <label htmlFor={ids.maxPosts} className="text-sm font-semibold text-ink">
+              จำนวนโพสต์ที่ต้องการดึง <span className="font-normal text-ink-muted">(1–50 โพสต์)</span>
+            </label>
+            <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+              <Input
+                id={ids.maxPosts}
+                type="number"
+                inputMode="numeric"
+                min={1}
+                max={50}
+                step={1}
+                disabled={syncState !== "idle"}
+                value={maxPostsInput}
+                onChange={(e) => {
+                  setMaxPostsInput(e.target.value);
+                  setSyncError(null);
+                }}
+                className="min-h-[44px] w-full sm:w-36 text-base tabular-nums"
+              />
+              <p className="text-xs text-ink-muted">
+                {(() => {
+                  const n = Number(maxPostsInput.trim());
+                  return Number.isInteger(n) && n >= 1 && n <= 50
+                    ? `ประมาณ ~$${(n * 0.005).toFixed(2)} ต่อรอบ (เครดิตฟรี $5/เดือน)`
+                    : "กรุณาระบุเลขจำนวนเต็ม 1 ถึง 50";
+                })()}
+              </p>
+            </div>
           </div>
 
           <div className="flex flex-col sm:flex-row gap-2">
