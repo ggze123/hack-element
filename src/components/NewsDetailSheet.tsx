@@ -128,6 +128,35 @@ export function NewsDetailSheet({
         ))}
       </div>
 
+      {article.imageUrls && article.imageUrls.length > 0 && (
+        <div
+          className={`grid gap-2 ${
+            article.imageUrls.length === 1 ? "grid-cols-1" : "grid-cols-2"
+          }`}
+        >
+          {article.imageUrls.map((url, idx) => (
+            <a
+              key={url}
+              href={url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={`block overflow-hidden rounded-xl border border-border bg-ground hover:opacity-95 transition-opacity ${
+                article.imageUrls!.length === 3 && idx === 0 ? "col-span-2" : ""
+              }`}
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={url}
+                alt={`${article.titleTh} (รูปที่ ${idx + 1})`}
+                loading="lazy"
+                decoding="async"
+                className="w-full max-h-72 object-cover"
+              />
+            </a>
+          ))}
+        </div>
+      )}
+
       <div className="rounded-xl bg-monitor-bg border border-monitor-border p-4 space-y-1.5">
         <div className="text-sm font-bold text-monitor flex items-center gap-1.5">
           <ShieldCheck className="w-4 h-4 shrink-0" aria-hidden="true" />

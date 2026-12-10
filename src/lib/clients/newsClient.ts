@@ -40,11 +40,16 @@ export async function fetchCommunityNews(): Promise<readonly NewsItem[]> {
     const res = await fetch("/api/community", { method: "GET" });
     if (!res.ok) return [];
     const json = (await res.json()) as { items?: unknown };
-    return Array.isArray(json.items)
-      ? (json.items as NewsItem[]).filter(
-          (i) => i && typeof i.id === "string" && typeof i.titleTh === "string" && i.community === true
-        )
-      : [];
+    if (!Array.isArray(json.items)) return [];
+    return (json.items as NewsItem[])
+      .filter((i) => i && typeof i.id === "string" && typeof i.titleTh === "string" && i.community === true)
+      .map((i) => {
+        if (!Array.isArray(i.imageUrls)) return i;
+        const safeUrls = i.imageUrls
+          .filter((u): u is string => typeof u === "string" && u.startsWith("https://"))
+          .slice(0, 3);
+        return safeUrls.length > 0 ? { ...i, imageUrls: safeUrls } : { ...i, imageUrls: undefined };
+      });
   } catch {
     return [];
   }

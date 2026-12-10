@@ -22,6 +22,8 @@ export interface NewsItem {
   readonly aiEnriched?: boolean;
   /** Posted by a partner volunteer group's admin, not taken from a news outlet. */
   readonly community?: boolean;
+  /** Optional public HTTPS URLs of verified photos stored in Supabase Storage. */
+  readonly imageUrls?: readonly string[];
 }
 
 export const NEWS_SEARCH_SUGGESTIONS: readonly string[] = [

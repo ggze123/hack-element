@@ -1,30 +1,187 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { NewsItem } from "@/data/fireNewsArchive";
 
-const blobMocks = vi.hoisted(() => {
-  class MockBlobNotFoundError extends Error {}
-  class MockBlobPreconditionFailedError extends Error {}
+const supabaseMocks = vi.hoisted(() => {
+  const rows: Array<Record<string, unknown>> = [];
+  const storageRemove = vi.fn(async () => ({ data: [], error: null }));
+  const storageUpload = vi.fn(async () => ({ data: { path: "mock" }, error: null }));
+  const storageGetPublicUrl = vi.fn((path: string) => ({
+    data: { publicUrl: `https://proj.supabase.co/storage/v1/object/public/community-images/${path}` },
+  }));
+  let forceReadError = false;
+
+  function makeQueryBuilder() {
+    let filters: Array<(row: Record<string, unknown>) => boolean> = [];
+    let orderCol: string | null = null;
+    let orderAsc = true;
+    let limitNum: number | null = null;
+    let op: "select" | "upsert" | "update" | "delete" = "select";
+    let payloadData: unknown = null;
+    let upsertOpts: { onConflict?: string; ignoreDuplicates?: boolean } | undefined;
+    let returnSelected = false;
+
+    const execute = async () => {
+      if (forceReadError) {
+        return { data: null, error: new Error("Supabase network error") };
+      }
+
+      if (op === "upsert") {
+        const list = Array.isArray(payloadData) ? payloadData : [payloadData];
+        const inserted: Array<Record<string, unknown>> = [];
+        const conflictCol = upsertOpts?.onConflict ?? "id";
+        for (const item of list as Array<Record<string, unknown>>) {
+          const val = item[conflictCol];
+          const existingIdx =
+            val !== null && val !== undefined
+              ? rows.findIndex((r) => r[conflictCol] === val)
+              : -1;
+          if (existingIdx >= 0) {
+            if (!upsertOpts?.ignoreDuplicates) {
+              rows[existingIdx] = { ...item };
+              inserted.push(rows[existingIdx]!);
+            }
+          } else {
+            const copy = { ...item };
+            rows.push(copy);
+            inserted.push(copy);
+          }
+        }
+        return { data: returnSelected ? inserted : null, error: null };
+      }
+
+      const matched = rows.filter((r) => filters.every((fn) => fn(r)));
+
+      if (op === "delete") {
+        for (const m of matched) {
+          const idx = rows.indexOf(m);
+          if (idx >= 0) rows.splice(idx, 1);
+        }
+        return { data: matched, error: null };
+      }
+
+      if (op === "update") {
+        const patch = payloadData as Record<string, unknown>;
+        const updated: Array<Record<string, unknown>> = [];
+        for (const m of matched) {
+          Object.assign(m, patch);
+          updated.push({ ...m });
+        }
+        return { data: returnSelected ? updated : null, error: null };
+      }
+
+      let out = [...matched];
+      if (orderCol) {
+        const col = orderCol;
+        out.sort((a, b) => {
+          const av = Number(a[col] ?? 0);
+          const bv = Number(b[col] ?? 0);
+          return orderAsc ? av - bv : bv - av;
+        });
+      }
+      if (limitNum !== null) {
+        out = out.slice(0, limitNum);
+      }
+      return { data: out, error: null };
+    };
+
+    const builder = {
+      select(_cols?: string) {
+        returnSelected = true;
+        return builder;
+      },
+      eq(col: string, val: unknown) {
+        filters.push((r) => r[col] === val);
+        return builder;
+      },
+      gte(col: string, val: number) {
+        filters.push((r) => Number(r[col] ?? 0) >= val);
+        return builder;
+      },
+      in(col: string, vals: unknown[]) {
+        const set = new Set(vals);
+        filters.push((r) => set.has(r[col]));
+        return builder;
+      },
+      order(col: string, opts?: { ascending?: boolean }) {
+        orderCol = col;
+        orderAsc = opts?.ascending ?? true;
+        return builder;
+      },
+      limit(n: number) {
+        limitNum = n;
+        return builder;
+      },
+      upsert(data: unknown, opts?: { onConflict?: string; ignoreDuplicates?: boolean }) {
+        op = "upsert";
+        payloadData = data;
+        upsertOpts = opts;
+        return builder;
+      },
+      update(data: Record<string, unknown>) {
+        op = "update";
+        payloadData = data;
+        return builder;
+      },
+      delete() {
+        op = "delete";
+        return builder;
+      },
+      async maybeSingle() {
+        const res = await execute();
+        if (res.error) return { data: null, error: res.error };
+        const arr = Array.isArray(res.data) ? res.data : [];
+        return { data: arr[0] ?? null, error: null };
+      },
+      then<TResult1 = unknown, TResult2 = never>(
+        onfulfilled?: ((value: { data: unknown; error: unknown }) => TResult1 | PromiseLike<TResult1>) | null,
+        onrejected?: ((reason: unknown) => TResult2 | PromiseLike<TResult2>) | null
+      ) {
+        return execute().then(onfulfilled, onrejected);
+      },
+    };
+    return builder;
+  }
+
   return {
-    MockBlobNotFoundError,
-    MockBlobPreconditionFailedError,
-    get: vi.fn(),
-    put: vi.fn(),
+    rows,
+    storageRemove,
+    storageUpload,
+    storageGetPublicUrl,
+    setForceReadError(v: boolean) {
+      forceReadError = v;
+    },
+    createClient: vi.fn(() => ({
+      from: () => makeQueryBuilder(),
+      storage: {
+        from: () => ({
+          upload: storageUpload,
+          getPublicUrl: storageGetPublicUrl,
+          remove: storageRemove,
+        }),
+      },
+    })),
   };
 });
 
-vi.mock("@vercel/blob", () => ({
-  BlobNotFoundError: blobMocks.MockBlobNotFoundError,
-  BlobPreconditionFailedError: blobMocks.MockBlobPreconditionFailedError,
-  get: blobMocks.get,
-  put: blobMocks.put,
+vi.mock("@supabase/supabase-js", () => ({
+  createClient: supabaseMocks.createClient,
 }));
 
 import {
   addCommunityPost,
+  approveCommunityDraft,
+  findExistingExternalIds,
+  insertPendingDrafts,
+  readAdminCommunityState,
   readCommunityPostsResult,
+  rejectCommunityDraft,
+  removeCommunityPost,
+  resetCommunityStoreForTest,
+  type NewPendingDraft,
 } from "@/lib/server/communityStore";
+import { resetSupabaseAdminForTest } from "@/lib/server/supabaseAdmin";
 
-function makeItem(id: string, ts: number): NewsItem {
+function makeItem(id: string, ts: number, imageUrls?: string[]): NewsItem {
   return {
     id,
     era: "live",
@@ -42,78 +199,152 @@ function makeItem(id: string, ts: number): NewsItem {
     sourceNameTh: "กลุ่มอาสาเฝ้าระวังไฟ",
     sourceUrl: null,
     community: true,
+    ...(imageUrls && imageUrls.length > 0 ? { imageUrls } : {}),
   };
 }
 
-describe("communityStore Blob durability & optimistic concurrency", () => {
-  const prevToken = process.env.BLOB_READ_WRITE_TOKEN;
+function makePendingDraft(id: string, externalId: string, ts: number): NewPendingDraft {
+  return {
+    id,
+    externalId,
+    sourceKind: "apify",
+    category: "fire",
+    fireType: "wildfire_open_burn",
+    titleTh: `ร่าง ${id}`,
+    summaryTh: `สรุปร่าง ${id}`,
+    detailParagraphsTh: [`รายละเอียดร่าง ${id}`],
+    safetyLessonTh: "ติดตามประกาศ ปภ. 1784",
+    displayDateTh: "9 ธ.ค. 2569",
+    yearBe: 2569,
+    sortTimestampMs: ts,
+    placeLabelTh: "อ.แม่ริม จ.เชียงใหม่",
+    geoCode: "5007",
+    sourceNameTh: "กลุ่มอาสาเฝ้าระวังไฟ",
+    sourceUrl: "https://www.facebook.com/groups/1/posts/100",
+    images: [
+      {
+        url: "https://proj.supabase.co/storage/v1/object/public/community-images/posts/2026-12/11111111-1111-4111-8111-111111111111.webp",
+        path: "posts/2026-12/11111111-1111-4111-8111-111111111111.webp",
+      },
+    ],
+    draftText: `ร่าง ${id} ไฟไหม้ป่า อ.แม่ริม`,
+    aiEnriched: true,
+    complianceFlagged: false,
+    flagReasonTh: null,
+  };
+}
 
+describe("communityStore Supabase Postgres + Storage lifecycle", () => {
   beforeEach(() => {
-    process.env.BLOB_READ_WRITE_TOKEN = "vercel_blob_rw_test_token";
-    blobMocks.get.mockReset();
-    blobMocks.put.mockReset();
+    vi.stubEnv("SUPABASE_URL", "https://proj.supabase.co");
+    vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "service-role-secret");
+    vi.stubEnv("SUPABASE_STORAGE_BUCKET", "community-images");
+    supabaseMocks.rows.length = 0;
+    supabaseMocks.setForceReadError(false);
+    supabaseMocks.storageRemove.mockClear();
+    resetSupabaseAdminForTest();
+    resetCommunityStoreForTest();
   });
 
   afterEach(() => {
-    if (prevToken === undefined) delete process.env.BLOB_READ_WRITE_TOKEN;
-    else process.env.BLOB_READ_WRITE_TOKEN = prevToken;
+    vi.unstubAllEnvs();
+    resetSupabaseAdminForTest();
+    resetCommunityStoreForTest();
   });
 
-  it("aborts addCommunityPost without calling put() on transient Blob read errors", async () => {
-    blobMocks.get.mockRejectedValueOnce(new Error("Vercel Blob timeout"));
-    const now = Date.parse("2026-12-09T10:00:00Z");
-
-    const ok = await addCommunityPost(makeItem("community-new", now), now);
-    expect(ok).toBe(false);
-    expect(blobMocks.put).not.toHaveBeenCalled();
-
-    blobMocks.get.mockRejectedValueOnce(new Error("Vercel Blob timeout"));
-    const readRes = await readCommunityPostsResult(now);
-    expect(readRes).toEqual({ ok: false, items: [] });
+  it("returns ok: false on Supabase error instead of silently returning empty", async () => {
+    supabaseMocks.setForceReadError(true);
+    const res = await readCommunityPostsResult(Date.parse("2026-12-09T10:00:00Z"));
+    expect(res).toEqual({ ok: false, items: [] });
   });
 
-  it("retries on BlobPreconditionFailedError using refreshed ETag and creates initial blob on BlobNotFoundError", async () => {
+  it("stores approved posts with images, isolates pending/rejected from public feed, and deletes Storage photos on removal", async () => {
     const now = Date.parse("2026-12-09T10:00:00Z");
-    const existing = makeItem("community-existing", now - 1000);
-    const concurrent = makeItem("community-concurrent", now - 500);
-    const incoming = makeItem("community-incoming", now);
-
-    // 1st read sees etag-1, put conflicts; 2nd read sees etag-2 with concurrent item, put succeeds
-    blobMocks.get
-      .mockResolvedValueOnce({
-        statusCode: 200,
-        stream: new Response(JSON.stringify({ version: 1, items: [existing] })).body!,
-        blob: { etag: "etag-1" },
-      })
-      .mockResolvedValueOnce({
-        statusCode: 200,
-        stream: new Response(JSON.stringify({ version: 1, items: [concurrent, existing] })).body!,
-        blob: { etag: "etag-2" },
-      });
-
-    blobMocks.put
-      .mockRejectedValueOnce(new blobMocks.MockBlobPreconditionFailedError("etag mismatch"))
-      .mockResolvedValueOnce({ etag: "etag-3" });
-
-    const ok = await addCommunityPost(incoming, now);
-    expect(ok).toBe(true);
-    expect(blobMocks.put).toHaveBeenCalledTimes(2);
-    expect(blobMocks.put.mock.calls[0]?.[2]).toMatchObject({ ifMatch: "etag-1" });
-    expect(blobMocks.put.mock.calls[1]?.[2]).toMatchObject({ ifMatch: "etag-2" });
-    const writtenPayload = JSON.parse(String(blobMocks.put.mock.calls[1]?.[1])) as {
-      items: NewsItem[];
+    const imgRef = {
+      url: "https://proj.supabase.co/storage/v1/object/public/community-images/posts/2026-12/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa.webp",
+      path: "posts/2026-12/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa.webp",
     };
-    expect(writtenPayload.items.map((i) => i.id)).toEqual([
-      "community-incoming",
-      "community-concurrent",
-      "community-existing",
+
+    const ok = await addCommunityPost(
+      makeItem("community-manual-1", now, [imgRef.url]),
+      now,
+      { sourceKind: "manual", images: [imgRef] }
+    );
+    expect(ok).toBe(true);
+
+    const inserted = await insertPendingDrafts(
+      [
+        makePendingDraft("community-apify-1", "apify:1", now - 1000),
+        makePendingDraft("community-apify-2", "apify:2", now - 2000),
+      ],
+      now
+    );
+    expect(inserted).toBe(2);
+
+    // Public read returns ONLY approved posts with imageUrls
+    const publicFeed = await readCommunityPostsResult(now);
+    expect(publicFeed.ok).toBe(true);
+    expect(publicFeed.items.map((i) => i.id)).toEqual(["community-manual-1"]);
+    expect(publicFeed.items[0]?.imageUrls).toEqual([imgRef.url]);
+
+    // Admin read sees both pending and approved
+    const adminState = await readAdminCommunityState(now);
+    expect(adminState.ok).toBe(true);
+    expect(adminState.pending.map((p) => p.id)).toEqual([
+      "community-apify-1",
+      "community-apify-2",
     ]);
 
-    // When blob does not exist yet (BlobNotFoundError), writes with allowOverwrite: false
-    blobMocks.get.mockRejectedValueOnce(new blobMocks.MockBlobNotFoundError("not found"));
-    blobMocks.put.mockResolvedValueOnce({ etag: "etag-init" });
-    const initOk = await addCommunityPost(incoming, now);
-    expect(initOk).toBe(true);
-    expect(blobMocks.put.mock.calls[2]?.[2]).toMatchObject({ allowOverwrite: false });
+    // Reject apify-2 -> deletes attached draft image from Storage & keeps external_id blocked from re-import
+    const rejectRes = await rejectCommunityDraft("community-apify-2", now);
+    expect(rejectRes).toBe("ok");
+    expect(supabaseMocks.storageRemove).toHaveBeenCalledWith([
+      "posts/2026-12/11111111-1111-4111-8111-111111111111.webp",
+    ]);
+
+    const existing = await findExistingExternalIds(["apify:1", "apify:2", "apify:3"]);
+    expect([...(existing ?? [])].sort()).toEqual(["apify:1", "apify:2"]);
+
+    const dupInsert = await insertPendingDrafts(
+      [makePendingDraft("community-apify-2-retry", "apify:2", now)],
+      now
+    );
+    expect(dupInsert).toBe(0);
+
+    // Approve apify-1 with updated image list -> old image cleaned up
+    const newImg = {
+      url: "https://proj.supabase.co/storage/v1/object/public/community-images/posts/2026-12/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb.webp",
+      path: "posts/2026-12/bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb.webp",
+    };
+    supabaseMocks.storageRemove.mockClear();
+    const approveRes = await approveCommunityDraft(
+      "community-apify-1",
+      makeItem("community-apify-1", now - 1000, [newImg.url]),
+      [newImg],
+      now
+    );
+    expect(approveRes).toBe("ok");
+    expect(supabaseMocks.storageRemove).toHaveBeenCalledWith([
+      "posts/2026-12/11111111-1111-4111-8111-111111111111.webp",
+    ]);
+
+    // Removing approved post deletes its Storage images
+    supabaseMocks.storageRemove.mockClear();
+    const removed = await removeCommunityPost("community-manual-1", now);
+    expect(removed).toBe(true);
+    expect(supabaseMocks.storageRemove).toHaveBeenCalledWith([imgRef.path]);
+    expect(await removeCommunityPost("community-manual-1", now)).toBe("not_found");
+  });
+
+  it("falls back to in-memory storage when Supabase env vars are unset", async () => {
+    vi.stubEnv("SUPABASE_URL", "");
+    vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "");
+    resetSupabaseAdminForTest();
+
+    const now = Date.parse("2026-12-09T10:00:00Z");
+    await addCommunityPost(makeItem("community-mem-1", now), now);
+    const res = await readCommunityPostsResult(now);
+    expect(res.ok).toBe(true);
+    expect(res.items.map((i) => i.id)).toEqual(["community-mem-1"]);
   });
 });

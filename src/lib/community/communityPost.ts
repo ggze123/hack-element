@@ -14,13 +14,20 @@ export const COMMUNITY_GROUP = {
 
 export const COMMUNITY_ID_PREFIX = "community-";
 export const COMMUNITY_TEXT_MAX = 4000;
+export const COMMUNITY_MAX_IMAGES = 3;
+export const COMMUNITY_IMAGE_PATH_REGEX = /^posts\/\d{4}-\d{2}\/[a-f0-9-]+\.(?:webp|jpg|png)$/i;
 const TITLE_MAX = 90;
 const SUMMARY_MAX = 220;
 const PARAGRAPH_MAX = 600;
 const MAX_PARAGRAPHS = 6;
 
+export interface CommunityImageRef {
+  readonly url: string;
+  readonly path: string;
+}
+
 /** Brand names the news pipeline already refuses (kept in step with the Gemini guard). */
-const CORPORATE_BRAND_REGEX =
+export const CORPORATE_BRAND_REGEX =
   /(?:บริษัท|ห้างหุ้นส่วน|บ\.?จ\.?ก\.?|บ\.?ม\.?จ\.?|ห\.?จ\.?ก\.?)[^\n]{0,40}จำกัด|จำกัด\s*\(มหาชน\)|มหาชน|โรงกลั่น|ปั๊มบางจาก|โรงกลั่นบางจาก|บางจาก\s*(?:คอร์ป|กรุ๊ป|ปิโตร|จำกัด|มหาชน)|ปตท|ไทยออยล์|เอสซีจี|ซีพี|เซ็นทรัล|โลตัส|แม็คโคร|บิ๊กซี|โฮมโปร|ไทวัสดุ|ไออาร์พีซี|ปิโตรเลียม|คอร์ปอเรชั่น|กรุ๊ป/i;
 
 const URL_REGEX = /\b(?:https?:\/\/|www\.)\S+/gi;
@@ -104,7 +111,54 @@ function clip(text: string, max: number): string {
   return `${(lastSpace > max * 0.6 ? cut.slice(0, lastSpace) : cut).trim()}…`;
 }
 
-function formatThaiDate(ms: number): { displayDateTh: string; yearBe: number } {
+export function isFireOrDustRelevant(text: string): boolean {
+  return FIRE_WORDS.test(text) || DUST_WORDS.test(text);
+}
+
+export function hasForbiddenCommunityEntity(text: string): boolean {
+  return hasForbiddenEntity(text) || CORPORATE_BRAND_REGEX.test(text);
+}
+
+export function normalizeCommunityImages(
+  raw: unknown,
+  allowedUrlPrefix: string | null
+): CommunityImageRef[] | "invalid" {
+  if (raw === undefined || raw === null) return [];
+  if (!Array.isArray(raw) || raw.length > COMMUNITY_MAX_IMAGES) return "invalid";
+  const seenPaths = new Set<string>();
+  const result: CommunityImageRef[] = [];
+  for (const entry of raw) {
+    if (!entry || typeof entry !== "object") return "invalid";
+    const candidate = entry as { url?: unknown; path?: unknown };
+    if (typeof candidate.path !== "string" || typeof candidate.url !== "string") return "invalid";
+    const path = candidate.path.trim();
+    const rawUrl = candidate.url.trim();
+    if (!path || path.startsWith("/") || path.includes("..") || !COMMUNITY_IMAGE_PATH_REGEX.test(path)) {
+      return "invalid";
+    }
+    let parsed: URL;
+    try {
+      parsed = new URL(rawUrl);
+    } catch {
+      return "invalid";
+    }
+    if (parsed.protocol !== "https:" || parsed.search || parsed.hash) return "invalid";
+    const normalizedUrl = parsed.toString();
+    if (allowedUrlPrefix !== null) {
+      if (normalizedUrl !== `${allowedUrlPrefix}${path}`) {
+        return "invalid";
+      }
+    } else if (!parsed.pathname.endsWith(`/${path}`)) {
+      return "invalid";
+    }
+    if (seenPaths.has(path)) continue;
+    seenPaths.add(path);
+    result.push({ url: normalizedUrl, path });
+  }
+  return result;
+}
+
+export function formatCommunityThaiDate(ms: number): { displayDateTh: string; yearBe: number } {
   const date = new Date(ms);
   const displayDateTh = new Intl.DateTimeFormat("th-TH", {
     timeZone: "Asia/Bangkok",
@@ -128,6 +182,8 @@ export function buildCommunityNewsItem(params: {
   geo: GeoIndex;
   nowMs: number;
   id: string;
+  imageUrls?: readonly string[];
+  aiEnriched?: boolean;
 }): CommunityPostResult {
   const raw = params.text ?? "";
   if (raw.length > COMMUNITY_TEXT_MAX) return { ok: false, code: "TOO_LONG" };
@@ -137,7 +193,7 @@ export function buildCommunityNewsItem(params: {
 
   const { text, removedCount } = scrubPersonalData(raw);
   if (text.replace(/\s/g, "").length < 10) return { ok: false, code: "EMPTY" };
-  if (hasForbiddenEntity(text) || CORPORATE_BRAND_REGEX.test(text)) {
+  if (hasForbiddenCommunityEntity(text)) {
     return { ok: false, code: "FORBIDDEN_ENTITY" };
   }
 
@@ -155,7 +211,10 @@ export function buildCommunityNewsItem(params: {
   const extracted = extractIncidentFromText(text, params.geo);
   const place = extracted.matchedPlace;
   const category: NewsCategory = DUST_WORDS.test(text) && !FIRE_WORDS.test(text.replace(/หมอกควัน/g, "")) ? "dust" : "fire";
-  const { displayDateTh, yearBe } = formatThaiDate(params.nowMs);
+  const { displayDateTh, yearBe } = formatCommunityThaiDate(params.nowMs);
+  const cleanImageUrls = (params.imageUrls ?? []).filter(
+    (url): url is string => typeof url === "string" && url.startsWith("https://")
+  );
 
   return {
     ok: true,
@@ -178,6 +237,8 @@ export function buildCommunityNewsItem(params: {
       sourceNameTh: COMMUNITY_GROUP.nameTh,
       sourceUrl: postUrl ?? COMMUNITY_GROUP.url,
       community: true,
+      ...(params.aiEnriched ? { aiEnriched: true } : {}),
+      ...(cleanImageUrls.length > 0 ? { imageUrls: cleanImageUrls } : {}),
     },
   };
 }

@@ -342,6 +342,24 @@ export function DailyNewsPanel({
                     </p>
                   </div>
 
+                  {item.imageUrls && item.imageUrls.length > 0 && (
+                    <div className="relative overflow-hidden rounded-xl border border-border bg-ground">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={item.imageUrls[0]}
+                        alt={item.titleTh}
+                        loading="lazy"
+                        decoding="async"
+                        className="w-full h-44 sm:h-52 object-cover"
+                      />
+                      {item.imageUrls.length > 1 && (
+                        <span className="absolute bottom-2 right-2 rounded-full bg-shell/85 text-on-shell px-2.5 py-0.5 text-xs font-bold tabular-nums">
+                          +{item.imageUrls.length - 1} รูป
+                        </span>
+                      )}
+                    </div>
+                  )}
+
                   <div className="pt-2 border-t border-border flex flex-wrap items-center justify-between gap-3">
                     <span className="text-xs text-ink-muted">ที่มา: {item.sourceNameTh}</span>
                     <Button
