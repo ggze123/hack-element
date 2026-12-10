@@ -36,6 +36,7 @@ import {
 } from "@/lib/clients/geocodeClient";
 import { useIsDemoMode } from "@/lib/demo/DemoModeContext";
 import { createExactHomePlace, findNearestPlace, getGeoIndex, resolveByCode, searchPlaces } from "@/lib/geo";
+import { describeGeolocationError } from "@/lib/geo/geolocationError";
 import { parseDirectLocationInput } from "@/lib/geo/parseDirectLocation";
 import type { GeoPlace } from "@/lib/geo/types";
 import { useTambons } from "@/lib/geo/useTambons";
@@ -301,6 +302,10 @@ export function HomePickerModal({
 
   const handleUseGps = () => {
     setGpsStatus(null);
+    if (typeof window !== "undefined" && !window.isSecureContext) {
+      setGpsStatus(describeGeolocationError({ isSecureContext: false }));
+      return;
+    }
     if (typeof navigator === "undefined" || !navigator.geolocation) {
       setGpsStatus("เครื่องนี้หาตำแหน่งไม่ได้ พิมพ์ชื่อซอย ตำบล อำเภอ หรือรหัสไปรษณีย์แทนได้เลย");
       return;
@@ -308,31 +313,55 @@ export function HomePickerModal({
 
     const seq = ++gpsReqSeqRef.current;
     setGpsBusy(true);
+
+    const onSuccess = (pos: GeolocationPosition) => {
+      if (!mountedRef.current || !openRef.current || seq !== gpsReqSeqRef.current) return;
+      setGpsBusy(false);
+      const nearest = findNearestPlace(pos.coords.latitude, pos.coords.longitude, 50, geo, tambons);
+      if (!nearest) {
+        setGpsStatus("ตำแหน่งของคุณอยู่นอกประเทศไทย พิมพ์ชื่อตำบลหรืออำเภอด้านล่างแทนได้เลย");
+        return;
+      }
+      const exactHome =
+        createExactHomePlace(
+          nearest,
+          pos.coords.latitude,
+          pos.coords.longitude,
+          "gps",
+          pos.coords.accuracy
+        ) ?? nearest;
+      selectPlace(exactHome);
+    };
+
+    const reportError = (err: GeolocationPositionError) => {
+      if (!mountedRef.current || !openRef.current || seq !== gpsReqSeqRef.current) return;
+      setGpsBusy(false);
+      setGpsStatus(
+        describeGeolocationError({
+          code: err.code,
+          isSecureContext: typeof window !== "undefined" ? window.isSecureContext : true,
+          userAgent: typeof navigator !== "undefined" ? navigator.userAgent : "",
+          maxTouchPoints: typeof navigator !== "undefined" ? navigator.maxTouchPoints ?? 0 : 0,
+        })
+      );
+    };
+
+    // Call getCurrentPosition synchronously inside click handler to preserve iOS/iPadOS user gesture.
     navigator.geolocation.getCurrentPosition(
-      (pos) => {
+      onSuccess,
+      (err) => {
         if (!mountedRef.current || !openRef.current || seq !== gpsReqSeqRef.current) return;
-        setGpsBusy(false);
-        const nearest = findNearestPlace(pos.coords.latitude, pos.coords.longitude, 50, geo, tambons);
-        if (!nearest) {
-          setGpsStatus("ตำแหน่งของคุณอยู่นอกประเทศไทย พิมพ์ชื่อตำบลหรืออำเภอด้านล่างแทนได้เลย");
+        if (err.code === 2 || err.code === 3) {
+          navigator.geolocation.getCurrentPosition(
+            onSuccess,
+            reportError,
+            { enableHighAccuracy: false, timeout: 10000, maximumAge: 0 }
+          );
           return;
         }
-        const exactHome =
-          createExactHomePlace(
-            nearest,
-            pos.coords.latitude,
-            pos.coords.longitude,
-            "gps",
-            pos.coords.accuracy
-          ) ?? nearest;
-        selectPlace(exactHome);
+        reportError(err);
       },
-      () => {
-        if (!mountedRef.current || !openRef.current || seq !== gpsReqSeqRef.current) return;
-        setGpsBusy(false);
-        setGpsStatus("ยังไม่ได้อนุญาตให้ใช้ตำแหน่ง พิมพ์ชื่อซอย ตำบล อำเภอ หรือปักหมุดบนแผนที่แทนได้");
-      },
-      { enableHighAccuracy: true, timeout: 10000, maximumAge: 15000 }
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
     );
   };
 

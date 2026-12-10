@@ -40,6 +40,7 @@ import type { ExtractedIncident } from "@/lib/extractor/extractIncident";
 import { buildSituationFeed } from "@/lib/feed/situationFeed";
 import { buildDemoData, getDemoDefaultHome, type DemoScenarioId } from "@/lib/demo/demoScenarios";
 import { createExactHomePlace, findNearestPlace, getGeoIndex, isTambonCode } from "@/lib/geo";
+import { isLikelyDesktopDevice } from "@/lib/geo/geolocationError";
 import { useTambons } from "@/lib/geo/useTambons";
 import type { GeoPlace } from "@/lib/geo/types";
 import { mergeAndSortNews } from "@/lib/news/newsFilter";
@@ -425,6 +426,27 @@ export function AppShellClient({ demo }: AppShellClientProps = {}) {
     [isDemo]
   );
 
+  const openWindMapForPin = useCallback(() => {
+    if (drawerSwitchTimerRef.current) {
+      clearTimeout(drawerSwitchTimerRef.current);
+      drawerSwitchTimerRef.current = null;
+    }
+    setHomeModalOpen(false);
+    setMapPinRequestNonce((n) => n + 1);
+    const isMobileViewport =
+      typeof window !== "undefined" && window.matchMedia("(max-width: 639px)").matches;
+    if (isMobileViewport) {
+      drawerSwitchTimerRef.current = setTimeout(() => {
+        drawerSwitchTimerRef.current = null;
+        if (mountedRef.current) {
+          setActiveTool("wind");
+        }
+      }, 180);
+    } else {
+      setActiveTool("wind");
+    }
+  }, []);
+
   const handleSelectHome = (place: GeoPlace) => {
     ++reverseHomeSeqRef.current;
     if (!isDemo) saveHomeState(place);
@@ -439,14 +461,30 @@ export function AppShellClient({ demo }: AppShellClientProps = {}) {
       toast.success(`บันทึกบ้านที่ ${displayLabel} แล้ว (เก็บไว้ในเครื่องนี้เท่านั้น)`);
     } else if (place.coordSource === "pin") {
       toast.success(`บันทึกบ้านที่ ${displayLabel} แล้ว (เก็บไว้ในเครื่องนี้เท่านั้น)`);
-    } else if (place.coordSource === "gps" && place.accuracyMeters && place.accuracyMeters > 300) {
-      toast.info(
-        `ตั้งบ้านใกล้ ${displayLabel} แล้ว (ตำแหน่งอาจคลาดได้ราว ${(place.accuracyMeters / 1000).toFixed(1)} กม.)`
-      );
     } else if (place.coordSource === "gps") {
-      toast.success(
-        `ใช้ตำแหน่งตอนนี้ที่ ${displayLabel} แล้ว${place.accuracyMeters ? ` (คลาดได้ราว ${place.accuracyMeters} ม.)` : ""}`
-      );
+      if (isLikelyDesktopDevice()) {
+        toast.info(
+          `ตั้งตำแหน่งจาก Wi-Fi/เครือข่ายที่ ${displayLabel} (คอมพิวเตอร์ไม่มี GPS อาจคลาดหลายกม.)`,
+          {
+            duration: 7000,
+            action: { label: "ไม่ตรง? ปักหมุดเอง", onClick: openWindMapForPin },
+          }
+        );
+      } else if (place.accuracyMeters && place.accuracyMeters > 300) {
+        toast.info(
+          `ตั้งบ้านใกล้ ${displayLabel} แล้ว (ตำแหน่งอาจคลาดได้ราว ${(place.accuracyMeters / 1000).toFixed(1)} กม.)`,
+          {
+            action: { label: "แก้หมุด", onClick: openWindMapForPin },
+          }
+        );
+      } else {
+        toast.success(
+          `ใช้ตำแหน่งตอนนี้ที่ ${displayLabel} แล้ว${place.accuracyMeters ? ` (คลาดได้ราว ${place.accuracyMeters} ม.)` : ""}`,
+          {
+            action: { label: "แก้หมุด", onClick: openWindMapForPin },
+          }
+        );
+      }
     } else {
       toast.success(`ตั้งบ้านเป็น ${displayLabel} แล้ว`);
     }
@@ -891,25 +929,8 @@ export function AppShellClient({ demo }: AppShellClientProps = {}) {
         onClearHome={handleClearHome}
         onClose={() => setHomeModalOpen(false)}
         onOpenMapPin={() => {
-          if (drawerSwitchTimerRef.current) {
-            clearTimeout(drawerSwitchTimerRef.current);
-            drawerSwitchTimerRef.current = null;
-          }
-          setHomeModalOpen(false);
-          setMapPinRequestNonce((n) => n + 1);
-          const isMobileViewport =
-            typeof window !== "undefined" && window.matchMedia("(max-width: 639px)").matches;
-          if (isMobileViewport) {
-            drawerSwitchTimerRef.current = setTimeout(() => {
-              drawerSwitchTimerRef.current = null;
-              if (mountedRef.current) {
-                setActiveTool("wind");
-              }
-            }, 180);
-          } else {
-            setActiveTool("wind");
-          }
-          toast.info("แตะจุดหน้าบ้านบนแผนที่ หรือลากหมุด 'บ้าน' แล้วกดบันทึก");
+          openWindMapForPin();
+          toast.info("แตะจุดหน้าบ้านบนแผนที่ หรือลากหมุด 'บ้าน' แล้วกดบันทึก (ซูมได้ถึง 100 ม.)");
         }}
       />
     </div>

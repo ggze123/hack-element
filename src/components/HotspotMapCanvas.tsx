@@ -114,6 +114,13 @@ export default function HotspotMapCanvas({
     map.setView([homePlace.lat, homePlace.lng], 10, { animate: false });
   }, [homePlace]);
 
+  const toggleHomeStreetZoom = useCallback(() => {
+    const map = mapRef.current;
+    if (!map || !homePlace) return;
+    const targetZoom = map.getZoom() < 15 ? 16 : 11;
+    map.setView([homePlace.lat, homePlace.lng], targetZoom, { animate: false });
+  }, [homePlace]);
+
   // Mount Leaflet map instance once per Carto key
   useEffect(() => {
     const el = containerRef.current;
@@ -124,7 +131,7 @@ export default function HotspotMapCanvas({
       center: [13.2, 101.2],
       zoom: 6,
       minZoom: 5,
-      maxZoom: 15,
+      maxZoom: 19,
       dragging: false,
       scrollWheelZoom: false,
       touchZoom: false,
@@ -143,8 +150,8 @@ export default function HotspotMapCanvas({
     )}`;
     const tiles = L.tileLayer(tileUrl, {
       subdomains: "abcd",
-      maxNativeZoom: 18,
-      maxZoom: 15,
+      maxNativeZoom: 19,
+      maxZoom: 19,
       attribution: "&copy; OpenStreetMap contributors &copy; CARTO",
     });
 
@@ -405,7 +412,7 @@ export default function HotspotMapCanvas({
         {homePlace && (
           <button
             type="button"
-            onClick={zoomNearHome}
+            onClick={toggleHomeStreetZoom}
             className="min-h-[40px] px-3 py-1.5 rounded-xl bg-surface hover:bg-muted border border-border text-xs font-bold text-ink inline-flex items-center gap-1.5 cursor-pointer transition-colors"
           >
             <Compass className="w-3.5 h-3.5 text-monitor shrink-0" aria-hidden="true" />

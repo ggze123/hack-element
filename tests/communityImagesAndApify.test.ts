@@ -49,13 +49,13 @@ describe("image magic bytes & URL validation", () => {
       tooBig[0] = 0xff;
       tooBig[1] = 0xd8;
       tooBig[2] = 0xff;
-      expect((await uploadCommunityImage(tooBig)).status).toBe(413);
+      expect(await uploadCommunityImage(tooBig)).toMatchObject({ ok: false, status: 413 });
 
       const badMime = new TextEncoder().encode("not an image");
-      expect((await uploadCommunityImage(badMime)).status).toBe(415);
+      expect(await uploadCommunityImage(badMime)).toMatchObject({ ok: false, status: 415 });
 
       const validJpg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00]);
-      expect((await uploadCommunityImage(validJpg)).status).toBe(503);
+      expect(await uploadCommunityImage(validJpg)).toMatchObject({ ok: false, status: 503 });
     } finally {
       vi.unstubAllEnvs();
     }

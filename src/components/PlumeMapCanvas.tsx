@@ -146,7 +146,7 @@ export default function PlumeMapCanvas({
       center: [initialLat, initialLng],
       zoom: 12,
       minZoom: 5,
-      maxZoom: 17,
+      maxZoom: 19,
       dragging: false,
       scrollWheelZoom: false,
       touchZoom: false,
@@ -164,8 +164,8 @@ export default function PlumeMapCanvas({
     )}`;
     const tiles = L.tileLayer(tileUrl, {
       subdomains: "abcd",
-      maxNativeZoom: 18,
-      maxZoom: 17,
+      maxNativeZoom: 19,
+      maxZoom: 19,
       attribution: "&copy; OpenStreetMap contributors &copy; CARTO",
     });
 
@@ -390,7 +390,11 @@ export default function PlumeMapCanvas({
         });
       } else if (boundsPoints.length === 1) {
         const singleZoom =
-          homePlace?.coordSource === "gps" || homePlace?.coordSource === "pin" ? 14 : 12;
+          homePlace?.coordSource === "gps" ||
+          homePlace?.coordSource === "pin" ||
+          homePlace?.coordSource === "geocode"
+            ? 15
+            : 12;
         map.setView(boundsPoints[0], singleZoom, { animate: false });
       }
     }
@@ -499,8 +503,8 @@ export default function PlumeMapCanvas({
     map.touchZoom.enable();
     setUnlocked(true);
     if (seed.hasHome) {
-      if (map.getZoom() < 14) {
-        map.setView([seed.lat, seed.lng], 14, { animate: false });
+      if (map.getZoom() < 17) {
+        map.setView([seed.lat, seed.lng], 17, { animate: false });
       }
     } else {
       map.setView([seed.lat, seed.lng], 11, { animate: false });
@@ -519,8 +523,8 @@ export default function PlumeMapCanvas({
     setMapInteractive(true);
     if (map) {
       if (homePlace) {
-        if (map.getZoom() < 14) {
-          map.setView([seed.lat, seed.lng], 14, { animate: false });
+        if (map.getZoom() < 17) {
+          map.setView([seed.lat, seed.lng], 17, { animate: false });
         }
       } else {
         map.setView([seed.lat, seed.lng], 11, { animate: false });
