@@ -109,10 +109,10 @@ export function PasteVerifyPanel({
         <div className="space-y-1">
           <h2 className="text-lg font-bold text-ink flex items-center gap-2">
             <ClipboardPaste className="w-5 h-5 text-primary shrink-0" aria-hidden="true" />
-            <span>ได้ข่าวไฟไหม้มาทาง LINE? วางข้อความตรงนี้</span>
+            <span>ได้ข่าวไฟไหม้จากโซเชียลหรือแชต? วางข้อความตรงนี้</span>
           </h2>
           <p className="text-sm text-ink-muted leading-relaxed">
-            เว็บจะดูแค่ชื่อสถานที่และประเภทไฟไหม้ แล้วลบข้อความทิ้งทันที ไม่เก็บไว้ และไม่ส่งไปที่อื่น
+            รองรับข้อความจาก LINE, Facebook, X, TikTok, Threads หรือเว็บข่าว — เว็บจะดูแค่ชื่อสถานที่และประเภทไฟไหม้ แล้วลบข้อความทิ้งทันที ไม่เก็บไว้
           </p>
         </div>
 
@@ -138,7 +138,7 @@ export function PasteVerifyPanel({
 
         <form onSubmit={handleSubmit} className="space-y-3">
           <label htmlFor="line-news-input" className="block text-sm font-semibold text-ink">
-            วางข้อความข่าวจาก LINE หรือเลือกที่เกิดเหตุเองด้านล่าง
+            วางข้อความข่าวที่ก๊อปมา หรือเลือกที่เกิดเหตุเองด้านล่าง
           </label>
           <Textarea
             ref={textareaRef}
@@ -148,7 +148,7 @@ export function PasteVerifyPanel({
             onChange={(e) => setDraftText(e.target.value)}
             autoComplete="off"
             spellCheck={false}
-            placeholder="วางข้อความข่าวที่นี่ เช่น ไฟไหม้โกดังสารเคมีแถวบางพลี ควันดำมาก..."
+            placeholder="วางข้อความจาก LINE, Facebook, X, TikTok หรือเว็บข่าว เช่น ไฟไหม้โกดังสารเคมีแถวบางพลี ควันดำมาก..."
             className="w-full p-3.5 rounded-xl bg-surface border-border text-base text-ink placeholder:text-ink-muted resize-y"
           />
 

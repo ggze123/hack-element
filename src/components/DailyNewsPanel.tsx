@@ -114,7 +114,7 @@ export function DailyNewsPanel({
             className="self-start shrink-0 min-h-[44px] h-auto px-3.5 py-2 rounded-xl border-border bg-ground hover:bg-muted text-sm font-bold text-ink gap-1.5 cursor-pointer"
           >
             <ClipboardPaste className="w-4 h-4 text-primary shrink-0" aria-hidden="true" />
-            <span>ตรวจข่าว LINE</span>
+            <span>ตรวจข่าวโซเชียล</span>
           </Button>
         </div>
 

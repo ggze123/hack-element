@@ -111,7 +111,7 @@ const TOOL_META: Record<Exclude<ActiveTool, null>, { title: string; subtitle: st
     subtitle: "ความร้อนผิดปกติที่ดาวเทียมจับได้ใน 24 ชม. ไม่ระบุชื่อบริษัทหรือเอกชน",
   },
   line_verify: {
-    title: "ตรวจข่าวไฟไหม้จาก LINE",
+    title: "ตรวจข่าวไฟไหม้จากโซเชียล / แชต",
     subtitle: "ดูว่าข่าวน่าเชื่อไหม และควันจะมาทางบ้านคุณหรือเปล่า",
   },
 };

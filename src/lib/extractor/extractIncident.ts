@@ -3,6 +3,7 @@ import {
   CHEMICAL_KEYWORDS,
   DANGEROUS_ADVICE_PATTERNS,
   OFFICIAL_REF_PATTERNS,
+  SOCIAL_MENTION_REGEX,
   TIMESTAMP_PATTERNS,
   URL_STRIP_REGEX,
   WILDFIRE_KEYWORDS,
@@ -296,7 +297,13 @@ export function extractIncidentFromText(rawText: string, geoIndex: GeoIndex): Ex
   const urlMatches = rawText.match(URL_STRIP_REGEX);
   const strippedUrlCount = urlMatches ? urlMatches.length : 0;
 
-  const withoutUrls = rawText.replace(URL_STRIP_REGEX, " ").replace(/\s+/g, " ").trim();
+  // Strip URLs, @mentions, and '#' prefixes from hashtags (preserving hashtag Thai text)
+  const withoutUrls = rawText
+    .replace(URL_STRIP_REGEX, " ")
+    .replace(SOCIAL_MENTION_REGEX, " ")
+    .replace(/#/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
   const thaiCharsCount = (withoutUrls.match(/[\u0E00-\u0E7F]/g) ?? []).length;
 
   if (strippedUrlCount > 0 && thaiCharsCount < 4) {

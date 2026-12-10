@@ -84,7 +84,7 @@ export function ToolsMenu({
           <DropdownMenuItem onSelect={() => onOpenTool("line_verify")}>
             <ClipboardPaste className="w-4 h-4 text-primary shrink-0" aria-hidden="true" />
             <div className="min-w-0 flex-1">
-              <div className="text-sm font-semibold text-ink">ตรวจข่าวไฟไหม้ที่ได้ทาง LINE</div>
+              <div className="text-sm font-semibold text-ink">ตรวจข่าวไฟไหม้จากโซเชียล / แชต</div>
               <div className="text-xs text-ink-muted">ดูว่าข่าวน่าเชื่อไหม แล้วแชร์ต่อให้ครอบครัว</div>
             </div>
           </DropdownMenuItem>

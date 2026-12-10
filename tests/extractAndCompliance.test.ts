@@ -229,6 +229,23 @@ describe("deterministic LINE text extractor (Zero-Echo & Zero-LLM)", () => {
     expect(urlOnly.matchedPlace).toBeNull();
   });
 
+  it("handles multi-platform social posts (bare short URLs, hashtags, @mentions, AM/PM timestamps, and social share cues)", () => {
+    const tiktokUrlOnly = extractIncidentFromText("vt.tiktok.com/ZSabc123/", geo);
+    expect(tiktokUrlOnly.signalCodes).toContain("URL_ONLY_INPUT");
+    expect(tiktokUrlOnly.strippedUrlCount).toBe(1);
+
+    const xPost = extractIncidentFromText(
+      "2:30 PM @user_report ไฟไหม้โกดังสารเคมี #บางพลี ปภ. เข้าพื้นที่แล้ว ฝากแชร์ต่อด่วน x.com/user/status/123",
+      geo
+    );
+    expect(xPost.fireType).toBe("chemical_industrial");
+    expect(xPost.matchedPlace?.amphoeCode).toBe("1103");
+    expect(xPost.strippedUrlCount).toBe(1);
+    expect(xPost.signalCodes).toContain("HAS_TIMESTAMP");
+    expect(xPost.signalCodes).toContain("HAS_OFFICIAL_SOURCE");
+    expect(xPost.signalCodes).toContain("CHAIN_SHARE_LANGUAGE");
+  });
+
   it("gives priority to chemical_industrial when both chemical and wildfire keywords appear", () => {
     const mixed = extractIncidentFromText("ไฟป่าลามติดโกดังสารเคมีแถว อ.แม่ริม จ.เชียงใหม่", geo);
     expect(mixed.fireType).toBe("chemical_industrial");
