@@ -140,45 +140,53 @@
   --ring: #A9422A;
   --selection: #F2C1AE;
   --scrollbar: #C9B7A3;
+  --guide-beam-a: #E8866C;
+  --guide-beam-b: #F59E0B;
+  --guide-spotlight: rgba(169, 66, 42, 0.12);
+  --guide-deck-shadow: 0 18px 42px -18px rgba(42, 31, 26, 0.22);
 }
 
-/* Dark: warm charcoal, lighter terracotta so text-primary stays readable. */
+/* Dark: warm charcoal-slate, crisp 3-step elevation + high-contrast text & signal tokens. */
 .dark {
   color-scheme: dark;
 
-  --ground: #17110E;
-  --surface: #221A16;
-  --surface-muted: #2F2520;
-  --border: #43352D;
-  --shell: #2E231D;
-  --shell-soft: #43352D;
-  --on-shell: #F6ECE3;
-  --on-shell-muted: #BFAE9F;
-  --ink: #F3E9DF;
-  --ink-muted: #C2B1A2;
-  --olive: #B5C27A;
+  --ground: #11100F;
+  --surface: #1C1A18;
+  --surface-muted: #282522;
+  --border: #443E38;
+  --shell: #1F1D1B;
+  --shell-soft: #36322E;
+  --on-shell: #FAF7F2;
+  --on-shell-muted: #C7BCB1;
+  --ink: #FAF7F2;
+  --ink-muted: #CFC6BC;
+  --olive: #C1CE84;
 
-  --danger: #FF9585;
-  --danger-solid: #D9382C;
-  --danger-bg: #3A1A16;
-  --danger-border: #7A2E25;
-  --caution: #F4BC5E;
-  --caution-solid: #D48A1C;
-  --caution-bg: #33250F;
-  --caution-border: #6E4E19;
-  --monitor: #86D4A6;
-  --monitor-solid: #277A4D;
-  --monitor-bg: #142A1E;
-  --monitor-border: #2E5C40;
+  --danger: #FFA698;
+  --danger-solid: #DC382C;
+  --danger-bg: #361715;
+  --danger-border: #8C3730;
+  --caution: #F8C96B;
+  --caution-solid: #D98A1A;
+  --caution-bg: #2E220E;
+  --caution-border: #805B1E;
+  --monitor: #8EE0B0;
+  --monitor-solid: #2C8A57;
+  --monitor-bg: #12291D;
+  --monitor-border: #2F6E4B;
 
-  --primary: #E8866C;
-  --primary-foreground: #23120B;
-  --accent: #3B241B;
-  --accent-foreground: #F5C2AF;
+  --primary: #F08568;
+  --primary-foreground: #1C0D07;
+  --accent: #382119;
+  --accent-foreground: #FFD4C4;
   --destructive-foreground: #FFFFFF;
-  --ring: #E8866C;
-  --selection: #7A3A27;
-  --scrollbar: #5A4A40;
+  --ring: #F08568;
+  --selection: #8A422C;
+  --scrollbar: #665E56;
+  --guide-beam-a: #F08568;
+  --guide-beam-b: #F8C96B;
+  --guide-spotlight: rgba(240, 133, 104, 0.2);
+  --guide-deck-shadow: 0 22px 48px -18px rgba(0, 0, 0, 0.72);
 }
 
 @layer base {
@@ -257,7 +265,7 @@
 
 /* Dark mode: dim the light basemap tiles instead of loading a second tile set. */
 .dark .leaflet-tile-pane {
-  filter: invert(1) hue-rotate(180deg) brightness(0.82) contrast(0.92) saturate(0.6);
+  filter: invert(1) hue-rotate(180deg) brightness(0.92) contrast(1.06) saturate(0.75);
 }
 
 .dark .leaflet-container {
@@ -284,6 +292,72 @@ a {
   clip-path: var(--theme-reveal-from);
 }
 
+@property --guide-beam-angle {
+  syntax: "<angle>";
+  initial-value: 0deg;
+  inherits: false;
+}
+
+@keyframes guide-beam-orbit {
+  from {
+    --guide-beam-angle: 0deg;
+  }
+  to {
+    --guide-beam-angle: 360deg;
+  }
+}
+
+.guide-deck-viewport {
+  perspective: 1200px;
+}
+
+.guide-beam-shell {
+  position: relative;
+  isolation: isolate;
+  box-shadow: var(--guide-deck-shadow);
+}
+
+.guide-beam-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1.5px;
+  pointer-events: none;
+  z-index: 2;
+  background: conic-gradient(
+    from var(--guide-beam-angle),
+    transparent 0deg 260deg,
+    var(--guide-beam-a) 305deg,
+    var(--guide-beam-b) 340deg,
+    transparent 360deg
+  );
+  -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  animation: guide-beam-orbit 5.5s linear infinite;
+}
+
+.guide-spotlight-overlay {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 220ms ease;
+  z-index: 1;
+  background: radial-gradient(
+    280px circle at var(--mx, 50%) var(--my, 30%),
+    var(--guide-spotlight),
+    transparent 72%
+  );
+}
+
+@media (hover: hover) {
+  .guide-beam-shell:hover .guide-spotlight-overlay {
+    opacity: 1;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -292,5 +366,10 @@ a {
     animation-iteration-count: 1 !important;
     transition-duration: 120ms !important;
     scroll-behavior: auto !important;
+  }
+
+  .guide-beam-ring {
+    animation: none !important;
+    opacity: 0.45;
   }
 }

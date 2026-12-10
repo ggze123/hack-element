@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronRight, LocateFixed, Map, Search, Sparkles } from "lucide-react";
+import { ChevronRight, LocateFixed, Map, Search } from "lucide-react";
 import { useMemo, useState } from "react";
 import { HomeRiskHero } from "@/components/HomeRiskHero";
 import { Pm25TrendChart } from "@/components/Pm25TrendChart";
@@ -161,12 +161,6 @@ function LatestNewsCard({
               >
                 <span className="min-w-0 flex-1">
                   <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-muted">
-                    {item.aiEnriched && (
-                      <span className="inline-flex items-center gap-1 rounded-md bg-accent px-1.5 py-0.5 font-semibold text-accent-foreground">
-                        <Sparkles className="w-3 h-3" aria-hidden="true" />
-                        สรุปโดย AI
-                      </span>
-                    )}
                     <span>{item.displayDateTh}</span>
                   </span>
                   <span className="mt-1 block text-[0.95rem] font-medium leading-snug text-ink line-clamp-2">

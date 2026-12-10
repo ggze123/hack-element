@@ -144,7 +144,7 @@ export function HomeRiskHero({
       {(hasBearing || assessment.windSpeedKmh !== null) && (
         <div className="mt-4 flex items-center gap-3.5 rounded-2xl bg-muted px-3.5 py-3">
           <div
-            className="relative w-16 h-16 shrink-0 rounded-full bg-shell border border-shell-soft flex items-center justify-center"
+            className="relative w-16 h-16 shrink-0 rounded-full bg-shell border border-shell-soft dark:bg-[#121418] dark:border-[#3E4552] flex items-center justify-center"
             aria-hidden="true"
           >
             <svg viewBox="0 0 80 80" className="w-full h-full">

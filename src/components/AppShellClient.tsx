@@ -1,6 +1,6 @@
 "use client";
 
-import { MapPin, Sparkles } from "lucide-react";
+import { MapPin } from "lucide-react";
 import { BrandMark } from "./BrandMark";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -57,16 +57,6 @@ import {
 } from "@/lib/plume/plumeEngine";
 import { parseIncidentDeepLink } from "@/lib/share/lineShare";
 import { clearHomeState, readHomeState, saveHomeState } from "@/lib/storage/homeStore";
-
-function formatMinutesAgo(iso: string | null, nowMs: number): string | null {
-  if (!iso) return null;
-  const t = Date.parse(iso);
-  if (Number.isNaN(t)) return null;
-  const minutes = Math.max(0, Math.round((nowMs - t) / 60000));
-  if (minutes < 1) return "อัปเดตเมื่อสักครู่";
-  if (minutes < 60) return `อัปเดต ${minutes} นาทีที่แล้ว`;
-  return `อัปเดต ${Math.floor(minutes / 60)} ชม. ที่แล้ว`;
-}
 
 const DEFAULT_UNAVAILABLE_WIND: WindSnapshot = {
   windOk: false,
@@ -175,9 +165,6 @@ export function AppShellClient({ demo }: AppShellClientProps = {}) {
   const [communityNewsItems, setCommunityNewsItems] = useState<readonly NewsItem[]>([]);
   const [newsOk, setNewsOk] = useState(true);
   const [newsLoading, setNewsLoading] = useState(true);
-  const [newsMeta, setNewsMeta] = useState<{ aiMode?: string; fetchedAtIso: string | null }>({
-    fetchedAtIso: null,
-  });
   const [nowMs, setNowMs] = useState(() => Date.now());
 
   useEffect(() => {
@@ -247,7 +234,6 @@ export function AppShellClient({ demo }: AppShellClientProps = {}) {
     setCommunityNewsItems(community);
     setNewsOk(res.newsOk);
     setLiveNewsItems(res.items);
-    setNewsMeta({ aiMode: res.aiMode, fetchedAtIso: res.newsOk ? res.fetchedAtIso : null });
     setNowMs(Date.now());
     setNewsLoading(false);
   }, []);
@@ -734,9 +720,6 @@ export function AppShellClient({ demo }: AppShellClientProps = {}) {
     }
   };
 
-  const newsUpdatedText = formatMinutesAgo(newsMeta.fetchedAtIso, nowMs);
-  const newsIsAi = newsMeta.aiMode === "gemini" || newsMeta.aiMode === "gemini_cached";
-
   return (
     <div className="min-h-screen bg-ground pb-[calc(168px+env(safe-area-inset-bottom))]">
       <header className="max-w-3xl mx-auto px-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-1 flex items-center justify-between gap-3">
@@ -826,27 +809,14 @@ export function AppShellClient({ demo }: AppShellClientProps = {}) {
         )}
 
         {activeTab === "news" && (
-          <div className="space-y-3">
-            {(newsUpdatedText || newsIsAi) && (
-              <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-muted">
-                {newsIsAi && (
-                  <span className="inline-flex items-center gap-1 font-semibold text-ink">
-                    <Sparkles className="w-3.5 h-3.5 text-primary" aria-hidden="true" />
-                    AI สรุปข่าวใหม่ให้ทุก 30 นาที
-                  </span>
-                )}
-                {newsUpdatedText && <span className="tabular-nums">{newsUpdatedText}</span>}
-              </p>
-            )}
-            <DailyNewsPanel
-              items={allNewsItems}
-              newsLoading={newsLoading}
-              newsOk={newsOk}
-              onRefreshNews={() => void loadNews()}
-              onSelectArticle={(article) => setSelectedArticle(article)}
-              onOpenLineVerifyTool={() => setActiveTool("line_verify")}
-            />
-          </div>
+          <DailyNewsPanel
+            items={allNewsItems}
+            newsLoading={newsLoading}
+            newsOk={newsOk}
+            onRefreshNews={() => void loadNews()}
+            onSelectArticle={(article) => setSelectedArticle(article)}
+            onOpenLineVerifyTool={() => setActiveTool("line_verify")}
+          />
         )}
 
         {activeTab === "guide" && (

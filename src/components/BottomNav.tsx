@@ -29,7 +29,7 @@ export function BottomNav({
   return (
     <nav
       aria-label="เมนูหลัก"
-      className="fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-40 mx-auto max-w-md rounded-[24px] bg-shell shadow-[0_12px_32px_-12px_rgba(0,0,0,0.45)] dark:border dark:border-shell-soft"
+      className="fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-40 mx-auto max-w-md rounded-[24px] bg-shell shadow-[0_12px_32px_-12px_rgba(0,0,0,0.45)] dark:border dark:border-border dark:shadow-[0_14px_34px_-10px_rgba(0,0,0,0.75)]"
     >
       <ul className="grid grid-cols-4 p-1.5">
         {TABS.map(({ id, label, Icon }) => {

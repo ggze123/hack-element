@@ -9,7 +9,6 @@ import {
   Flame,
   RefreshCw,
   Search,
-  Sparkles,
   Users,
   Wind,
   X,
@@ -319,15 +318,6 @@ export function DailyNewsPanel({
                       >
                         <Users className="w-3 h-3 text-primary shrink-0" aria-hidden="true" />
                         <span>ข่าวจากอาสาในพื้นที่</span>
-                      </Badge>
-                    )}
-                    {item.aiEnriched && (
-                      <Badge
-                        variant="outline"
-                        className="h-auto px-2 py-0.5 font-semibold gap-1 bg-ground text-ink border-border"
-                      >
-                        <Sparkles className="w-3 h-3 text-primary shrink-0" aria-hidden="true" />
-                        <span>สรุปโดย AI</span>
                       </Badge>
                     )}
                     <span className="font-semibold text-ink-muted tabular-nums">

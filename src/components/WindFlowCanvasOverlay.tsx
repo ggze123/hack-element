@@ -341,15 +341,18 @@ export function useLeafletWindFlowLayer(options: UseLeafletWindFlowOptions): voi
       const pt = center
         ? map.latLngToContainerPoint([center.lat, center.lng])
         : L.point(width / 2, height / 2);
+      const isDark =
+        typeof document !== "undefined" && document.documentElement.classList.contains("dark");
+      const ringRgb = isDark ? "251, 191, 36" : "180, 83, 9";
 
       for (let i = 0; i < 3; i += 1) {
         const phase = staticFrame ? (i + 1) / 3 : (elapsedSec * 0.28 + i / 3) % 1;
         const radius = 16 + phase * 48;
-        const alpha = (1 - phase) * 0.42;
+        const alpha = (1 - phase) * (isDark ? 0.56 : 0.42);
         ctx.save();
         ctx.beginPath();
         ctx.arc(pt.x, pt.y, radius, 0, Math.PI * 2);
-        ctx.strokeStyle = `rgba(180, 83, 9, ${alpha.toFixed(3)})`;
+        ctx.strokeStyle = `rgba(${ringRgb}, ${alpha.toFixed(3)})`;
         ctx.lineWidth = 1.75;
         ctx.setLineDash([5, 4]);
         ctx.stroke();
@@ -358,6 +361,10 @@ export function useLeafletWindFlowLayer(options: UseLeafletWindFlowOptions): voi
     };
 
     const drawTrailsBatched = (trails: readonly StreamParticle[]) => {
+      const isDark =
+        typeof document !== "undefined" && document.documentElement.classList.contains("dark");
+      const haloStroke = isDark ? "rgba(0, 0, 0, 0.85)" : "rgba(15, 23, 42, 0.72)";
+
       if (typeof Path2D !== "undefined") {
         const buckets: Path2D[][] = Array.from({ length: ALPHA_BUCKETS }, () =>
           Array.from({ length: COLOR_BUCKETS }, () => new Path2D())
@@ -383,9 +390,9 @@ export function useLeafletWindFlowLayer(options: UseLeafletWindFlowOptions): voi
         ctx.lineCap = "round";
         ctx.lineJoin = "round";
 
-        // Pass 1: Dark halo for high contrast on light Voyager tiles
+        // Pass 1: High-contrast halo for both Voyager light & inverted dark tiles
         ctx.lineWidth = 3.2;
-        ctx.strokeStyle = "rgba(15, 23, 42, 0.72)";
+        ctx.strokeStyle = haloStroke;
         for (let a = 0; a < ALPHA_BUCKETS; a += 1) {
           ctx.globalAlpha = ((a + 1) / ALPHA_BUCKETS) * 0.85;
           for (let c = 0; c < COLOR_BUCKETS; c += 1) {
@@ -419,7 +426,7 @@ export function useLeafletWindFlowLayer(options: UseLeafletWindFlowOptions): voi
 
           ctx.globalAlpha = alphaFrac * 0.85;
           ctx.lineWidth = 3.2;
-          ctx.strokeStyle = "rgba(15, 23, 42, 0.72)";
+          ctx.strokeStyle = haloStroke;
           ctx.beginPath();
           ctx.moveTo(p.xs[n], p.ys[n]);
           ctx.lineTo(p.xs[n + 1], p.ys[n + 1]);

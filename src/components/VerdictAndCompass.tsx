@@ -280,7 +280,7 @@ export function VerdictAndCompass({
         {/* Calibrated Smoke-Plume Tactical Compass Dial (Fire vs Home) */}
         <div className="relative shrink-0 flex flex-col items-center gap-1.5">
           <div
-            className="relative w-28 h-28 sm:w-32 sm:h-32 rounded-full bg-shell border border-shell-soft flex items-center justify-center"
+            className="relative w-28 h-28 sm:w-32 sm:h-32 rounded-full bg-shell border border-shell-soft dark:bg-[#121418] dark:border-[#3E4552] flex items-center justify-center"
             aria-label={
               hasBearing && assessment.plumeDirectionTh
                 ? `ลูกศรชี้ทางที่ควันลอยไป: ทิศ${assessment.plumeDirectionTh}`
@@ -413,7 +413,7 @@ export function VerdictAndCompass({
       </div>
 
       {/* Compact Numeric Readout Strip */}
-      <div className="pt-2.5 border-t border-black/10 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-sm text-ink tabular-nums">
+      <div className="pt-2.5 border-t border-border flex flex-wrap items-center gap-x-4 gap-y-1.5 text-sm text-ink tabular-nums">
         <span className="inline-flex items-center rounded-full bg-surface/85 border border-border px-2.5 py-0.5 text-xs font-bold text-ink">
           {windStrength.labelTh}
         </span>
@@ -451,7 +451,7 @@ export function VerdictAndCompass({
 
       {/* 6-Hour Wind Forecast Strip */}
       {windForecast.length > 0 && (
-        <div className="pt-3 border-t border-black/10 space-y-2">
+        <div className="pt-3 border-t border-border space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-xs font-bold text-ink inline-flex items-center gap-1.5">
               <Clock className="w-3.5 h-3.5 text-primary shrink-0" aria-hidden="true" />
