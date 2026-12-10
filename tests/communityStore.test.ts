@@ -2,7 +2,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { NewsItem } from "@/data/fireNewsArchive";
 
 const supabaseMocks = vi.hoisted(() => {
-  const rows: Array<Record<string, unknown>> = [];
+  const tables = new Map<string, Array<Record<string, unknown>>>();
+  const getTableRows = (name: string) => {
+    let list = tables.get(name);
+    if (!list) {
+      list = [];
+      tables.set(name, list);
+    }
+    return list;
+  };
   const storageRemove = vi.fn(async () => ({ data: [], error: null }));
   const storageUpload = vi.fn(async () => ({ data: { path: "mock" }, error: null }));
   const storageGetPublicUrl = vi.fn((path: string) => ({
@@ -10,8 +18,9 @@ const supabaseMocks = vi.hoisted(() => {
   }));
   let forceReadError = false;
 
-  function makeQueryBuilder() {
-    let filters: Array<(row: Record<string, unknown>) => boolean> = [];
+  function makeQueryBuilder(tableName: string) {
+    const rows = getTableRows(tableName);
+    const filters: Array<(row: Record<string, unknown>) => boolean> = [];
     let orderCol: string | null = null;
     let orderAsc = true;
     let limitNum: number | null = null;
@@ -143,7 +152,10 @@ const supabaseMocks = vi.hoisted(() => {
   }
 
   return {
-    rows,
+    getTableRows,
+    clearTables() {
+      tables.clear();
+    },
     storageRemove,
     storageUpload,
     storageGetPublicUrl,
@@ -151,7 +163,7 @@ const supabaseMocks = vi.hoisted(() => {
       forceReadError = v;
     },
     createClient: vi.fn(() => ({
-      from: () => makeQueryBuilder(),
+      from: (tableName: string) => makeQueryBuilder(tableName),
       storage: {
         from: () => ({
           upload: storageUpload,
@@ -168,14 +180,19 @@ vi.mock("@supabase/supabase-js", () => ({
 }));
 
 import {
+  AUTH_LOCKOUT_MS,
   addCommunityPost,
   approveCommunityDraft,
+  clearCommunityAuthFailuresPersistent,
   findExistingExternalIds,
+  getCommunityAuthLockout,
   insertPendingDrafts,
   readAdminCommunityState,
   readCommunityPostsResult,
+  recordCommunityAuthFailurePersistent,
   rejectCommunityDraft,
   removeCommunityPost,
+  resetCommunityRateLimitForTest,
   resetCommunityStoreForTest,
   type NewPendingDraft,
 } from "@/lib/server/communityStore";
@@ -239,17 +256,19 @@ describe("communityStore Supabase Postgres + Storage lifecycle", () => {
     vi.stubEnv("SUPABASE_URL", "https://proj.supabase.co");
     vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "service-role-secret");
     vi.stubEnv("SUPABASE_STORAGE_BUCKET", "community-images");
-    supabaseMocks.rows.length = 0;
+    supabaseMocks.clearTables();
     supabaseMocks.setForceReadError(false);
     supabaseMocks.storageRemove.mockClear();
     resetSupabaseAdminForTest();
     resetCommunityStoreForTest();
+    resetCommunityRateLimitForTest();
   });
 
   afterEach(() => {
     vi.unstubAllEnvs();
     resetSupabaseAdminForTest();
     resetCommunityStoreForTest();
+    resetCommunityRateLimitForTest();
   });
 
   it("returns ok: false on Supabase error instead of silently returning empty", async () => {
@@ -346,5 +365,42 @@ describe("communityStore Supabase Postgres + Storage lifecycle", () => {
     const res = await readCommunityPostsResult(now);
     expect(res.ok).toBe(true);
     expect(res.items.map((i) => i.id)).toEqual(["community-mem-1"]);
+  });
+
+  it("persists 3-strike 15-minute auth lockout in Supabase using hashed IP across cold starts", async () => {
+    const t0 = Date.parse("2026-12-10T05:00:00Z");
+    const ip = "198.51.100.77";
+
+    const f1 = await recordCommunityAuthFailurePersistent(ip, t0);
+    expect(f1).toMatchObject({ locked: false, fails: 1, remainingAttempts: 2 });
+
+    const f2 = await recordCommunityAuthFailurePersistent(ip, t0 + 1000);
+    expect(f2).toMatchObject({ locked: false, fails: 2, remainingAttempts: 1 });
+
+    const f3 = await recordCommunityAuthFailurePersistent(ip, t0 + 2000);
+    expect(f3.locked).toBe(true);
+    expect(f3.remainingAttempts).toBe(0);
+    expect(f3.lockedUntilMs).toBe(t0 + 2000 + AUTH_LOCKOUT_MS);
+
+    const lockoutRows = supabaseMocks.getTableRows("community_auth_lockouts");
+    expect(lockoutRows).toHaveLength(1);
+    expect(JSON.stringify(lockoutRows[0])).not.toContain(ip);
+
+    // Simulate Vercel cold start by clearing in-memory cache; DB still enforces lock
+    resetCommunityRateLimitForTest();
+    const stillLocked = await getCommunityAuthLockout(ip, t0 + 60_000);
+    expect(stillLocked.locked).toBe(true);
+    expect(stillLocked.retryAfterSec).toBeGreaterThan(800);
+
+    // After 15 minutes pass, lockout unlocks automatically and clears DB row
+    const unlocked = await getCommunityAuthLockout(ip, t0 + 2000 + AUTH_LOCKOUT_MS + 1000);
+    expect(unlocked).toMatchObject({ locked: false, fails: 0, remainingAttempts: 3 });
+    expect(supabaseMocks.getTableRows("community_auth_lockouts")).toHaveLength(0);
+
+    // Valid login clears active failures
+    await recordCommunityAuthFailurePersistent(ip, t0 + 2000 + AUTH_LOCKOUT_MS + 2000);
+    expect(supabaseMocks.getTableRows("community_auth_lockouts")).toHaveLength(1);
+    await clearCommunityAuthFailuresPersistent(ip);
+    expect(supabaseMocks.getTableRows("community_auth_lockouts")).toHaveLength(0);
   });
 });

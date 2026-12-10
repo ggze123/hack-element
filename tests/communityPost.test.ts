@@ -142,15 +142,31 @@ describe("/api/community", () => {
     expect(after.items.some((i) => i.id === item.id)).toBe(false);
   });
 
-  it("rate-limits after 10 wrong codes on /api/community", async () => {
+  it("locks for 15 minutes after 3 wrong codes on /api/community", async () => {
     process.env.COMMUNITY_SUBMIT_CODE = "test-code-123";
-    for (let i = 0; i < 10; i += 1) {
-      const r = await POST(req("POST", { code: "wrong", text: "ไฟไหม้ป่า อ.แม่ริม" }, "203.0.113.88"));
-      expect(r.status).toBe(401);
-    }
-    const locked = await POST(
-      req("POST", { code: "test-code-123", text: "ไฟไหม้ป่า อ.แม่ริม" }, "203.0.113.88")
+    const ip = "203.0.113.88";
+
+    const first = await POST(req("POST", { code: "wrong", text: "ไฟไหม้ป่า อ.แม่ริม" }, ip));
+    expect(first.status).toBe(401);
+    expect(await first.json()).toMatchObject({ ok: false, locked: false, remainingAttempts: 2 });
+
+    const second = await POST(req("POST", { code: "wrong", text: "ไฟไหม้ป่า อ.แม่ริม" }, ip));
+    expect(second.status).toBe(401);
+    expect(await second.json()).toMatchObject({ ok: false, locked: false, remainingAttempts: 1 });
+
+    const third = await POST(req("POST", { code: "wrong", text: "ไฟไหม้ป่า อ.แม่ริม" }, ip));
+    expect(third.status).toBe(429);
+    expect(Number(third.headers.get("retry-after"))).toBeGreaterThanOrEqual(890);
+    expect(await third.json()).toMatchObject({
+      ok: false,
+      locked: true,
+      remainingAttempts: 0,
+    });
+
+    const lockedEvenCorrect = await POST(
+      req("POST", { code: "test-code-123", text: "ไฟไหม้ป่า อ.แม่ริม" }, ip)
     );
-    expect(locked.status).toBe(429);
+    expect(lockedEvenCorrect.status).toBe(429);
+    expect(await lockedEvenCorrect.json()).toMatchObject({ ok: false, locked: true });
   });
 });

@@ -9,6 +9,7 @@ import {
   Eye,
   ImagePlus,
   Loader2,
+  Lock,
   RefreshCw,
   ShieldCheck,
   Sparkles,
@@ -35,29 +36,44 @@ import type { ApifySyncSummary } from "@/lib/server/apifyGroupSync";
 import type { CommunityDraft } from "@/lib/server/communityStore";
 
 const CODE_KEY = "thunfire_submit_code";
+const LOCK_UNTIL_KEY = "thunfire_submit_lock_until";
 const POLL_INTERVAL_MS = 3500;
 const MAX_POLL_ATTEMPTS = 60;
 
-interface ApiResult {
+interface LockoutFields {
+  locked?: boolean;
+  lockedUntilMs?: number;
+  retryAfterSec?: number;
+  remainingAttempts?: number;
+}
+
+interface ApiResult extends LockoutFields {
   ok: boolean;
   messageTh?: string;
   item?: NewsItem;
   removedCount?: number;
 }
 
-interface AdminQueueResponse {
+interface AdminQueueResponse extends LockoutFields {
   ok: boolean;
   messageTh?: string;
   pending?: CommunityDraft[];
   approved?: Array<{ item: NewsItem }>;
 }
 
-interface ApifySyncResponse {
+interface ApifySyncResponse extends LockoutFields {
   ok: boolean;
   status?: string;
   runId?: string;
   messageTh?: string;
   summary?: ApifySyncSummary;
+}
+
+function formatLockoutCountdown(remainingMs: number): string {
+  const totalSec = Math.max(1, Math.ceil(remainingMs / 1000));
+  const mins = Math.floor(totalSec / 60);
+  const secs = totalSec % 60;
+  return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
 }
 
 interface DraftEditState {
@@ -99,7 +115,10 @@ async function callCommunityJson<T>(
 async function uploadImageFile(
   file: File,
   submitCode: string
-): Promise<{ ok: true; image: CommunityImageRef } | { ok: false; messageTh: string }> {
+): Promise<
+  | { ok: true; image: CommunityImageRef }
+  | ({ ok: false; messageTh: string } & LockoutFields)
+> {
   try {
     const { file: compressed } = await compressImageForUpload(file);
     const form = new FormData();
@@ -113,9 +132,15 @@ async function uploadImageFile(
       ok?: boolean;
       image?: CommunityImageRef;
       messageTh?: string;
-    };
+    } & LockoutFields;
     if (!res.ok || !json.ok || !json.image) {
-      return { ok: false, messageTh: json.messageTh ?? "อัปโหลดรูปไม่สำเร็จ" };
+      return {
+        ok: false,
+        messageTh: json.messageTh ?? "อัปโหลดรูปไม่สำเร็จ",
+        locked: json.locked,
+        lockedUntilMs: json.lockedUntilMs,
+        retryAfterSec: json.retryAfterSec,
+      };
     }
     return { ok: true, image: json.image };
   } catch {
@@ -262,9 +287,51 @@ export function CommunitySubmitClient() {
   const [syncStatusLabel, setSyncStatusLabel] = useState<string | null>(null);
   const [syncSummary, setSyncSummary] = useState<ApifySyncSummary | null>(null);
   const [syncError, setSyncError] = useState<string | null>(null);
+  const [lockedUntilMs, setLockedUntilMs] = useState<number | null>(null);
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
 
   const pollTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const mountedRef = useRef(true);
+  const isLocked = lockedUntilMs !== null && lockedUntilMs > nowMs;
+
+  const handleLockoutResponse = useCallback((res: LockoutFields) => {
+    if (!res.locked) return;
+    const now = Date.now();
+    const until =
+      typeof res.lockedUntilMs === "number" && res.lockedUntilMs > now
+        ? res.lockedUntilMs
+        : typeof res.retryAfterSec === "number" && res.retryAfterSec > 0
+          ? now + res.retryAfterSec * 1000
+          : now + 15 * 60 * 1000;
+    setLockedUntilMs(until);
+    setNowMs(now);
+    setQueueAuthorized(false);
+    try {
+      localStorage.setItem(LOCK_UNTIL_KEY, String(until));
+      sessionStorage.removeItem(CODE_KEY);
+    } catch {
+      // Ignore storage errors in restricted webviews.
+    }
+  }, []);
+
+  useEffect(() => {
+    if (lockedUntilMs === null) return;
+    const tick = () => {
+      const now = Date.now();
+      setNowMs(now);
+      if (now >= lockedUntilMs) {
+        setLockedUntilMs(null);
+        try {
+          localStorage.removeItem(LOCK_UNTIL_KEY);
+        } catch {
+          // Ignore storage errors.
+        }
+      }
+    };
+    tick();
+    const timer = setInterval(tick, 1000);
+    return () => clearInterval(timer);
+  }, [lockedUntilMs]);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -320,6 +387,7 @@ export function CommunitySubmitClient() {
         if (!mountedRef.current) return;
         if (!res.ok || !json.ok) {
           setQueueAuthorized(false);
+          handleLockoutResponse(json);
           if (!quiet) toast.error(json.messageTh ?? "โหลดคิวข่าวไม่สำเร็จ");
           await loadPublicPosted();
           return;
@@ -338,13 +406,28 @@ export function CommunitySubmitClient() {
         if (mountedRef.current) setQueueLoading(false);
       }
     },
-    [loadPublicPosted, syncDraftEditsFromPending]
+    [handleLockoutResponse, loadPublicPosted, syncDraftEditsFromPending]
   );
 
   useEffect(() => {
+    let activelyLocked = false;
+    try {
+      const rawLock = localStorage.getItem(LOCK_UNTIL_KEY);
+      const parsedLock = rawLock ? Number(rawLock) : 0;
+      if (Number.isFinite(parsedLock) && parsedLock > Date.now()) {
+        activelyLocked = true;
+        setLockedUntilMs(parsedLock);
+        setNowMs(Date.now());
+      } else if (rawLock) {
+        localStorage.removeItem(LOCK_UNTIL_KEY);
+      }
+    } catch {
+      // Ignore storage errors.
+    }
+
     const saved = sessionStorage.getItem(CODE_KEY) ?? "";
     setCode(saved);
-    if (saved.trim()) {
+    if (saved.trim() && !activelyLocked) {
       void loadAdminQueue(saved, true);
     } else {
       void loadPublicPosted();
@@ -352,7 +435,7 @@ export function CommunitySubmitClient() {
   }, [loadAdminQueue, loadPublicPosted]);
 
   const handleManualImageUpload = async (files: FileList | null) => {
-    if (!files || files.length === 0) return;
+    if (!files || files.length === 0 || isLocked) return;
     if (!code.trim()) {
       setError("ใส่รหัสสำหรับส่งข่าวก่อนอัปโหลดรูป");
       return;
@@ -367,6 +450,7 @@ export function CommunitySubmitClient() {
       const uploaded = await uploadImageFile(file, code);
       if (!mountedRef.current) return;
       if (!uploaded.ok) {
+        handleLockoutResponse(uploaded);
         toast.error(uploaded.messageTh);
         break;
       }
@@ -381,13 +465,14 @@ export function CommunitySubmitClient() {
   const handleRemoveManualImage = async (path: string) => {
     setManualImages((prev) => prev.filter((img) => img.path !== path));
     setPreview(null);
-    if (code.trim()) {
+    if (code.trim() && !isLocked) {
       await callCommunityJson("DELETE", { code, path }, "/api/community/images");
     }
   };
 
   const send = async (mode: "preview" | "post") => {
     setError(null);
+    if (isLocked) return;
     if (!code.trim()) {
       setError("ใส่รหัสสำหรับส่งข่าวก่อน (ทีมทันไฟให้ไว้)");
       return;
@@ -402,6 +487,7 @@ export function CommunitySubmitClient() {
     });
     setBusy(null);
     if (!res.ok || !res.item) {
+      handleLockoutResponse(res);
       setError(res.messageTh ?? "ส่งไม่สำเร็จ ลองใหม่อีกครั้ง");
       return;
     }
@@ -420,8 +506,10 @@ export function CommunitySubmitClient() {
 
   const remove = async (id: string) => {
     setConfirmDeleteId(null);
+    if (isLocked) return;
     const res = await callCommunityJson<ApiResult>("DELETE", { code, id });
     if (!res.ok) {
+      handleLockoutResponse(res);
       toast.error(res.messageTh ?? "ลบไม่สำเร็จ");
       return;
     }
@@ -450,6 +538,7 @@ export function CommunitySubmitClient() {
         if (!res.ok || !json.ok) {
           setSyncState("idle");
           setSyncStatusLabel(null);
+          handleLockoutResponse(json);
           setSyncError(json.messageTh ?? "ดึงข้อมูลจาก Apify ไม่สำเร็จ");
           return;
         }
@@ -476,12 +565,13 @@ export function CommunitySubmitClient() {
         setSyncError("เชื่อมต่อเช็กสถานะ Apify ไม่สำเร็จ");
       }
     },
-    [loadAdminQueue]
+    [handleLockoutResponse, loadAdminQueue]
   );
 
   const startApifySync = async (mode: "run" | "latest") => {
     setSyncError(null);
     setSyncSummary(null);
+    if (isLocked) return;
     if (!code.trim()) {
       setSyncError("ใส่รหัสสำหรับส่งข่าวก่อนสั่งดึงโพสต์");
       return;
@@ -515,6 +605,7 @@ export function CommunitySubmitClient() {
     if (!res.ok) {
       setSyncState("idle");
       setSyncStatusLabel(null);
+      handleLockoutResponse(res);
       setSyncError(res.messageTh ?? "สั่งดึงโพสต์ไม่สำเร็จ");
       return;
     }
@@ -551,7 +642,7 @@ export function CommunitySubmitClient() {
   };
 
   const handleDraftImageUpload = async (draftId: string, files: FileList | null) => {
-    if (!files || files.length === 0) return;
+    if (!files || files.length === 0 || isLocked) return;
     if (!code.trim()) {
       toast.error("ใส่รหัสสำหรับส่งข่าวก่อนอัปโหลดรูป");
       return;
@@ -568,6 +659,7 @@ export function CommunitySubmitClient() {
       const uploaded = await uploadImageFile(file, code);
       if (!mountedRef.current) return;
       if (!uploaded.ok) {
+        handleLockoutResponse(uploaded);
         toast.error(uploaded.messageTh);
         break;
       }
@@ -586,14 +678,14 @@ export function CommunitySubmitClient() {
     updateDraftField(draftId, {
       images: current.images.filter((img) => img.path !== path),
     });
-    if (code.trim()) {
+    if (code.trim() && !isLocked) {
       await callCommunityJson("DELETE", { code, path }, "/api/community/images");
     }
   };
 
   const approveDraft = async (draftId: string) => {
     const edit = draftEdits[draftId];
-    if (!edit) return;
+    if (!edit || isLocked) return;
     if (!code.trim()) {
       updateDraftField(draftId, { error: "ใส่รหัสสำหรับส่งข่าวก่อนอนุมัติ" });
       return;
@@ -609,6 +701,7 @@ export function CommunitySubmitClient() {
     });
     if (!mountedRef.current) return;
     if (!res.ok || !res.item) {
+      handleLockoutResponse(res);
       updateDraftField(draftId, {
         busy: null,
         error: res.messageTh ?? "อนุมัติไม่สำเร็จ",
@@ -621,6 +714,7 @@ export function CommunitySubmitClient() {
   };
 
   const rejectDraft = async (draftId: string) => {
+    if (isLocked) return;
     if (!code.trim()) {
       updateDraftField(draftId, { error: "ใส่รหัสสำหรับส่งข่าวก่อนปฏิเสธ" });
       return;
@@ -633,6 +727,7 @@ export function CommunitySubmitClient() {
     });
     if (!mountedRef.current) return;
     if (!res.ok) {
+      handleLockoutResponse(res);
       updateDraftField(draftId, {
         busy: null,
         error: res.messageTh ?? "ปฏิเสธไม่สำเร็จ",
@@ -665,6 +760,7 @@ export function CommunitySubmitClient() {
                 id={ids.code}
                 type="password"
                 autoComplete="off"
+                disabled={isLocked}
                 value={code}
                 onChange={(e) => setCode(e.target.value)}
                 className="min-h-[44px] text-base flex-1"
@@ -672,7 +768,7 @@ export function CommunitySubmitClient() {
               <Button
                 type="button"
                 variant="outline"
-                disabled={queueLoading || !code.trim()}
+                disabled={isLocked || queueLoading || !code.trim()}
                 onClick={() => void loadAdminQueue(code)}
                 className="min-h-[44px] px-4 gap-1.5 shrink-0 cursor-pointer"
               >
@@ -681,6 +777,18 @@ export function CommunitySubmitClient() {
               </Button>
             </div>
             <p className="text-xs text-ink-muted">ทีมทันไฟให้รหัสนี้กับแอดมินกลุ่มเท่านั้น อย่าโพสต์รหัสในกลุ่ม</p>
+            {isLocked && lockedUntilMs !== null && (
+              <div
+                role="alert"
+                className="rounded-xl bg-danger-bg border border-danger-border px-3 py-2.5 text-sm font-semibold text-danger flex items-center gap-2"
+              >
+                <Lock className="w-4 h-4 shrink-0" aria-hidden="true" />
+                <span className="tabular-nums">
+                  ระบบล็อกการส่งชั่วคราว เนื่องจากใส่รหัสผิดครบ 3 ครั้ง — ลองใหม่ได้ใน{" "}
+                  {formatLockoutCountdown(lockedUntilMs - nowMs)} นาที
+                </span>
+              </div>
+            )}
           </div>
         </section>
 
@@ -705,7 +813,7 @@ export function CommunitySubmitClient() {
                 min={1}
                 max={50}
                 step={1}
-                disabled={syncState !== "idle"}
+                disabled={isLocked || syncState !== "idle"}
                 value={maxPostsInput}
                 onChange={(e) => {
                   setMaxPostsInput(e.target.value);
@@ -727,7 +835,7 @@ export function CommunitySubmitClient() {
           <div className="flex flex-col sm:flex-row gap-2">
             <Button
               type="button"
-              disabled={syncState !== "idle"}
+              disabled={isLocked || syncState !== "idle"}
               onClick={() => void startApifySync("run")}
               className="min-h-[48px] flex-1 gap-1.5 font-bold cursor-pointer"
             >
@@ -741,7 +849,7 @@ export function CommunitySubmitClient() {
             <Button
               type="button"
               variant="outline"
-              disabled={syncState !== "idle"}
+              disabled={isLocked || syncState !== "idle"}
               onClick={() => void startApifySync("latest")}
               className="min-h-[48px] flex-1 gap-1.5 cursor-pointer"
             >
@@ -877,7 +985,7 @@ export function CommunitySubmitClient() {
 
                       <ImageAttachmentGrid
                         images={edit.images}
-                        disabled={isBusy}
+                        disabled={isLocked || isBusy}
                         uploading={edit.uploading}
                         onSelectFiles={(files) => void handleDraftImageUpload(draft.id, files)}
                         onRemoveImage={(path) => void handleRemoveDraftImage(draft.id, path)}
@@ -892,7 +1000,7 @@ export function CommunitySubmitClient() {
                       <div className="flex flex-col sm:flex-row gap-2 pt-1">
                         <Button
                           type="button"
-                          disabled={isBusy || edit.uploading}
+                          disabled={isLocked || isBusy || edit.uploading}
                           onClick={() => void approveDraft(draft.id)}
                           className="min-h-[44px] flex-1 gap-1.5 font-bold cursor-pointer"
                         >
@@ -906,7 +1014,7 @@ export function CommunitySubmitClient() {
                         <Button
                           type="button"
                           variant="outline"
-                          disabled={isBusy || edit.uploading}
+                          disabled={isLocked || isBusy || edit.uploading}
                           onClick={() => void rejectDraft(draft.id)}
                           className="min-h-[44px] sm:w-36 gap-1.5 text-danger hover:text-danger cursor-pointer"
                         >
@@ -982,7 +1090,7 @@ export function CommunitySubmitClient() {
 
           <ImageAttachmentGrid
             images={manualImages}
-            disabled={busy !== null}
+            disabled={isLocked || busy !== null}
             uploading={manualUploading}
             onSelectFiles={(files) => void handleManualImageUpload(files)}
             onRemoveImage={(path) => void handleRemoveManualImage(path)}
@@ -998,7 +1106,7 @@ export function CommunitySubmitClient() {
             <Button
               type="button"
               variant="outline"
-              disabled={busy !== null || manualUploading}
+              disabled={isLocked || busy !== null || manualUploading}
               onClick={() => void send("preview")}
               className="min-h-[48px] flex-1 gap-1.5 cursor-pointer"
             >
@@ -1007,7 +1115,7 @@ export function CommunitySubmitClient() {
             </Button>
             <Button
               type="button"
-              disabled={busy !== null || manualUploading}
+              disabled={isLocked || busy !== null || manualUploading}
               onClick={() => void send("post")}
               className="min-h-[48px] flex-1 gap-1.5 font-bold cursor-pointer"
             >
@@ -1072,6 +1180,7 @@ export function CommunitySubmitClient() {
                       <Button
                         type="button"
                         variant="destructive"
+                        disabled={isLocked}
                         onClick={() => void remove(item.id)}
                         className="min-h-[44px] cursor-pointer"
                       >
@@ -1082,6 +1191,7 @@ export function CommunitySubmitClient() {
                     <Button
                       type="button"
                       variant="outline"
+                      disabled={isLocked}
                       onClick={() => setConfirmDeleteId(item.id)}
                       aria-label={`ลบข่าว ${item.titleTh}`}
                       className="min-h-[44px] shrink-0 gap-1 cursor-pointer"

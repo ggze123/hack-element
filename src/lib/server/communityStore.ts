@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import type { NewsCategory, NewsItem } from "@/data/fireNewsArchive";
 import type { FireType } from "@/data/playbooks";
 import {
@@ -9,51 +10,227 @@ import { deleteCommunityImages } from "@/lib/server/communityImageStore";
 import { getSupabaseAdmin, isSupabaseConfigured } from "@/lib/server/supabaseAdmin";
 
 const TABLE_NAME = "community_posts";
+const LOCKOUT_TABLE = "community_auth_lockouts";
 const MAX_ITEMS = 60;
 const MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
 
-const MAX_FAILED_AUTH_ATTEMPTS = 10;
-const AUTH_RATE_LIMIT_WINDOW_MS = 15 * 60 * 1000;
+export const MAX_FAILED_AUTH_ATTEMPTS = 3;
+export const AUTH_LOCKOUT_MS = 15 * 60 * 1000;
 const MAX_AUTH_RATE_ENTRIES = 500;
 
 interface AuthRateLimitEntry {
   fails: number;
+  lockedUntilMs: number | null;
   resetAtMs: number;
 }
 
+export interface CommunityAuthLockoutState {
+  readonly locked: boolean;
+  readonly fails: number;
+  readonly remainingAttempts: number;
+  readonly lockedUntilMs: number | null;
+  readonly retryAfterSec: number;
+}
+
 const failedCommunityAuthByIp = new Map<string, AuthRateLimitEntry>();
+
+function hashLockoutIp(ip: string): string {
+  return createHash("sha256").update(`community-auth:${ip}`, "utf8").digest("hex");
+}
+
+function isLockoutEntryExpired(entry: AuthRateLimitEntry, nowMs: number): boolean {
+  if (entry.lockedUntilMs !== null) {
+    return nowMs >= entry.lockedUntilMs;
+  }
+  return nowMs >= entry.resetAtMs;
+}
+
+function buildLockoutState(
+  entry: AuthRateLimitEntry | null,
+  nowMs: number
+): CommunityAuthLockoutState {
+  if (!entry || isLockoutEntryExpired(entry, nowMs)) {
+    return {
+      locked: false,
+      fails: 0,
+      remainingAttempts: MAX_FAILED_AUTH_ATTEMPTS,
+      lockedUntilMs: null,
+      retryAfterSec: 0,
+    };
+  }
+  if (entry.lockedUntilMs !== null && nowMs < entry.lockedUntilMs) {
+    return {
+      locked: true,
+      fails: entry.fails,
+      remainingAttempts: 0,
+      lockedUntilMs: entry.lockedUntilMs,
+      retryAfterSec: Math.max(1, Math.ceil((entry.lockedUntilMs - nowMs) / 1000)),
+    };
+  }
+  return {
+    locked: false,
+    fails: entry.fails,
+    remainingAttempts: Math.max(0, MAX_FAILED_AUTH_ATTEMPTS - entry.fails),
+    lockedUntilMs: null,
+    retryAfterSec: 0,
+  };
+}
+
+function setMemoryLockoutEntry(ipHash: string, entry: AuthRateLimitEntry): void {
+  failedCommunityAuthByIp.delete(ipHash);
+  if (failedCommunityAuthByIp.size >= MAX_AUTH_RATE_ENTRIES) {
+    const oldestKey = failedCommunityAuthByIp.keys().next().value;
+    if (oldestKey !== undefined) failedCommunityAuthByIp.delete(oldestKey);
+  }
+  failedCommunityAuthByIp.set(ipHash, entry);
+}
 
 export function resetCommunityRateLimitForTest(): void {
   failedCommunityAuthByIp.clear();
 }
 
 export function isCommunityAuthRateLimited(ip: string, nowMs: number = Date.now()): boolean {
-  const entry = failedCommunityAuthByIp.get(ip);
-  if (!entry) return false;
-  if (nowMs >= entry.resetAtMs) {
-    failedCommunityAuthByIp.delete(ip);
-    return false;
+  const ipHash = hashLockoutIp(ip);
+  const entry = failedCommunityAuthByIp.get(ipHash) ?? null;
+  const state = buildLockoutState(entry, nowMs);
+  if (!state.locked && state.fails === 0) {
+    failedCommunityAuthByIp.delete(ipHash);
   }
-  return entry.fails >= MAX_FAILED_AUTH_ATTEMPTS;
+  return state.locked;
 }
 
 export function recordCommunityAuthFailure(ip: string, nowMs: number = Date.now()): void {
-  const existing = failedCommunityAuthByIp.get(ip);
-  if (existing && nowMs < existing.resetAtMs) {
-    existing.fails += 1;
-    failedCommunityAuthByIp.delete(ip);
-    failedCommunityAuthByIp.set(ip, existing);
-    return;
-  }
-  if (failedCommunityAuthByIp.size >= MAX_AUTH_RATE_ENTRIES) {
-    const oldestKey = failedCommunityAuthByIp.keys().next().value;
-    if (oldestKey !== undefined) failedCommunityAuthByIp.delete(oldestKey);
-  }
-  failedCommunityAuthByIp.set(ip, { fails: 1, resetAtMs: nowMs + AUTH_RATE_LIMIT_WINDOW_MS });
+  const ipHash = hashLockoutIp(ip);
+  const existing = failedCommunityAuthByIp.get(ipHash) ?? null;
+  const active = existing && !isLockoutEntryExpired(existing, nowMs) ? existing : null;
+  const nextFails = (active?.fails ?? 0) + 1;
+  const lockedUntilMs =
+    nextFails >= MAX_FAILED_AUTH_ATTEMPTS ? nowMs + AUTH_LOCKOUT_MS : active?.lockedUntilMs ?? null;
+  const resetAtMs =
+    lockedUntilMs ?? active?.resetAtMs ?? nowMs + AUTH_LOCKOUT_MS;
+  setMemoryLockoutEntry(ipHash, { fails: nextFails, lockedUntilMs, resetAtMs });
 }
 
 export function clearCommunityAuthFailures(ip: string): void {
-  failedCommunityAuthByIp.delete(ip);
+  failedCommunityAuthByIp.delete(hashLockoutIp(ip));
+}
+
+async function readStoredLockoutEntry(
+  ipHash: string,
+  nowMs: number
+): Promise<AuthRateLimitEntry | null> {
+  if (!isSupabaseConfigured()) {
+    const mem = failedCommunityAuthByIp.get(ipHash) ?? null;
+    if (mem && isLockoutEntryExpired(mem, nowMs)) {
+      failedCommunityAuthByIp.delete(ipHash);
+      return null;
+    }
+    return mem;
+  }
+  const supabase = getSupabaseAdmin();
+  if (!supabase) {
+    return failedCommunityAuthByIp.get(ipHash) ?? null;
+  }
+  try {
+    const { data, error } = await supabase
+      .from(LOCKOUT_TABLE)
+      .select("fails, locked_until_ms, window_reset_at_ms")
+      .eq("ip_hash", ipHash)
+      .maybeSingle();
+    if (error) {
+      return failedCommunityAuthByIp.get(ipHash) ?? null;
+    }
+    if (!data) {
+      failedCommunityAuthByIp.delete(ipHash);
+      return null;
+    }
+    const row = data as {
+      fails?: unknown;
+      locked_until_ms?: unknown;
+      window_reset_at_ms?: unknown;
+    };
+    const entry: AuthRateLimitEntry = {
+      fails: Number(row.fails) || 0,
+      lockedUntilMs:
+        row.locked_until_ms !== null && row.locked_until_ms !== undefined
+          ? Number(row.locked_until_ms)
+          : null,
+      resetAtMs: Number(row.window_reset_at_ms) || 0,
+    };
+    if (isLockoutEntryExpired(entry, nowMs)) {
+      failedCommunityAuthByIp.delete(ipHash);
+      await supabase.from(LOCKOUT_TABLE).delete().eq("ip_hash", ipHash);
+      return null;
+    }
+    setMemoryLockoutEntry(ipHash, entry);
+    return entry;
+  } catch {
+    return failedCommunityAuthByIp.get(ipHash) ?? null;
+  }
+}
+
+export async function getCommunityAuthLockout(
+  ip: string,
+  nowMs: number = Date.now()
+): Promise<CommunityAuthLockoutState> {
+  const entry = await readStoredLockoutEntry(hashLockoutIp(ip), nowMs);
+  return buildLockoutState(entry, nowMs);
+}
+
+export async function recordCommunityAuthFailurePersistent(
+  ip: string,
+  nowMs: number = Date.now()
+): Promise<CommunityAuthLockoutState> {
+  const ipHash = hashLockoutIp(ip);
+  const active = await readStoredLockoutEntry(ipHash, nowMs);
+  if (active && active.lockedUntilMs !== null && nowMs < active.lockedUntilMs) {
+    return buildLockoutState(active, nowMs);
+  }
+  const nextFails = (active?.fails ?? 0) + 1;
+  const lockedUntilMs = nextFails >= MAX_FAILED_AUTH_ATTEMPTS ? nowMs + AUTH_LOCKOUT_MS : null;
+  const resetAtMs = lockedUntilMs ?? active?.resetAtMs ?? nowMs + AUTH_LOCKOUT_MS;
+  const nextEntry: AuthRateLimitEntry = {
+    fails: nextFails,
+    lockedUntilMs,
+    resetAtMs,
+  };
+  setMemoryLockoutEntry(ipHash, nextEntry);
+
+  if (isSupabaseConfigured()) {
+    const supabase = getSupabaseAdmin();
+    if (supabase) {
+      try {
+        await supabase.from(LOCKOUT_TABLE).upsert(
+          {
+            ip_hash: ipHash,
+            fails: nextFails,
+            locked_until_ms: lockedUntilMs,
+            window_reset_at_ms: resetAtMs,
+            updated_at: new Date(nowMs).toISOString(),
+          },
+          { onConflict: "ip_hash" }
+        );
+      } catch {
+        // Keep in-memory entry active if database write fails transiently.
+      }
+    }
+  }
+  return buildLockoutState(nextEntry, nowMs);
+}
+
+export async function clearCommunityAuthFailuresPersistent(ip: string): Promise<void> {
+  const ipHash = hashLockoutIp(ip);
+  failedCommunityAuthByIp.delete(ipHash);
+  if (isSupabaseConfigured()) {
+    const supabase = getSupabaseAdmin();
+    if (supabase) {
+      try {
+        await supabase.from(LOCKOUT_TABLE).delete().eq("ip_hash", ipHash);
+      } catch {
+        // Best-effort cleanup.
+      }
+    }
+  }
 }
 
 export type CommunitySourceKind = "manual" | "apify" | "facebook_webhook";

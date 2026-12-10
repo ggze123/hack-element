@@ -9,6 +9,7 @@ import {
 } from "@/lib/community/communityPost";
 import { getGeoIndex } from "@/lib/geo";
 import {
+  checkCommunityAuthLockoutResponse,
   failJson,
   NO_STORE_HEADERS,
   readCommunityJsonBody,
@@ -17,14 +18,12 @@ import {
 import {
   addCommunityPost,
   approveCommunityDraft,
-  isCommunityAuthRateLimited,
   readAdminCommunityState,
   readCommunityDraftById,
   readCommunityPostsResult,
   rejectCommunityDraft,
   removeCommunityPost,
 } from "@/lib/server/communityStore";
-import { extractClientIp } from "@/lib/server/communityAuth";
 import { getSupabasePublicImagePrefix } from "@/lib/server/supabaseAdmin";
 
 export const dynamic = "force-dynamic";
@@ -70,10 +69,8 @@ export async function POST(req: Request) {
   if (!process.env.COMMUNITY_SUBMIT_CODE?.trim()) {
     return failJson(503, "ระบบส่งข่าวยังไม่เปิดใช้ (ยังไม่ได้ตั้งรหัสส่งข่าว)");
   }
-  const ip = extractClientIp(req);
-  if (isCommunityAuthRateLimited(ip)) {
-    return failJson(429, "ลองรหัสผิดหลายครั้งเกินไป กรุณารอสักครู่แล้วลองใหม่");
-  }
+  const lockRes = await checkCommunityAuthLockoutResponse(req);
+  if (lockRes) return lockRes;
   const body = await readCommunityJsonBody(req);
   if (!body) return failJson(400, "ข้อมูลที่ส่งมาไม่ถูกต้อง ลองใหม่อีกครั้ง");
   const authErr = await requireCommunityAdmin(req, body);
@@ -118,10 +115,8 @@ export async function PATCH(req: Request) {
   if (!process.env.COMMUNITY_SUBMIT_CODE?.trim()) {
     return failJson(503, "ระบบส่งข่าวยังไม่เปิดใช้ (ยังไม่ได้ตั้งรหัสส่งข่าว)");
   }
-  const ip = extractClientIp(req);
-  if (isCommunityAuthRateLimited(ip)) {
-    return failJson(429, "ลองรหัสผิดหลายครั้งเกินไป กรุณารอสักครู่แล้วลองใหม่");
-  }
+  const lockRes = await checkCommunityAuthLockoutResponse(req);
+  if (lockRes) return lockRes;
   const body = await readCommunityJsonBody(req);
   if (!body) return failJson(400, "ข้อมูลที่ส่งมาไม่ถูกต้อง ลองใหม่อีกครั้ง");
   const authErr = await requireCommunityAdmin(req, body);
@@ -183,10 +178,8 @@ export async function DELETE(req: Request) {
   if (!process.env.COMMUNITY_SUBMIT_CODE?.trim()) {
     return failJson(503, "ระบบส่งข่าวยังไม่เปิดใช้ (ยังไม่ได้ตั้งรหัสส่งข่าว)");
   }
-  const ip = extractClientIp(req);
-  if (isCommunityAuthRateLimited(ip)) {
-    return failJson(429, "ลองรหัสผิดหลายครั้งเกินไป กรุณารอสักครู่แล้วลองใหม่");
-  }
+  const lockRes = await checkCommunityAuthLockoutResponse(req);
+  if (lockRes) return lockRes;
   const body = await readCommunityJsonBody(req);
   if (!body) return failJson(400, "ข้อมูลที่ส่งมาไม่ถูกต้อง ลองใหม่อีกครั้ง");
   const authErr = await requireCommunityAdmin(req, body);

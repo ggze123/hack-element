@@ -2,9 +2,10 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import { NextResponse } from "next/server";
 import { COMMUNITY_TEXT_MAX } from "@/lib/community/communityPost";
 import {
-  clearCommunityAuthFailures,
-  isCommunityAuthRateLimited,
-  recordCommunityAuthFailure,
+  clearCommunityAuthFailuresPersistent,
+  getCommunityAuthLockout,
+  recordCommunityAuthFailurePersistent,
+  type CommunityAuthLockoutState,
 } from "@/lib/server/communityStore";
 
 export const NO_STORE_HEADERS = { "Cache-Control": "no-store" } as const;
@@ -41,12 +42,60 @@ export function failJson(status: number, messageTh: string): NextResponse {
   );
 }
 
+function formatRemainingThai(retryAfterSec: number): string {
+  const mins = Math.floor(retryAfterSec / 60);
+  const secs = retryAfterSec % 60;
+  if (mins >= 15 && secs === 0) return "15 นาที";
+  if (mins > 0 && secs > 0) return `${mins} นาที ${secs} วินาที`;
+  if (mins > 0) return `${mins} นาที`;
+  return `${secs} วินาที`;
+}
+
+export function buildLockedResponse(state: CommunityAuthLockoutState): NextResponse {
+  const waitText = formatRemainingThai(state.retryAfterSec);
+  return NextResponse.json(
+    {
+      ok: false,
+      locked: true,
+      retryAfterSec: state.retryAfterSec,
+      lockedUntilMs: state.lockedUntilMs,
+      remainingAttempts: 0,
+      messageTh: `ใส่รหัสส่งข่าวผิดครบ 3 ครั้ง ระบบล็อกการส่งชั่วคราวอีก ${waitText} กรุณารอแล้วลองใหม่`,
+    },
+    {
+      status: 429,
+      headers: {
+        ...NO_STORE_HEADERS,
+        "Retry-After": String(state.retryAfterSec),
+      },
+    }
+  );
+}
+
+export async function checkCommunityAuthLockoutResponse(
+  req: Request
+): Promise<NextResponse | null> {
+  const lockout = await getCommunityAuthLockout(extractClientIp(req));
+  return lockout.locked ? buildLockedResponse(lockout) : null;
+}
+
 export async function denyWrongCode(ip: string): Promise<NextResponse> {
-  recordCommunityAuthFailure(ip);
+  const state = await recordCommunityAuthFailurePersistent(ip);
   if (process.env.NODE_ENV !== "test") {
     await new Promise((r) => setTimeout(r, 600));
   }
-  return failJson(401, "รหัสสำหรับส่งข่าวไม่ถูกต้อง ลองพิมพ์ใหม่ หรือติดต่อทีมทันไฟ");
+  if (state.locked) {
+    return buildLockedResponse(state);
+  }
+  return NextResponse.json(
+    {
+      ok: false,
+      locked: false,
+      remainingAttempts: state.remainingAttempts,
+      messageTh: `รหัสสำหรับส่งข่าวไม่ถูกต้อง (เหลือโอกาสลองอีก ${state.remainingAttempts} ครั้ง ก่อนถูกล็อก 15 นาที)`,
+    },
+    { status: 401, headers: NO_STORE_HEADERS }
+  );
 }
 
 export async function readCommunityJsonBody(
@@ -62,7 +111,10 @@ export async function readCommunityJsonBody(
   }
 }
 
-export function readCodeFromRequest(req: Request, body?: Record<string, unknown> | null): string | null {
+export function readCodeFromRequest(
+  req: Request,
+  body?: Record<string, unknown> | null
+): string | null {
   const headerCode = req.headers.get("x-submit-code")?.trim();
   if (headerCode) return headerCode;
   const bodyCode = typeof body?.code === "string" ? body.code.trim() : "";
@@ -81,13 +133,14 @@ export async function requireCommunityAdmin(
     return failJson(503, "ระบบส่งข่าวยังไม่เปิดใช้ (ยังไม่ได้ตั้งรหัสส่งข่าว)");
   }
   const ip = extractClientIp(req);
-  if (isCommunityAuthRateLimited(ip)) {
-    return failJson(429, "ลองรหัสผิดหลายครั้งเกินไป กรุณารอสักครู่แล้วลองใหม่");
+  const lockout = await getCommunityAuthLockout(ip);
+  if (lockout.locked) {
+    return buildLockedResponse(lockout);
   }
   const givenCode = readCodeFromRequest(req, body);
   if (!codeMatches(givenCode)) {
     return denyWrongCode(ip);
   }
-  clearCommunityAuthFailures(ip);
+  await clearCommunityAuthFailuresPersistent(ip);
   return null;
 }
