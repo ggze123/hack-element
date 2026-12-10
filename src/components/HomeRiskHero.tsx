@@ -144,7 +144,7 @@ export function HomeRiskHero({
       {(hasBearing || assessment.windSpeedKmh !== null) && (
         <div className="mt-4 flex items-center gap-3.5 rounded-2xl bg-muted px-3.5 py-3">
           <div
-            className="w-16 h-16 shrink-0 rounded-full bg-shell border border-shell-soft flex items-center justify-center"
+            className="relative w-16 h-16 shrink-0 rounded-full bg-shell border border-shell-soft flex items-center justify-center"
             aria-hidden="true"
           >
             <svg viewBox="0 0 80 80" className="w-full h-full">
@@ -162,7 +162,7 @@ export function HomeRiskHero({
                 ต.ต
               </text>
 
-              {isCalmWind ? (
+              {isCalmWind && (
                 <>
                   <circle
                     cx="40"
@@ -183,32 +183,41 @@ export function HomeRiskHero({
                     strokeDasharray="2.5 2.5"
                   />
                 </>
-              ) : (
-                hasBearing && (
-                  <motion.g
-                    style={{ transformOrigin: "40px 40px" }}
-                    initial={false}
-                    animate={{ rotate: assessment.plumeBearingDeg ?? 0 }}
-                    transition={{ type: "spring", stiffness: 70, damping: 16 }}
-                  >
-                    <path
-                      d="M 40 40 L 29 19 A 24 24 0 0 1 51 19 Z"
-                      fill="rgba(45, 212, 191, 0.22)"
-                    />
-                    <line
-                      x1="40"
-                      y1="50"
-                      x2="40"
-                      y2="23"
-                      stroke="#2DD4BF"
-                      strokeWidth="2.4"
-                      strokeLinecap="round"
-                    />
-                    <polygon points="40,17 34.5,25.5 45.5,25.5" fill="#2DD4BF" />
-                  </motion.g>
-                )
               )}
+            </svg>
 
+            {!isCalmWind && hasBearing && (
+              <motion.svg
+                viewBox="0 0 80 80"
+                className="pointer-events-none absolute inset-0 w-full h-full"
+                style={{ transformOrigin: "50% 50%" }}
+                initial={false}
+                animate={{ rotate: assessment.plumeBearingDeg ?? 0 }}
+                transition={{ type: "spring", stiffness: 70, damping: 16 }}
+                aria-hidden="true"
+              >
+                <path
+                  d="M 40 40 L 29 19 A 24 24 0 0 1 51 19 Z"
+                  fill="rgba(45, 212, 191, 0.22)"
+                />
+                <line
+                  x1="40"
+                  y1="40"
+                  x2="40"
+                  y2="23"
+                  stroke="#2DD4BF"
+                  strokeWidth="2.4"
+                  strokeLinecap="round"
+                />
+                <polygon points="40,16 35,24.5 45,24.5" fill="#2DD4BF" />
+              </motion.svg>
+            )}
+
+            <svg
+              viewBox="0 0 80 80"
+              className="pointer-events-none absolute inset-0 w-full h-full"
+              aria-hidden="true"
+            >
               <circle cx="40" cy="40" r="3" fill="#F8FAFC" />
             </svg>
           </div>

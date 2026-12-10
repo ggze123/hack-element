@@ -280,7 +280,7 @@ export function VerdictAndCompass({
         {/* Calibrated Smoke-Plume Tactical Compass Dial (Fire vs Home) */}
         <div className="relative shrink-0 flex flex-col items-center gap-1.5">
           <div
-            className="w-28 h-28 sm:w-32 sm:h-32 rounded-full bg-shell border border-shell-soft flex items-center justify-center"
+            className="relative w-28 h-28 sm:w-32 sm:h-32 rounded-full bg-shell border border-shell-soft flex items-center justify-center"
             aria-label={
               hasBearing && assessment.plumeDirectionTh
                 ? `ลูกศรชี้ทางที่ควันลอยไป: ทิศ${assessment.plumeDirectionTh}`
@@ -330,28 +330,37 @@ export function VerdictAndCompass({
                   />
                 </>
               )}
+            </svg>
 
-              {hasBearing && (
-                <motion.g
-                  style={{ transformOrigin: "64px 64px" }}
-                  initial={false}
-                  animate={{ rotate: assessment.plumeBearingDeg ?? 0 }}
-                  transition={{ type: "spring", stiffness: 70, damping: 16, mass: 0.9 }}
-                >
-                  {!isRadialCaution && <path d={buildConePath(coneAngle)} fill={visual.compassFill} />}
-                  <line
-                    x1="64"
-                    y1="78"
-                    x2="64"
-                    y2="37"
-                    stroke={visual.compassStroke}
-                    strokeWidth="3"
-                    strokeLinecap="round"
-                  />
-                  <polygon points="64,28 57,39 71,39" fill={visual.compassStroke} />
-                </motion.g>
-              )}
+            {hasBearing && (
+              <motion.svg
+                viewBox="0 0 128 128"
+                className="pointer-events-none absolute inset-0 w-full h-full"
+                style={{ transformOrigin: "50% 50%" }}
+                initial={false}
+                animate={{ rotate: assessment.plumeBearingDeg ?? 0 }}
+                transition={{ type: "spring", stiffness: 70, damping: 16, mass: 0.9 }}
+                aria-hidden="true"
+              >
+                {!isRadialCaution && <path d={buildConePath(coneAngle)} fill={visual.compassFill} />}
+                <line
+                  x1="64"
+                  y1="64"
+                  x2="64"
+                  y2="34"
+                  stroke={visual.compassStroke}
+                  strokeWidth="3"
+                  strokeLinecap="round"
+                />
+                <polygon points="64,23 57.5,35 70.5,35" fill={visual.compassStroke} />
+              </motion.svg>
+            )}
 
+            <svg
+              viewBox="0 0 128 128"
+              className="pointer-events-none absolute inset-0 w-full h-full"
+              aria-hidden="true"
+            >
               {homeMarker && (
                 <>
                   <line
